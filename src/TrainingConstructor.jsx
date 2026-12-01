@@ -3,7 +3,7 @@ import { EX } from './data/exercises.js';
 import HealthPlanPanel from './components/HealthPlanPanel.jsx';
 import ProgressDashboard from './components/ProgressDashboard.jsx';
 import { healthWeekKey } from './healthPlan.ts';
-import { sanitizeHistory, snapshotVolume } from './journalAnalytics.ts';
+import { completedSetCount, sanitizeHistory, snapshotVolume } from './journalAnalytics.ts';
 import { applyCoachEdits, prescriptionKey, sanitizeClientProfiles, sanitizeCoachEdits } from './coachTools.ts';
 import { trainingAdaptation } from './trainingAdaptation.ts';
 import { CSS } from './styles.js';
@@ -20,7 +20,7 @@ import {
 } from './engine.js';
 import {
   APP_STATE_VERSION, SHARE_PREFIX, assignPendingAdaptation, cancelPendingAdaptation, cleanAnchors, cleanJournal, cleanPendingAdaptation, cleanRevisions, decodeSharePayload,
-  diffProgramSnapshots, encodeSharePayload, hydrateSwaps, journalKey, makeBackupPayload, makeProgramSnapshot, makeSharePayload,
+  diffProgramSnapshots, encodeSharePayload, hasSavedWork, hydrateSwaps, journalKey, makeBackupPayload, makeProgramSnapshot, makeSharePayload,
   serializeSwaps,
 } from './appState.js';
 
@@ -457,6 +457,17 @@ function Wizard({ p, set, onBuild }) {
   );
 }
 
+function CoachTextField({ label, value, placeholder, onCommit, pattern, hint }) {
+  const [draft, setDraft] = useState(null);
+  return <label>{label}<input type="text" maxLength="12" pattern={pattern} title={hint}
+    placeholder={placeholder} value={draft ?? value ?? ''} onChange={(event) => setDraft(event.target.value)}
+    onBlur={(event) => {
+      if (draft === null) return;
+      if (event.target.reportValidity()) onCommit(draft);
+      setDraft(null);
+    }} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }} /></label>;
+}
+
 function ExRow({ item, idx, week, plan, heavy, tech, onSwap, onCoachEdit, onRemoveCustom, anchors, onAnchor, log, onLog, showJournal }) {
   const [open, setOpen] = useState(false);
   const [swap, setSwap] = useState(false);
@@ -512,9 +523,11 @@ function ExRow({ item, idx, week, plan, heavy, tech, onSwap, onCoachEdit, onRemo
         {edit && (
           <div className="tk-coach-editor">
             <label>Базові підходи<input type="number" min="1" max="12" placeholder={String(sets)} value={item.coach?.sets ?? ''} onChange={(e) => onCoachEdit('sets', e.target.value)} /></label>
-            <label>Повтори<input type="text" maxLength="12" placeholder={repsFor(item, p.goal, week, heavy, plan)} value={item.coach?.reps ?? ''} onChange={(e) => onCoachEdit('reps', e.target.value)} /></label>
+            <CoachTextField label="Повтори" placeholder={repsFor(item, p.goal, week, heavy, plan)} value={item.coach?.reps}
+              pattern={String.raw`\d{1,3}(?:(?:–|-)\d{1,3}|\s*с)?`} hint="Наприклад 8-12 або 30 с" onCommit={(value) => onCoachEdit('reps', value)} />
             <label>RIR<input type="number" min="0" max="10" placeholder={String(rirFor(item, week, plan))} value={item.coach?.rir ?? ''} onChange={(e) => onCoachEdit('rir', e.target.value)} /></label>
-            <label>Темп<input type="text" maxLength="12" placeholder={tempo} value={item.coach?.tempo ?? ''} onChange={(e) => onCoachEdit('tempo', e.target.value)} /></label>
+            <CoachTextField label="Темп" placeholder={tempo} value={item.coach?.tempo}
+              pattern="[0-9Xx—]-[0-9Xx—]-[0-9Xx—]" hint="Наприклад 2-1-X" onCommit={(value) => onCoachEdit('tempo', value)} />
             <label>Пауза<input type="text" maxLength="40" placeholder={restFor(item, plan, heavy)} value={item.coach?.rest ?? ''} onChange={(e) => onCoachEdit('rest', e.target.value)} /></label>
             {isLoadable(item.ex) && <label>Базова вага, {loadUnit}<input type="number" min="0" max="1000" step="0.1" value={item.coach?.load ?? ''} onChange={(e) => onCoachEdit('load', e.target.value)} /></label>}
             {isLoadable(item.ex) && <label>Крок доступної ваги, кг<input type="number" min="0.1" max="50" step="0.1" placeholder={String(loadStepFor(item))} value={item.coach?.loadStep ?? ''} onChange={(e) => onCoachEdit('loadStep', e.target.value)} /></label>}
@@ -752,6 +765,8 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   const [autoAdjust, setAutoAdjust] = useState(true);
   const [pendingAdaptation, setPendingAdaptation] = useState(null);
   const [screeningRequired, setScreeningRequired] = useState(false);
+  const [wizardVersion, setWizardVersion] = useState(0);
+  const [loadError, setLoadError] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [plan, setPlan] = useState(null);
   const [wk, setWk] = useState(0);
@@ -772,6 +787,8 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   const applyPortableState = (raw, includeJournal = true, requireScreening = false) => {
     if (!raw || typeof raw !== 'object' || !raw.profile) throw new Error('Файл не містить профілю програми');
     const safe = sanitizeProfile(raw.profile);
+    const needsScreening = requireScreening || raw.screeningRequired === true;
+    const restoredPlan = needsScreening || raw.built === false ? null : buildPlan(safe);
     setProfile(safe);
     setAnchors(cleanAnchors(raw.anchors));
     setSwaps(hydrateSwaps(raw.swaps, EX));
@@ -781,10 +798,11 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     setProgramRevisions(includeJournal ? cleanRevisions(raw.revisions) : []);
     setClientName(includeJournal && typeof raw.clientName === 'string' ? raw.clientName.slice(0, 120) : '');
     setClients(includeJournal ? sanitizeClientProfiles(raw.clients) : []);
-    setAutoAdjust(raw.autoAdjust !== false);
-    setPendingAdaptation(cleanPendingAdaptation(raw.pendingAdaptation));
-    setScreeningRequired(requireScreening && raw.built !== false);
-    setPlan(requireScreening || raw.built === false ? null : buildPlan(safe));
+    setAutoAdjust(!includeJournal || raw.autoAdjust !== false);
+    setPendingAdaptation(includeJournal ? cleanPendingAdaptation(raw.pendingAdaptation) : null);
+    setScreeningRequired(needsScreening);
+    setWizardVersion((current) => current + 1);
+    setPlan(restoredPlan);
     setWk(0);
     setDay(0);
     setBuildErr(null);
@@ -794,15 +812,16 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
       const prof = p || profile;
       setPlan(buildPlan(prof));
       setScreeningRequired(false);
-      setPendingAdaptation(null);
+      if (!screeningRequired) setPendingAdaptation(null);
       const revisionAt = new Date().toISOString();
       setProgramRevisions((current) => [...current, {
         at: revisionAt,
         id: 'revision-' + revisionAt,
         summary: screeningRequired ? 'Імпортований план допущено після нового скринінгу' : 'Створено нову версію програми',
-        snapshot: makeProgramSnapshot({ profile: prof, anchors, swaps: {}, coachEdits }),
+        snapshot: makeProgramSnapshot({ profile: prof, anchors, swaps: screeningRequired ? swaps : {}, coachEdits }),
       }].slice(-30));
-      setWk(0); setDay(0); setSwaps({}); setBuildErr(null);
+      if (!screeningRequired) setSwaps({});
+      setWk(0); setDay(0); setBuildErr(null);
     } catch (e) { setBuildErr(e.message || String(e)); }
   };
   const variant = () => {
@@ -824,26 +843,28 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     initialLoadRef.current = true;
     (async () => {
       try {
+        const record = await storage.get(STATE_KEY);
+        const saved = record ? JSON.parse(record.value) : null;
         if (location.hash.startsWith(SHARE_PREFIX)) {
-          const shared = decodeSharePayload(location.hash.slice(SHARE_PREFIX.length));
-          applyPortableState(shared, false, true);
+          let shared;
+          try {
+            shared = decodeSharePayload(location.hash.slice(SHARE_PREFIX.length));
+          } catch {
+            showToast('Не вдалося відкрити програму з посилання', 'bad');
+          }
           history.replaceState(null, '', location.pathname + location.search);
-          showToast('Посилання отримано — заверши власний скринінг перед відкриттям плану');
-          setLoaded(true);
-          return;
+          if (shared && (!hasSavedWork(saved) || window.confirm('Замінити локальну програму, журнал і збережені профілі програмою з посилання? Щоб спершу зберегти резервну копію, натисни «Скасувати».'))) {
+            applyPortableState(shared, false, true);
+            showToast('Посилання отримано - заверши власний скринінг перед відкриттям плану');
+            setLoaded(true);
+            return;
+          }
         }
-        const r = await storage.get(STATE_KEY);
-        if (r && r.value) {
-          const st = JSON.parse(r.value);
-          applyPortableState(st, true);
-        }
-      } catch (e) {
-        if (location.hash.startsWith(SHARE_PREFIX)) {
-          history.replaceState(null, '', location.pathname + location.search);
-          showToast('Не вдалося відкрити програму з посилання', 'bad');
-        }
+        if (record) applyPortableState(saved, true);
+        setLoaded(true);
+      } catch {
+        setLoadError(true);
       }
-      setLoaded(true);
     })();
     return () => {
       if (toastTimer.current) clearTimeout(toastTimer.current);
@@ -867,6 +888,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           autoAdjust,
           pendingAdaptation: cleanPendingAdaptation(pendingAdaptation),
           built: !!plan,
+          screeningRequired,
         }));
         storageErrorRef.current = false;
       } catch (e) {
@@ -874,10 +896,18 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
         storageErrorRef.current = true;
       }
     })();
-  }, [profile, anchors, swaps, journal, sessionHistory, coachEdits, programRevisions, clientName, clients, autoAdjust, pendingAdaptation, plan, loaded]);
+  }, [profile, anchors, swaps, journal, sessionHistory, coachEdits, programRevisions, clientName, clients, autoAdjust, pendingAdaptation, plan, loaded, screeningRequired]);
   const reset = async () => {
-    if ((Object.keys(journal).length || sessionHistory.length) && !window.confirm('Скинути профіль, поточний журнал та всю історію? Перед цим можна зберегти резервну копію.')) return;
-    try { await storage.delete(STATE_KEY); } catch (e) {}
+    if (!window.confirm('Скинути профіль, параметри програми, журнал та всі збережені профілі клієнтів? Перед цим можна зберегти резервну копію.')) return;
+    try { await storage.delete(STATE_KEY); }
+    catch { showToast('Не вдалося скинути локальні дані', 'bad'); return; }
+    setProfile(DEFAULT_PROFILE);
+    setAutoAdjust(true);
+    setWk(0);
+    setDay(0);
+    setShowJournal(false);
+    setBuildErr(null);
+    setWizardVersion((current) => current + 1);
     setAnchors({});
     setSwaps({});
     setJournal({});
@@ -1155,6 +1185,20 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     finally { setExporting(false); }
   };
 
+  if (loadError) return (
+    <div className="tk" data-theme={theme}><style>{CSS}</style><Header theme={theme} onToggle={onThemeToggle} />
+      <div className="tk-main"><div className="tk-alert" role="alert">
+        <b>Не вдалося прочитати збережену програму</b>
+        Автозбереження призупинено, щоб захистити попередній запис.
+        <button type="button" className="tk-mini" onClick={() => location.reload()}>Спробувати ще раз</button>
+        <button type="button" className="tk-mini" onClick={async () => {
+          if (!window.confirm('Видалити локальні дані конструктора й почати заново?')) return;
+          try { await storage.delete(STATE_KEY); location.reload(); }
+          catch { window.alert('Не вдалося видалити локальні дані. Перевір доступ браузера до сховища.'); }
+        }}>Скинути локальні дані</button>
+      </div></div>
+    </div>
+  );
   if (!plan || !view) {
     return (
       <div className="tk" data-theme={theme}><style>{CSS}</style>
@@ -1179,10 +1223,12 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           <details className="tk-import tk-import-link">
             <summary><span aria-hidden="true">↺</span> Відновити дані з резервної копії</summary>
             <p className="tk-p">Обери збережену резервну копію, щоб відновити профілі та програми.</p>
-            <button className="tk-mini" style={{ paddingLeft: 0 }} onClick={() => importRef.current?.click()}>Імпортувати резервну копію</button>
+            <button disabled={!loaded} className="tk-mini" style={{ paddingLeft: 0 }} onClick={() => importRef.current?.click()}>Імпортувати резервну копію</button>
             <input ref={importRef} className="tk-file" aria-label="Імпорт резервної копії" type="file" accept="application/json,.json" onChange={importBackup} />
           </details>
-          <Wizard p={profile} set={set} onBuild={build} />
+          <fieldset disabled={!loaded} style={{ display: 'contents' }}>
+            <Wizard key={wizardVersion} p={profile} set={set} onBuild={build} />
+          </fieldset>
         </div>
       </div>
     );
@@ -1231,9 +1277,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
         ...(log.pain == null ? {} : { pain: log.pain }),
       };
     });
-    const completedSets = exercises.reduce((sum, exercise) => (
-      sum + exercise.sets.filter((set) => set.reps != null).length
-    ), 0);
+    const completedSets = completedSetCount(exercises);
     if (!completedSets) {
       showToast('Заповни фактичні повтори хоча б одного підходу перед завершенням сесії', 'bad');
       return;

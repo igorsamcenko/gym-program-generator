@@ -49,22 +49,27 @@ function e1rmConfidence(raw) {
   if (anchor.reps <= 10 && hasRir && anchor.rir <= 4) return { level: 'medium', label: 'середня надійність', eligible: true };
   return { level: 'low', label: 'низька надійність', eligible: true };
 }
+export function prescriptionMidpoint(range, fallback) {
+  const numbers = range.match(/\d+/g)?.map(Number);
+  if (!numbers) return fallback;
+  return numbers.length > 1 ? (numbers[0] + numbers[1]) / 2 : numbers[0];
+}
+
 function loadFor(item, week, heavy, anchors, plan) {
   const step = loadStepFor(item);
+  const adaptationFactor = plan?.adaptation?.loadFactor || 1;
   if (Number(item.coach?.load) > 0) {
     const periodFactor = item.coach.fixedLoad ? 1 : week.load * (heavy ? HEAVY_LOAD : 1);
-    return roundToStep(Number(item.coach.load) * periodFactor * (plan?.adaptation?.loadFactor || 1), step);
+    return roundToStep(Number(item.coach.load) * periodFactor * adaptationFactor, step);
   }
   const anchor = normalizeAnchor(anchors && anchors[item.ex.id]);
   if (!anchor) return null;
-  if (anchor.legacy) return roundToStep(anchor.weight * week.load * (heavy ? HEAVY_LOAD : 1), step);
+  if (anchor.legacy) return roundToStep(anchor.weight * week.load * (heavy ? HEAVY_LOAD : 1) * adaptationFactor, step);
   const range = repsFor(item, plan?.profile?.goal || 'hyper', week, heavy, plan);
-  const numbers = range.match(/\d+/g)?.map(Number) || [8];
-  const targetReps = numbers.length > 1 ? (numbers[0] + numbers[1]) / 2 : numbers[0];
+  const targetReps = prescriptionMidpoint(range, 8);
   const targetRir = rirFor(item, week, plan);
   const repMatchedPct = 1 / (1 + (targetReps + targetRir) / 30);
   const deloadFactor = week.deload ? 0.75 : 1;
-  const adaptationFactor = plan?.adaptation?.loadFactor || 1;
   const e1rm = estimated1RM(anchor);
   return e1rm == null ? null : roundToStep(e1rm * repMatchedPct * deloadFactor * adaptationFactor, step);
 }

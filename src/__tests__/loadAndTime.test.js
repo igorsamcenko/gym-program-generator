@@ -10,6 +10,22 @@ function profile(overrides = {}) {
 }
 
 describe('loadFor — відсоток від робочої ваги по тижнях', () => {
+  it('полегшує вагу старого числового орієнтира лише для адаптованої сесії', () => {
+    const item = { ex: { id: 'press', eq: 'barbell' } };
+    const week = { load: 1 };
+    expect(loadFor(item, week, false, { press: 100 }, { adaptation: { loadFactor: 0.85 } })).toBe(85);
+    expect(loadFor(item, week, false, { press: 100 })).toBe(100);
+  });
+
+  it('враховує фактичний діапазон секунд у тривалості сесії', () => {
+    const plan = buildPlan(profile());
+    const duration = (reps) => {
+      const item = { ...plan.days[0].items[0], ex: EX.find((ex) => ex.u === 'time' && !ex.uni),
+        coach: { reps, sets: 4, fixedSets: true } };
+      return sessionMinutes({ ...plan.days[0], items: [item] }, plan.weeks[0], plan, 0);
+    };
+    expect(duration('60–90 с') - duration('15 с')).toBe(4);
+  });
   it('делоад завжди легший за пік мезоциклу', () => {
     const plan = buildPlan(profile({ level: 'adv', days: 3, place: 'gym', bar: true }));
     const item = plan.days[0].items.find((it) => ['barbell', 'dumbbell'].includes(it.ex.eq));

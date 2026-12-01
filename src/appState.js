@@ -1,11 +1,20 @@
 import { sanitizeHistory } from './journalAnalytics.ts';
 import { sanitizeClientProfiles, sanitizeCoachEdits } from './coachTools.ts';
-import { sanitizeProfile } from './engine.js';
+import { DEFAULT_PROFILE, sanitizeProfile } from './engine.js';
 
 export const APP_STATE_VERSION = 8;
 export const SHARE_PREFIX = '#p=';
 
 const isObject = (value) => value && typeof value === 'object' && !Array.isArray(value);
+
+export function hasSavedWork(state) {
+  if (!state) return false;
+  return state.built !== false || !!state.screeningRequired || !!state.clientName || state.autoAdjust === false
+    || !!state.pendingAdaptation || [state.anchors, state.swaps, state.journal, state.history, state.clients,
+      state.revisions, state.coachEdits?.prescriptions, state.coachEdits?.customExercises]
+      .some((value) => value && Object.keys(value).length > 0)
+    || JSON.stringify(sanitizeProfile(state.profile)) !== JSON.stringify(sanitizeProfile(DEFAULT_PROFILE));
+}
 
 export function cleanAnchors(value) {
   if (!isObject(value)) return {};
@@ -41,7 +50,7 @@ export function cleanJournal(value) {
         const clean = {};
         ['weight', 'reps', 'rir'].forEach((field) => {
           const number = Number(set[field]);
-          if (set[field] !== '' && Number.isFinite(number) && number >= 0) clean[field] = number;
+          if (set[field] != null && String(set[field]).trim() && Number.isFinite(number) && number >= 0) clean[field] = number;
         });
         return clean;
       });

@@ -28,6 +28,15 @@ describe('історія тренувань', () => {
     expect(snapshotVolume(exercises)).toBe(1200);
   });
 
+  it('не зараховує порожні й нульові повтори та зберігає фактичний нуль RIR', () => {
+    const [session] = sanitizeHistory([{ completedAt: '2026-09-03', readiness: null, sessionRpe: '',
+      exercises: [{ ...exercises[0], sets: [{ reps: null }, { reps: '' }, { reps: 0 }, { reps: '8', rir: 0 }] }] }]);
+    expect(session.completedSets).toBe(1);
+    expect(session.exercises[0].sets).toEqual([{}, {}, { reps: 0 }, { reps: 8, rir: 0 }]);
+    expect(session.readiness).toBeUndefined();
+    expect(session.sessionRpe).toBeUndefined();
+  });
+
   it('санітизує історію та формує короткий тренд', () => {
     const history = sanitizeHistory([{
       id: '1',

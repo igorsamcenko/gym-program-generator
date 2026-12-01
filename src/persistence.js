@@ -33,7 +33,7 @@ async function withStore(mode, action) {
       const transaction = database.transaction(STORE_NAME, mode);
       const store = transaction.objectStore(STORE_NAME);
       const request = action(store);
-      request.onsuccess = () => resolve(request.result);
+      transaction.oncomplete = () => resolve(request.result);
       request.onerror = () => reject(request.error || new Error('Помилка локального сховища'));
       transaction.onabort = () => reject(transaction.error || new Error('Запис у локальне сховище скасовано'));
     });

@@ -6,7 +6,7 @@ import { EX } from './data/exercises.js';
 import { REGION, MUSCLE, EQUIP_SETS, WEEKDAYS, SLOW_RECOVERY, LIMIT_LABEL } from './data/labels.js';
 import {
   HEAVY_LOAD, DEFAULT_LOAD_STEP, roundToStep, round2, loadStepFor, GOAL_CONFIG, GOAL_GUIDANCE, normalizeAnchor, estimated1RM, e1rmConfidence, loadFor, isLoadable, REPS, PROGRESSION,
-  setsFor, rirFor, repsFor, tempoFor, restFor, progressionSuggestion,
+  setsFor, rirFor, repsFor, tempoFor, restFor, progressionSuggestion, prescriptionMidpoint,
 } from './prescription.js';
 
 // Стабільні варіанти з опорою або заданою траєкторією. Це не універсальний
@@ -832,9 +832,10 @@ function sessionMinutes(day, week, plan, di) {
   day.items.forEach((it, i) => {
     const h = isHeavy(di, i, week, plan);
     const sets = setsFor(it, week, plan, h);
-    const reps = it.ex.u === 'time' ? 1 : parseInt(repsFor(it, plan.profile.goal, week, h, plan), 10) + 2;
+    const timed = it.ex.u === 'time';
+    const amount = prescriptionMidpoint(repsFor(it, plan.profile.goal, week, h, plan), timed ? 45 : 8);
     const tempo = (tempoFor(it, week, h).match(/\d+/g) || ['2', '0', '2']).reduce((a, b) => a + +b, 0) || 4;
-    const work = it.ex.u === 'time' ? 45 : reps * tempo;
+    const work = timed ? amount : amount * tempo;
     const rest = restSec(restFor(it, plan, h));
     if (it.ex.uni) sec += sets * (work + rest) * 2;
     else sec += sets * (work + rest);
