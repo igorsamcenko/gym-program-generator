@@ -51,7 +51,7 @@ describe('регресія: unilateral-позначка застосована �
     const uniExercises = EX.filter((e) => e.uni);
     expect(uniExercises.length).toBeGreaterThan(0);
     uniExercises.forEach((e) => {
-      expect(['squat', 'lunge', 'hinge', 'calves', 'glute_iso', 'h_pull', 'cuff']).toContain(e.p);
+      expect(['squat', 'lunge', 'hinge', 'calves', 'glute_iso', 'h_pull', 'cuff', 'quad_iso', 'ham_iso', 'core']).toContain(e.p);
     });
   });
 });

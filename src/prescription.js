@@ -20,7 +20,7 @@ const GOAL_GUIDANCE = {
   hyper: 'Пріоритет — достатній тижневий обсяг і якісні повтори. Частота допомагає зручно розподілити цей обсяг, але сама по собі не гарантує кращий ріст.',
   strength: 'Пріоритет — важчі базові підходи на початку сесії. Вага розраховується від орієнтовного 1ПМ за фактичними вагою, повторами та RIR, без універсальної надбавки.',
   fatloss: 'Силова частина зберігає м’язи, а коротші паузи роблять сесію щільнішою. Зниження маси визначається насамперед енергетичним балансом; додай посильну аеробну активність.',
-  health: 'Це силова частина загального плану здоров’я. Тижневий трекер окремо обліковує 150–300 хв помірної або 75–150 хв високої аеробної активності, баланс і рухливість.',
+  health: 'Це силова частина загального плану здоров’я. Тижневий трекер враховує вік, аеробну активність, баланс і рухливість.',
 };
 function normalizeAnchor(raw) {
   if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) return { weight: raw, legacy: true };
@@ -84,8 +84,8 @@ const REPS = {
 };
 
 const PROGRESSION = {
-  beg: '+2.5 кг або +1 повтор майже щотижня — на цьому стажі нервова адаптація дає швидкий приріст.',
-  int: '+2.5 кг на вправу за 2–4 тижні. Тижнева прогресія на цьому етапі вже фікція.',
+  beg: 'Опануй рух і поступово додавай повтори. Коли всі підходи досягли верхньої межі із заданим запасом, спробуй найменший доступний крок опору.',
+  int: 'Порівнюй робочі підходи за однакової техніки. Підвищуй опір, коли повтори й запас це дозволяють. Темп прогресу може різнитися між вправами.',
   adv: 'Темп прогресу індивідуальний і зазвичай повільніший зі зростанням стажу. Орієнтуйся на фактичні повтори, RIR, техніку й відновлення; обсяг є одним із важелів, але не єдиним.',
 };
 
@@ -105,7 +105,6 @@ function setsFor(item, week, plan, heavy) {
 }
 function rirFor(item, week, plan) {
   const raw = Number.isFinite(Number(item.coach?.rir)) ? Number(item.coach.rir) : item.ex.t === 'comp' ? week.rb : week.ri;
-  if (week.deload) return raw;
   const floor = plan.flags.teen || plan.profile.level === 'beg' ? 2 : 0;
   return Math.max(raw, floor);
 }
@@ -113,6 +112,7 @@ function repsFor(item, goal, week, heavy, plan) {
   if (item.coach?.reps) return item.coach.reps;
   if (heavy && goal !== 'strength') return '3–6';
   if (item.ex.u === 'time') return week.deload ? '20–40 с' : '30–60 с';
+  if (plan?.flags?.teen && goal === 'strength' && item.ex.t === 'comp') return '8–12';
   if (goal === 'strength' && item.ex.t === 'comp') {
     if (plan?.profile?.level === 'beg') return '6–8';
     if (plan?.profile?.level === 'int') return '4–6';
@@ -144,6 +144,8 @@ function progressionSuggestion(log, item, week, plan, heavy) {
   if (!complete) return 'Заповни повтори й RIR кожного підходу — після цього з’явиться рекомендація прогресії.';
   const plannedRir = rirFor(item, week, plan);
   if (log.sets.every((set) => Number(set.reps) >= high && Number(set.rir) >= plannedRir)) {
+    if (item.ex.eq === 'band') return 'Коли всі підходи контрольовані, спробуй трохи більший опір резинки й повернись до нижньої межі повторів.';
+    if (!isLoadable(item.ex)) return 'Спробуй трохи складніший контрольований варіант або менше допомоги, зберігаючи заданий запас повторів.';
     return `Усі підходи досягли верхньої межі з потрібним запасом: наступного разу додай ${loadStepFor(item)} кг${item.ex.eq === 'dumbbell' ? ' на одну гантель' : ''}.`;
   }
   if (log.sets.some((set) => Number(set.reps) < low || Number(set.rir) < plannedRir)) {

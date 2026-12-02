@@ -145,7 +145,7 @@ const FALLBACK = { v_pull: 'h_pull', h_pull: 'v_pull', quad_iso: 'lunge', ham_is
 const MACRO = {
   beg: [
     { tag: 'Техніка', mult: 1.0, rb: 3, ri: 3, tempo: '3-0-2', note: 'Заходиш у програму. Єдине завдання тижня — вивчити рухи. Ваги свідомо легкі.' },
-    { tag: 'Тільки вага', mult: 1.0, rb: 3, ri: 3, tempo: '3-0-2', note: 'Схема та сама, змінюється ЛИШЕ вага: +2.5 кг там, де три підходи пройшли чисто.' },
+    { tag: 'Тільки вага', mult: 1.0, rb: 3, ri: 3, tempo: '3-0-2', note: 'Додай найменший доступний крок опору, коли всі заплановані підходи досягли верхньої межі повторів із заданим запасом.' },
     { tag: 'Тільки обсяг', mult: 1.15, rb: 3, ri: 3, tempo: '3-0-2', note: 'Вага й RIR фіксовані, додається лише підхід. Так зрозуміло, на що саме реагує тіло.' },
     { tag: 'Тільки вага', mult: 1.15, rb: 3, ri: 3, tempo: '3-0-2', note: 'Обсяг і RIR стоять, змінюється лише робоча вага. Техніка та контроль повторів мають лишатися такими самими.' },
     { tag: 'Делоад', mult: 0.5, rb: 4, ri: 4, tempo: '3-1-3', deload: true, note: 'Половина підходів, ваги −40 %. Це запланована частина циклу, а не пропуск.' },
@@ -157,7 +157,7 @@ const MACRO = {
     { tag: 'Тільки обсяг II', mult: 1.3, rb: 3, ri: 2, tempo: '3-0-2', tech: true, note: 'Пік обсягу блоку. Якщо сон або настрій просіли два тижні поспіль — зупинися тут і йди в делоад.' },
     { tag: 'Тільки RIR вниз I', mult: 1.15, rb: 2, ri: 1, tempo: '2-1-2', tech: true, note: 'Обсяг повертається до базового, змінюється ЛИШЕ близькість до відмови.' },
     { tag: 'Тільки RIR вниз II', mult: 1.15, rb: 2, ri: 0, tempo: '2-1-2', tech: true, note: 'Ізоляція йде до відмови, база лишається на RIR 2. Найважчий тиждень блоку.' },
-    { tag: 'Делоад', mult: 0.5, rb: 4, ri: 4, tempo: '3-1-3', deload: true, note: 'Обовʼязковий після двох тижнів роботи біля відмови.' },
+    { tag: 'Делоад', mult: 0.5, rb: 4, ri: 4, tempo: '3-1-3', deload: true, note: 'Заплановане полегшення. Тривалість підбирай за відновленням і результатами.' },
   ],
   adv: [
     { tag: 'Делоад + вхід', mult: 0.55, rb: 4, ri: 4, tempo: '3-1-3', deload: true, note: 'Блок починається з розвантаження, а не з піку. Ваги 60–65 %. Буде відчуття надлишку сил — це і є пастка тижня.' },
@@ -165,12 +165,12 @@ const MACRO = {
     { tag: 'Базовий обсяг', mult: 1.0, rb: 3, ri: 1, tempo: '3-0-2', note: 'Повні робочі ваги. RIR розділено за SFR: підхід присідів до відмови коштує системної втоми в рази більше за підхід махів, а стимулу додає непропорційно мало.' },
     { tag: 'Обсяг', mult: 1.0, rb: 3, ri: 1, tempo: '3-0-2', tech: true, note: 'Старт інтенсивних технік: 2–3 підходи на ВСЮ сесію, лише ізоляція, ніколи в базових рухах.' },
     { tag: 'Важкий блок I', mult: 1.0, rb: 3, ri: 1, tempo: '2-1-X', tech: true, heavy: 'A', note: 'Ротація А: перший базовий рух дня йде у 3–6 повторів на 2 підходи. Важчий діапазон додається лише за достатнього стажу, стабільної техніки та переносимості; це не тест максимуму.' },
-    { tag: 'Важкий блок II', mult: 1.0, rb: 2, ri: 1, tempo: '2-1-X', tech: true, heavy: 'A', note: 'Та сама ротація, +2.5 кг там, де RIR дозволяє. Повноцінна розминка перед важким рухом обовʼязкова.' },
+    { tag: 'Важкий блок II', mult: 1.0, rb: 2, ri: 1, tempo: '2-1-X', tech: true, heavy: 'A', note: 'Та сама ротація. Підвищуй опір найменшим доступним кроком після впевненого виконання запланованих повторів. Повноцінна розминка перед важким рухом обовʼязкова.' },
     { tag: 'Делоад', mult: 0.55, rb: 4, ri: 4, tempo: '3-1-3', deload: true, note: 'Плановий делоад перед фінальним блоком. Інтенсивні техніки прибрати повністю.' },
     { tag: 'Тільки обсяг', mult: 1.2, rb: 3, ri: 1, tempo: '3-0-2', tech: true, note: 'Змінюється ОДНА змінна: додаються підходи. RIR лишається як на тижні 3 — інакше не зрозумієш, що спрацювало.' },
     { tag: 'Тільки RIR вниз I', mult: 1.0, rb: 1, ri: 0, tempo: '2-1-2', tech: true, heavy: 'B', note: 'Обсяг назад до базового, вниз іде ЛИШЕ RIR. Важкий блок — ротація Б: другий базовий рух дня.' },
-    { tag: 'RIR вниз II + тест', mult: 1.0, rb: 1, ri: 0, tempo: '2-1-X', tech: true, heavy: 'B', test: true, note: 'Тест ключових вправ. Орієнтир: тягові рухи мають перевищити фінал попереднього блоку на 2.5–5 %.' },
-    { tag: 'Делоад', mult: 0.55, rb: 4, ri: 4, tempo: '3-1-3', deload: true, note: 'Обовʼязковий після трьох тижнів роботи на RIR 0–1. Без нього наступний блок стартує з боргом по відновленню — рівно та ситуація, з якої виходили.' },
+    { tag: 'RIR вниз II + тест', mult: 1.0, rb: 1, ri: 0, tempo: '2-1-X', tech: true, heavy: 'B', test: true, note: 'За бажанням порівняй контрольний робочий підхід із попереднім блоком за однакової техніки та запасу повторів.' },
+    { tag: 'Делоад', mult: 0.55, rb: 4, ri: 4, tempo: '3-1-3', deload: true, note: 'Плановий легкий тиждень. Переглянь обсяг наступного блоку за журналом, самопочуттям і прогресом.' },
   ],
 };
 
@@ -283,7 +283,7 @@ function meetsExperienceGate(ex, p) {
   return true;
 }
 
-const HOME_EQUIPMENT = new Set(['dumbbell', 'band', 'pullupbar']);
+const HOME_EQUIPMENT = new Set(['dumbbell', 'band', 'pullupbar', 'lowbar']);
 
 function allowedEquipmentFor(p = {}) {
   if (p.place === 'gym') return new Set(EQUIP_SETS.gym);
@@ -298,11 +298,13 @@ function allowedEquipmentFor(p = {}) {
   return allowed;
 }
 
+const hasEquipment = (ex, available) => available.has(ex.eq) && (!ex.needs || available.has(ex.needs));
+
 function isExerciseAllowed(ex, p) {
   if (!ex || !p) return false;
   const allowed = allowedEquipmentFor(p);
   const limits = Array.isArray(p.limits) ? p.limits : [];
-  const basic = (candidate) => allowed.has(candidate.eq)
+  const basic = (candidate) => hasEquipment(candidate, allowed)
     && candidate.d <= maxDifficultyFor(p)
     && meetsExperienceGate(candidate, p)
     && !isAvoidedExercise(candidate, p)
@@ -432,7 +434,7 @@ function buildPlan(pRaw) {
     const why = [];
     const cut = (fn, text) => { const r = pool.filter(fn); if (r.length && r.length < pool.length) { pool = r; if (text) why.push(text); } else if (r.length) pool = r; };
 
-    let pool = EX.filter((e) => e.p === pattern && allowed.has(e.eq) && !e.manualOnly);
+    let pool = EX.filter((e) => e.p === pattern && hasEquipment(e, allowed) && !e.manualOnly);
     if (p.limits.length) {
       const before = pool.length;
       pool = pool.filter((e) => !(e.av || []).some((a) => p.limits.includes(a)));
@@ -599,23 +601,26 @@ function buildPlan(pRaw) {
   // Підліткова безпека має діяти на рівні даних тижня, які UI показує напряму.
   const baseWeeks = fl.teen
     ? MACRO[p.level].map((week) => ({
-        ...week, heavy: undefined, test: undefined,
+        ...week, heavy: undefined, test: undefined, tech: false,
+        tag: week.deload ? 'Легкий тиждень' : 'Техніка й контроль',
+        note: 'Працюй під наглядом. Зберігай щонайменше два повтори в запасі та опановуй рух із посильним опором.',
         rb: Math.max(week.rb, 2), ri: Math.max(week.ri, 2),
       }))
     : MACRO[p.level];
   const weeks = baseWeeks.map((week) => {
     if (p.goal === 'hyper') return { ...week };
-    if (week.deload) return { ...week, heavy: undefined, test: undefined, tech: false };
+    const tag = week.deload ? 'Легкий тиждень' : ({ strength: 'Силова робота', fatloss: 'Силова робота', health: 'Здоров’я' })[p.goal];
+    if (week.deload) return { ...week, tag, heavy: undefined, test: undefined, tech: false };
     if (p.goal === 'strength') return {
-      ...week, heavy: undefined, test: undefined, tech: false,
+      ...week, tag, heavy: undefined, test: undefined, tech: false,
       note: 'Силовий тиждень: базові вправи виконуються у рівневому діапазоні повторів, а вага визначається від орієнтовного 1ПМ. Не додавай інтенсивність, якщо техніка або RIR не відповідають плану.',
     };
     if (p.goal === 'fatloss') return {
-      ...week, heavy: undefined, test: undefined, tech: false,
+      ...week, tag, heavy: undefined, test: undefined, tech: false,
       note: 'Щільний силовий тиждень із помірним обсягом і коротшими паузами. Якість повторів важливіша за максимальний пульс; дефіцит енергії створюється харчуванням і загальною активністю.',
     };
     return {
-      ...week, heavy: undefined, test: undefined, tech: false,
+      ...week, tag, heavy: undefined, test: undefined, tech: false,
       rb: Math.max(week.rb, 3), ri: Math.max(week.ri, 2),
       note: 'Керований силовий тиждень для здоров’я: стабільні рухи, запас повторів і помірний обсяг. Додаткові аеробні хвилини, баланс і рухливість відстежуються у тижневому модулі над силовою сесією.',
     };
@@ -624,8 +629,14 @@ function buildPlan(pRaw) {
   const plan = { profile: p, flags: fl, weeks, days, effectiveTimeCap, automaticTimeCap: !p.timeCap };
 
   // Ліміт часу: зменшуємо обсяг і допоміжні вправи, але зберігаємо хоча б одне покриття кожної обраної групи.
+  // Within each prescription type, the week with the most sets takes longest.
+  const peaks = new Map();
+  for (const week of plan.weeks) {
+    const kind = week.heavy || (week.deload ? 'deload' : 'standard');
+    if (!peaks.has(kind) || week.mult > peaks.get(kind).mult) peaks.set(kind, week);
+  }
+  const requiredMinutes = (day, index) => Math.max(...Array.from(peaks.values(), (week) => sessionMinutes(day, week, plan, index)));
   if (effectiveTimeCap) {
-    const peak = plan.weeks.reduce((a, b) => (a.mult > b.mult ? a : b));
     plan.days.forEach((d, di) => {
       let guard = 0, trimmed = 0;
       const lastRemovable = (predicate) => {
@@ -634,7 +645,7 @@ function buildPlan(pRaw) {
         }
         return -1;
       };
-      while (sessionMinutes(d, peak, plan, di) > effectiveTimeCap && guard++ < 60) {
+      while (requiredMinutes(d, di) > effectiveTimeCap && guard++ < 60) {
         const isoSet = [...d.items].reverse().find((it) => it.ex.t === 'iso' && it.base > 1);
         if (isoSet) { isoSet.base -= 1; trimmed++; continue; }
 
@@ -662,7 +673,7 @@ function buildPlan(pRaw) {
       // Якщо збереження кожної групи все ще не вкладається у вибраний час,
       // суворо дотримуємося ліміту й явно фіксуємо програмний компроміс.
       let strictGuard = 0;
-      while (sessionMinutes(d, peak, plan, di) > effectiveTimeCap && strictGuard++ < 60) {
+      while (requiredMinutes(d, di) > effectiveTimeCap && strictGuard++ < 60) {
         const reducible = [...d.items].reverse().find((it) => it.ex.t === 'iso' && it.base > 1)
           || [...d.items].reverse().find((it) => !p.priority.includes(it.ex.m) && it.base > 1)
           || [...d.items].reverse().find((it) => it.base > 1);
@@ -678,14 +689,14 @@ function buildPlan(pRaw) {
         break;
       }
       d.trimmed = trimmed;
-      d.capRequiredMinutes = sessionMinutes(d, peak, plan, di);
+      d.capRequiredMinutes = requiredMinutes(d, di);
       d.overCap = d.capRequiredMinutes > effectiveTimeCap;
       d.missingGroups = missingRequestedGroups(d);
     });
   }
-  normalizePeakVolume(plan);
+  normalizePeakVolume(plan, requiredMinutes);
   if (effectiveTimeCap) plan.days.forEach((day, dayIndex) => {
-    day.capRequiredMinutes = sessionMinutes(day, plan.weeks.reduce((a, b) => (a.mult > b.mult ? a : b)), plan, dayIndex);
+    day.capRequiredMinutes = requiredMinutes(day, dayIndex);
     day.overCap = day.capRequiredMinutes > effectiveTimeCap;
   });
   plan.days.forEach((day) => { day.underfilled = day.items.length < 4 && !day.trimmed; });
@@ -738,7 +749,7 @@ function weeklyVolume(plan, week) {
   return { byMuscle, byRegion };
 }
 
-function normalizePeakVolume(plan) {
+function normalizePeakVolume(plan, requiredMinutes) {
   const peak = plan.weeks.reduce((a, b) => (a.mult > b.mult ? a : b));
   const trimmed = {};
   let guard = 0;
@@ -792,7 +803,7 @@ function normalizePeakVolume(plan) {
     const { muscle } = below[0];
     const candidate = plan.days.flatMap((day, dayIndex) =>
       day.items.map((item, itemIndex) => ({ item, day, dayIndex, itemIndex }))
-    ).filter(({ item }) => item.ex.m === muscle && item.base < 6)
+    ).filter(({ item }) => item.ex.m === muscle && item.base < 6 && !item.volumeFloorBlocked)
       .sort((a, b) => a.item.base - b.item.base || a.dayIndex - b.dayIndex)[0];
     if (!candidate) { floorBlocked.add(muscle); continue; }
     candidate.item.base += 1;
@@ -801,11 +812,11 @@ function normalizePeakVolume(plan) {
       const [, hi] = targetFor(plan.profile.level, key, plan.flags.teen, plan.profile.sex, plan.profile.goal);
       return Math.round(candidateVolume[key] || 0) > hi;
     });
-    const exceedsTime = plan.effectiveTimeCap && sessionMinutes(candidate.day, peak, plan, candidate.dayIndex) > plan.effectiveTimeCap;
+    const exceedsTime = plan.effectiveTimeCap && requiredMinutes(candidate.day, candidate.dayIndex) > plan.effectiveTimeCap;
     if (exceeds || exceedsTime) {
       candidate.item.base -= 1;
       candidate.item.volumeFloorBlocked = true;
-      break;
+      continue;
     }
     if (!candidate.item.why.includes('обсяг доповнено до нижнього орієнтира без перевищення стелі')) {
       candidate.item.why.push('обсяг доповнено до нижнього орієнтира без перевищення стелі');
@@ -893,7 +904,7 @@ const WARMUP_GUIDES = {
     err: 'Лікоть відривається від тулуба або рух створюється поворотом спини.',
   },
   supportedBalance: {
-    text: 'Баланс біля стійкої опори 2×20–30 с на ногу — без ризику падіння',
+    text: 'Баланс біля стійкої опори 2×20–30 с на ногу — із підтримкою для рівноваги',
     media: { src: 'warmup-media/supported-balance.webp', alt: 'Баланс на одній нозі з легкою опорою рукою' },
     cue: 'Лише торкайся опори пальцями, тримай таз рівно й дивись в одну точку.',
     err: 'Повністю висіти на руці, завалювати таз або затримувати дихання.',
@@ -941,10 +952,11 @@ function warmup(plan, day) {
   const hinge = has('hinge', 'ham_iso');
 
   out.push(warmupGuide('general'));
-  if (plan.profile.limits.includes('shoulder') && upper) out.push(warmupGuide('externalRotation'));
+  const equipment = allowedEquipmentFor(plan.profile);
+  if (equipment.has('band') && plan.profile.limits.includes('shoulder') && upper) out.push(warmupGuide('externalRotation'));
   if (plan.profile.balance !== 'steady') out.push(warmupGuide('supportedBalance'));
-  if (['glutes', 'tone'].includes(plan.profile.focus) && (legs || hinge)) out.push(warmupGuide('bandAbduction'));
-  if (plan.profile.limits.includes('knee') && legs) out.push(warmupGuide('legExtension'));
+  if (equipment.has('band') && ['glutes', 'tone'].includes(plan.profile.focus) && (legs || hinge)) out.push(warmupGuide('bandAbduction'));
+  if (equipment.has('machine') && plan.profile.limits.includes('knee') && legs) out.push(warmupGuide('legExtension'));
   if (plan.profile.limits.includes('lowback') && (hinge || legs)) out.push(warmupGuide('deadBug'));
   if (plan.profile.limits.includes('shoulder') && upper) out.push(warmupGuide('wallSlide'));
   if ((legs || hinge) && !plan.profile.limits.includes('knee')) out.push(warmupGuide('squatHold'));

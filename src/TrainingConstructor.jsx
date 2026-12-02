@@ -58,7 +58,7 @@ function Toast({ toast }) {
 
 function ageNote(p) {
   const f = ageFlags(p.age);
-  if (f.teen) return 'До 18: RIR не нижче 2, обсяг −20 %, технічно складні рухи прибрано, тест максимумів не призначається.';
+  if (f.teen) return 'До 18 років почни з 2-3 силових занять у несуміжні дні під наглядом. У цьому шаблоні зберігай щонайменше два повтори в запасі. Якщо плануєш більше днів, узгодь загальне навантаження з тренером, включно зі спортом і фізкультурою.';
   if (p.balance !== 'steady') return 'Вправи з опорою отримують перевагу через зазначений контроль рівноваги, а не через паспортний вік.';
   return 'Для дорослих вік не забороняє вправи й не змінює їх автоматично; вибір визначають стаж, ціль, контроль руху та чутливі зони.';
 }
@@ -127,6 +127,7 @@ function HomeEquipmentPanel({ value = [], onChange = () => {} }) {
     ['dumbbell', 'Гантелі', 'звичайні або регульовані'],
     ['band', 'Резинки', 'довгі петлі чи еспандери'],
     ['pullupbar', 'Турнік', 'надійно закріплений'],
+    ['lowbar', 'Низька перекладина або кільця', 'закріплені для горизонтальних тяг'],
   ];
   const toggle = (key) => onChange(value.includes(key) ? value.filter((item) => item !== key) : [...value, key]);
   return (
@@ -221,7 +222,7 @@ function WarmupItem({ item }) {
         <div className="tk-warm-guide">
           <figure className="tk-media">
             <img loading="lazy" src={import.meta.env.BASE_URL + media.src} alt={media.alt || text} />
-            <figcaption>Початкова й кінцева позиції руху</figcaption>
+            <figcaption>{media.caption || 'Початкова й кінцева позиції руху'}</figcaption>
           </figure>
           <div className="tk-warm-notes">
             <div className="tk-warm-note"><b>Підказка</b>{item.cue}</div>
@@ -574,7 +575,7 @@ function ExRow({ item, idx, week, plan, heavy, tech, onSwap, onCoachEdit, onRemo
               <figure className="tk-media">
                 <img src={import.meta.env.BASE_URL + item.ex.media.src} alt={item.ex.media.alt}
                   width="1200" height="800" loading="lazy" decoding="async" />
-                <figcaption>Схема руху · початкова та кінцева фази</figcaption>
+                <figcaption>{item.ex.media.caption || 'Схема руху · початкова та кінцева фази'}</figcaption>
               </figure>
             ) : <p className="tk-media-pending">Схематична демонстрація для цієї вправи ще готується.</p>}
           </div>
@@ -1431,7 +1432,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           {view.days[day].underfilled && (
             <div className="tk-alert" style={{ marginTop: 10 }}>
               <b>День не вдалося повністю наповнити</b>
-              Доступна кількість вправ: {view.days[day].items.length}. Це наслідок вибраного інвентарю та обмежень. Додай доступний інвентар, послаб виключення або обери менше тренувальних днів.
+              Доступна кількість вправ: {view.days[day].items.length}. Це наслідок вибраного інвентарю та обмежень. Для домашніх тяг обери доступну резинку, гантель або закріплену низьку перекладину. Можна також обрати менше тренувальних днів.
             </div>
           )}
           <div className="tk-warm">
@@ -1486,7 +1487,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
             <div className="tk-eyebrow">Протокол тесту</div>
             <p className="tk-p" style={{ marginBottom: 10 }}>Тестуються лише рухи, позначені важким блоком — по одному на день. Решта сесії йде як звичайно, але після тесту.</p>
             <div className="tk-rule"><b>Схема виходу</b>Розминка → 5 повторів на 50 % → 3 на 70 % → 1 на 85 % → цільова спроба на 3–6 повторів. Між підвідними 2 хв, перед цільовою — 4 хв.</div>
-            <div className="tk-rule"><b>Критерій успіху</b>Тягові рухи мають перевищити фінал попереднього блоку на 2.5–5 %. Жимові — повернути або перевищити попередній максимум у робочому діапазоні. Якщо не вийшло — це лише сигнал переглянути дані: техніку, специфічність тесту, навантаження, обсяг, сон, харчування й випадкову варіативність. Один тест не встановлює причину.</div>
+            <div className="tk-rule"><b>Критерій успіху</b>Порівнюй той самий рух за однакової амплітуди, техніки й запасу повторів. Прогресом може бути додатковий повтор із тією самою вагою або більша вага за тих самих повторів. Оцінюй тенденцію за кількома сесіями.</div>
             <div className="tk-rule"><b>Чого не робити</b>Не тестувати всі рухи в один день і не йти в сингли: одне повторення на максимум після трьох тижнів RIR 0–1 дає ризик, непропорційний інформації, яку воно приносить.</div>
           </div>
         )}
@@ -1520,7 +1521,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           <div className="tk-rule"><b>Реалістичний темп прогресу</b>{PROGRESSION[profile.level]}</div>
           <div className="tk-rule"><b>Акцент програми — {(FOCUS[profile.focus] || CUSTOM_FOCUS).label}</b>{(FOCUS[profile.focus] || CUSTOM_FOCUS).note}</div>
           {profile.avoid.length > 0 && <div className="tk-rule"><b>Особисті виключення</b>Не потрапляють у програму та заміни: {profile.avoid.map((key) => AVOID[key].label.toLowerCase()).join(', ')}.</div>}
-          <div className="tk-rule"><b>Ліміт інтенсивних технік</b>Дроп-сети й часткові повтори в розтягнутій позиції — максимум 2 підходи на всю сесію, лише в ізоляції, ніколи в базових рухах. На делоад-тижнях прибрати повністю. За межею відмови втома росте швидше за стимул.</div>
+          {!view.flags.teen && week.tech && !week.deload && <div className="tk-rule"><b>Ліміт інтенсивних технік</b>Дроп-сети й часткові повтори в розтягнутій позиції — максимум 2 підходи на всю сесію, лише в ізоляції, ніколи в базових рухах. На делоад-тижнях прибрати повністю. Ці прийоми необов’язкові.</div>}
           {(view.flags.teen || profile.balance !== 'steady') && <div className="tk-rule"><b>Індивідуальний вибір вправ</b>{ageNote(profile)}</div>}
         </div>
 

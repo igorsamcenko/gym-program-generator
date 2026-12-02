@@ -27,11 +27,14 @@ export default function HealthPlanPanel({ profile, weekIndex = 0, log = {}, onCh
       <div className="tk-health-grid">
         <div className="tk-health-item">
           <b>Аеробна активність</b>
-          <span>150–300 хв помірної або 75–150 хв високої інтенсивності на тиждень; план підводить до цієї цілі поступово.</span>
+          <span>{targets.youth
+            ? 'У середньому щонайменше 60 хв помірної або високої активності на день за тиждень, переважно аеробної. Враховуй також активні ігри, фізкультуру й спорт.'
+            : '150–300 хв помірної або 75–150 хв високої інтенсивності на тиждень. План підводить до цієї цілі поступово.'}</span>
         </div>
         <div className="tk-health-item">
           <b>Силова робота</b>
           <span>{profile.days} заплановані дні на тиждень. Залишай щонайменше один день відновлення між навантаженнями на ті самі групи.</span>
+          {targets.youth && <span>Протягом тижня щонайменше у три дні включай енергійну аеробну активність і рухи, що зміцнюють м’язи та кістки. Підійдуть також біг, стрибки й ігри.</span>}
         </div>
         <div className="tk-health-item">
           <b>Баланс</b>
@@ -66,7 +69,7 @@ export default function HealthPlanPanel({ profile, weekIndex = 0, log = {}, onCh
           </div>
           <div className="tk-progress-list">
             <div>
-              <span>Аеробна ціль: {progress.aerobic}/{targets.aerobicMinimum} еквівалентних хвилин</span>
+              <span>{targets.youth ? 'Активність помірної та високої інтенсивності' : 'Аеробна ціль'}: {progress.aerobic}/{targets.aerobicMinimum} {targets.youth ? 'хвилин за тиждень' : 'еквівалентних хвилин'}</span>
               <progress max="100" value={progress.aerobicPercent}>{progress.aerobicPercent}%</progress>
             </div>
             <div>
@@ -80,7 +83,7 @@ export default function HealthPlanPanel({ profile, weekIndex = 0, log = {}, onCh
           </div>
         </>
       )}
-      <p className="tk-hint">Висока інтенсивність рахується приблизно ×2. Зупинись при болю у грудях, непритомності, незвичній задишці чи запамороченні.</p>
+      <p className="tk-hint">Кожну активність записуй один раз. {targets.youth ? 'Для підлітків враховується фактичний час руху.' : 'Хвилина високої інтенсивності зараховується як дві помірної.'} Зупинись при болю у грудях, непритомності, незвичній задишці чи запамороченні.</p>
     </section>
   );
 }

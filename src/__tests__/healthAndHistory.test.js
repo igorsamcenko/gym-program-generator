@@ -3,6 +3,11 @@ import { aerobicEquivalent, healthProgress, healthTargets, healthWeekKey } from 
 import { historySummary, sanitizeHistory, setVolume, snapshotVolume } from '../journalAnalytics.ts';
 
 describe('повний план здоров’я', () => {
+  it('враховує фактичні хвилини підлітка й перемикає ціль у 18 років', () => {
+    const log = { aerobicSession0: 20, moderateMinutes: 100, vigorousMinutes: 60 };
+    expect(healthProgress({ age: 17 }, log)).toMatchObject({ aerobic: 180, targets: { aerobicMinimum: 420 } });
+    expect(healthProgress({ age: 18 }, log)).toMatchObject({ aerobic: 240, targets: { aerobicMinimum: 150 } });
+  });
   it('рахує еквівалент помірної аеробної активності', () => {
     expect(aerobicEquivalent({ moderateMinutes: 90, vigorousMinutes: 30 })).toBe(150);
     expect(healthProgress({}, { moderateMinutes: 90, vigorousMinutes: 30 }).aerobicPercent).toBe(100);

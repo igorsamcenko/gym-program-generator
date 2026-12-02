@@ -26,6 +26,12 @@ function fullWarmup() {
 }
 
 describe('схеми розминки', () => {
+  it('добирає розминку вдома за доступним обладнанням', () => {
+    const profile = { ...DEFAULT_PROFILE, place: 'home', homeEquipment: [], limits: ['shoulder', 'knee'], focus: 'glutes' };
+    const ids = warmup({ profile, flags: ageFlags(39) }, fullWarmup().day).map((item) => item.id);
+    expect(ids).toContain('wallSlide');
+    for (const id of ['externalRotation', 'legExtension', 'bandAbduction']) expect(ids).not.toContain(id);
+  });
   it('повертає структуровані рухи відповідно до профілю й вправ дня', () => {
     const { items } = fullWarmup();
     expect(items.map((item) => item.id)).toEqual([

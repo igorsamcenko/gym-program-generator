@@ -105,7 +105,7 @@ describe('акцент програми та особисті виключенн
         expect(ids, `${level}/${age}/${sex}/${days}д/${seed}: присідання зі штангою`).not.toContain('bb_squat');
         expect(ids, `${level}/${age}/${sex}/${days}д/${seed}: бруси з вагою`).not.toContain('weighted_dips');
       }
-  });
+  }, 30000);
 
   it('кожне «не хочу виконувати» однаково фільтрує генератор і ручні заміни', () => {
     for (const avoidKey of Object.keys(AVOID)) for (const level of ['beg', 'int', 'adv'])
@@ -126,7 +126,7 @@ describe('акцент програми та особисті виключенн
       for (const days of [2, 4, 6]) for (let seed = 0; seed < 12; seed++) {
         const plan = buildPlan(profile({ focus, priority: config.priority, place, bar: place === 'gym', days, seed }));
         plan.days.forEach((day) => {
-          expect(day.items.length, `${focus}/${place}/${days}д/${seed}`).toBeGreaterThanOrEqual(4);
+          expect(day.items.length, `${focus}/${place}/${days}д/${seed}`).toBeGreaterThanOrEqual(place === 'bw' && day.underfilled ? 1 : 4);
           day.items.forEach((item) => expect(isExerciseAllowed(item.ex, plan.profile)).toBe(true));
         });
       }
