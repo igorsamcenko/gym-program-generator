@@ -24,14 +24,14 @@ const REGION_GROUP = {
 const MUSCLE = { chest: 'Груди', back: 'Спина', quads: 'Квадрицепс', hams: 'Задня поверхня стегна', glutes: 'Сідничні', delts: 'Дельти', biceps: 'Біцепс', triceps: 'Трицепс', calves: 'Литки', core: 'Прес / кор' };
 
 
-const UNI_SIDE = { squat: 'ногу', lunge: 'ногу', hinge: 'ногу', calves: 'ногу', glute_iso: 'ногу', h_pull: 'руку', cuff: 'руку' };
+const UNI_SIDE = { squat: 'ногу', lunge: 'ногу', hinge: 'ногу', calves: 'ногу', quad_iso: 'ногу', ham_iso: 'ногу', glute_iso: 'ногу', h_pull: 'руку', cuff: 'руку' };
 
 
 const uniLabel = (ex) => (ex.uni ? 'на кожну ' + (UNI_SIDE[ex.p] || 'сторону') : '');
 
 
 const EQUIP_SETS = {
-  gym: ['barbell', 'dumbbell', 'machine', 'cable', 'band', 'bodyweight', 'pullupbar', 'dipstation'],
+  gym: ['barbell', 'dumbbell', 'machine', 'cable', 'band', 'bodyweight', 'pullupbar', 'dipstation', 'lowbar'],
   home: ['bodyweight'],
   db: ['dumbbell', 'band', 'bodyweight'],
   band: ['band', 'bodyweight'],
@@ -40,7 +40,7 @@ const EQUIP_SETS = {
 
 
 const PLACE_LABEL = { gym: 'Зал', home: 'Вдома', db: 'Гантелі вдома', band: 'Резинки', bw: 'Вага тіла' };
-const HOME_EQUIPMENT_LABEL = { dumbbell: 'Гантелі', band: 'Резинки', pullupbar: 'Турнік' };
+const HOME_EQUIPMENT_LABEL = { dumbbell: 'Гантелі', band: 'Резинки', pullupbar: 'Турнік', lowbar: 'Низька перекладина або кільця' };
 
 
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];

@@ -21,10 +21,11 @@ export type AerobicSession = {
 };
 
 export type HealthTargets = {
+  youth: boolean;
   aerobicMinimum: number;
-  aerobicUpper: number;
-  vigorousMinimum: number;
-  vigorousUpper: number;
+  aerobicUpper: number | null;
+  vigorousMinimum: number | null;
+  vigorousUpper: number | null;
   balanceSessions: number;
   mobilitySessions: number;
   needsBalancePriority: boolean;
@@ -36,12 +37,14 @@ const finiteNonNegative = (value: unknown): number => {
 };
 
 export function healthTargets(profile: HealthProfile = {}): HealthTargets {
+  const youth = profile.age != null && profile.age < 18;
   const needsBalancePriority = finiteNonNegative(profile.age) >= 65 || profile.balance === 'support';
   return {
-    aerobicMinimum: 150,
-    aerobicUpper: 300,
-    vigorousMinimum: 75,
-    vigorousUpper: 150,
+    youth,
+    aerobicMinimum: youth ? 420 : 150,
+    aerobicUpper: youth ? null : 300,
+    vigorousMinimum: youth ? null : 75,
+    vigorousUpper: youth ? null : 150,
     balanceSessions: needsBalancePriority ? 3 : 2,
     mobilitySessions: 2,
     needsBalancePriority,
@@ -64,18 +67,18 @@ export function aerobicSchedule(profile: HealthProfile = {}, weekIndex = 0): Aer
   }));
 }
 
-export function aerobicEquivalent(log: HealthWeekLog = {}, sessions: AerobicSession[] = []): number {
+export function aerobicEquivalent(log: HealthWeekLog = {}, sessions: AerobicSession[] = [], vigorousCredit = 2): number {
   const sessionMinutes = sessions.reduce((sum, session) => {
     const minutes = finiteNonNegative(log[session.id]);
-    return sum + minutes * (session.intensity === 'vigorous' ? 2 : 1);
+    return sum + minutes * (session.intensity === 'vigorous' ? vigorousCredit : 1);
   }, 0);
-  return Math.round(sessionMinutes + finiteNonNegative(log.moderateMinutes) + finiteNonNegative(log.vigorousMinutes) * 2);
+  return Math.round(sessionMinutes + finiteNonNegative(log.moderateMinutes) + finiteNonNegative(log.vigorousMinutes) * vigorousCredit);
 }
 
 export function healthProgress(profile: HealthProfile = {}, log: HealthWeekLog = {}, weekIndex = 0) {
   const targets = healthTargets(profile);
   const sessions = aerobicSchedule(profile, weekIndex);
-  const aerobic = aerobicEquivalent(log, sessions);
+  const aerobic = aerobicEquivalent(log, sessions, targets.youth ? 1 : 2);
   const balance = finiteNonNegative(log.balanceSessions);
   const mobility = finiteNonNegative(log.mobilitySessions);
   return {

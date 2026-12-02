@@ -68,7 +68,7 @@ describe('buildPlan — структурна коректність', () => {
 
   it('підліток не отримує важкий блок і тест-тиждень', () => {
     const plan = buildPlan(profile({ age: 16, level: 'adv', days: 4, place: 'gym', bar: true }));
-    expect(plan.weeks.some((w) => w.heavy || w.test)).toBe(false);
+    expect(plan.weeks.some((w) => w.heavy || w.test || w.tech || /тест|важкий блок/iu.test(w.tag))).toBe(false);
   });
 
   it('довжина макроциклу росте зі стажем: 5 / 7 / 11 тижнів', () => {

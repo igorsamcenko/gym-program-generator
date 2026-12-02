@@ -56,6 +56,14 @@ function webpDimensions(buffer) {
 }
 
 describe('каталог додаткових вправ', () => {
+  it('враховує додаткове обладнання для тяг і підтягувань із допомогою', () => {
+    const byId = (id) => EX.find((exercise) => exercise.id === id);
+    const home = profile({ place: 'home', homeEquipment: ['pullupbar'] });
+    for (const id of ['inverted_row', 'bw_curl_row', 'pullup_band']) {
+      expect(isExerciseAllowed(byId(id), home)).toBe(false);
+      expect(isExerciseAllowed(byId(id), { ...home, homeEquipment: ['band', 'lowbar', 'pullupbar'] })).toBe(true);
+    }
+  });
   it('містить 118 унікальних вправ і всі 21 новий запис', () => {
     expect(EX).toHaveLength(118);
     expect(new Set(EX.map((exercise) => exercise.id)).size).toBe(EX.length);
@@ -90,7 +98,7 @@ describe('каталог додаткових вправ', () => {
     expect(EX.find((exercise) => exercise.id === 'dead_bug').media.src)
       .toBe('exercise-media/dead-bug-v2.webp');
     expect(EX.find((exercise) => exercise.id === 'band_calf').media.src)
-      .toBe('exercise-media/band-calf-v2.webp');
+      .toBe('exercise-media/band-calf-thigh.webp');
     expect(EX.find((exercise) => exercise.id === 'band_straight_arm').media.src)
       .toBe('exercise-media/band-straight-arm-v2.webp');
     expect(EX.find((exercise) => exercise.id === 'db_pullover').media.src)

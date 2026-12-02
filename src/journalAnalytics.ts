@@ -24,9 +24,14 @@ export type SessionSnapshot = {
 };
 
 const numberOrUndefined = (value: unknown): number | undefined => {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return undefined;
   const number = Number(value);
   return Number.isFinite(number) && number >= 0 ? number : undefined;
 };
+
+export function completedSetCount(exercises: ExerciseSnapshot[]): number {
+  return exercises.reduce((sum, exercise) => sum + exercise.sets.filter((set) => (set.reps ?? 0) > 0).length, 0);
+}
 
 export function setVolume(set: SetLog = {}): number {
   return (numberOrUndefined(set.weight) ?? 0) * (numberOrUndefined(set.reps) ?? 0);
@@ -74,7 +79,7 @@ export function sanitizeHistory(value: unknown): SessionSnapshot[] {
       goal: typeof item.goal === 'string' ? item.goal.slice(0, 40) : 'unknown',
       exercises,
       volume,
-      completedSets: exercises.reduce((sum, exercise) => sum + exercise.sets.filter((set) => set.reps != null).length, 0),
+      completedSets: completedSetCount(exercises),
       ...(plannedSets === undefined ? {} : { plannedSets: Math.round(plannedSets) }),
       ...(readiness === undefined ? {} : { readiness }),
       ...(sessionRpe === undefined ? {} : { sessionRpe }),

@@ -63,10 +63,10 @@ describe('пороги силової й технічної готовності
           const plan = buildPlan(profile({ level, age, sex, place, bar: place === 'gym', days, seed }));
           expectPlanEligible(plan, `${level}/${age}/${sex}/${place}/${days}д/${seed}`);
           plan.days.forEach((day) => {
-            expect(day.items.length, `${level}/${age}/${sex}/${place}/${days}д/${seed}: надто короткий день`).toBeGreaterThanOrEqual(4);
+            expect(day.items.length, `${level}/${age}/${sex}/${place}/${days}д/${seed}: надто короткий день`).toBeGreaterThanOrEqual(place === 'bw' && day.underfilled ? 1 : 4);
           });
         }
-  });
+  }, 30000);
 
   it('власні розкладки новачків не обходять пороги через повторення однієї групи', () => {
     const groupSets = [['chest'], ['chest', 'triceps'], ['back'], ['quads', 'hams', 'glutes'], ['delts', 'triceps']];

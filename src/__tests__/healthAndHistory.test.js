@@ -3,6 +3,11 @@ import { aerobicEquivalent, healthProgress, healthTargets, healthWeekKey } from 
 import { historySummary, sanitizeHistory, setVolume, snapshotVolume } from '../journalAnalytics.ts';
 
 describe('повний план здоров’я', () => {
+  it('враховує фактичні хвилини підлітка й перемикає ціль у 18 років', () => {
+    const log = { aerobicSession0: 20, moderateMinutes: 100, vigorousMinutes: 60 };
+    expect(healthProgress({ age: 17 }, log)).toMatchObject({ aerobic: 180, targets: { aerobicMinimum: 420 } });
+    expect(healthProgress({ age: 18 }, log)).toMatchObject({ aerobic: 240, targets: { aerobicMinimum: 150 } });
+  });
   it('рахує еквівалент помірної аеробної активності', () => {
     expect(aerobicEquivalent({ moderateMinutes: 90, vigorousMinutes: 30 })).toBe(150);
     expect(healthProgress({}, { moderateMinutes: 90, vigorousMinutes: 30 }).aerobicPercent).toBe(100);
@@ -26,6 +31,15 @@ describe('історія тренувань', () => {
   it('обчислює тоннаж за фактично заповненими підходами', () => {
     expect(setVolume(exercises[0].sets[0])).toBe(640);
     expect(snapshotVolume(exercises)).toBe(1200);
+  });
+
+  it('не зараховує порожні й нульові повтори та зберігає фактичний нуль RIR', () => {
+    const [session] = sanitizeHistory([{ completedAt: '2026-09-03', readiness: null, sessionRpe: '',
+      exercises: [{ ...exercises[0], sets: [{ reps: null }, { reps: '' }, { reps: 0 }, { reps: '8', rir: 0 }] }] }]);
+    expect(session.completedSets).toBe(1);
+    expect(session.exercises[0].sets).toEqual([{}, {}, { reps: 0 }, { reps: 8, rir: 0 }]);
+    expect(session.readiness).toBeUndefined();
+    expect(session.sessionRpe).toBeUndefined();
   });
 
   it('санітизує історію та формує короткий тренд', () => {

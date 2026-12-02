@@ -52,6 +52,9 @@ test('зберігає завершену сесію та показує її в
   await completeScreening(page);
   await page.getByRole('button', { name: 'Скласти програму' }).click();
   await page.getByRole('button', { name: 'Відкрити журнал', exact: true }).click();
+  await page.getByLabel('повт.').first().fill('0');
+  await page.getByRole('button', { name: 'Завершити та зберегти сесію' }).click();
+  await expect(page.getByText(/Заповни фактичні повтори хоча б одного підходу/)).toBeVisible();
   await page.getByLabel('повт.').first().fill('8');
   await page.getByRole('button', { name: 'Завершити та зберегти сесію' }).click();
   await expect(page.getByRole('heading', { name: '1 завершених тренувань' })).toBeVisible();
@@ -93,6 +96,46 @@ test('спільне посилання не обходить особистий
   await expect(page.getByText('Тренувальний блок · висота стовпчика = обсяг тижня')).toBeVisible();
 });
 
+test('пошкоджене або відхилене посилання зберігає локальний журнал', async ({ page }) => {
+  await completeScreening(page);
+  await page.getByRole('button', { name: 'Скласти програму' }).click();
+  await page.getByRole('button', { name: 'Відкрити журнал', exact: true }).click();
+  await page.getByLabel('повт.').first().fill('9');
+  await page.getByRole('button', { name: 'Завершити та зберегти сесію' }).click();
+  await expect(page.getByRole('heading', { name: '1 завершених тренувань' })).toBeVisible();
+  const encoded = Buffer.from(JSON.stringify({ profile: { age: 30 } })).toString('base64url');
+  for (const hash of ['invalid!', encoded]) {
+    if (hash === encoded) page.once('dialog', (dialog) => dialog.dismiss());
+    await page.goto('./#p=' + hash);
+    await page.reload();
+    await page.getByRole('button', { name: 'Відкрити журнал', exact: true }).click();
+    await expect(page.getByRole('heading', { name: '1 завершених тренувань' })).toBeVisible();
+    await expect(page.getByLabel('повт.').first()).toHaveValue('9');
+  }
+});
+
+test('відновлює ручну заміну після імпорту, перезавантаження й скринінгу', async ({ page }, testInfo) => {
+  await completeScreening(page);
+  await page.getByRole('button', { name: 'Скласти програму' }).click();
+  await page.getByRole('button', { name: 'Замінити', exact: true }).first().click();
+  const alternative = page.locator('.tk-swap button').first();
+  const name = await alternative.innerText();
+  await alternative.click();
+  await page.locator('.tk-action-menu summary').click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Зберегти резервну копію' }).click();
+  const path = testInfo.outputPath('backup.json');
+  await (await download).saveAs(path);
+  await page.getByLabel('Імпорт резервної копії').setInputFiles(path);
+  const notice = page.getByText('Імпортований план ще не допущено до виконання');
+  await expect(notice).toBeVisible();
+  await page.reload();
+  await expect(notice).toBeVisible();
+  await completeScreening(page, false);
+  await page.getByRole('button', { name: 'Скласти програму' }).click();
+  await expect(page.locator('.tk-exname').filter({ hasText: name }).first()).toBeVisible();
+});
+
 test('тренер може додати власну вправу і редагувати призначення', async ({ page }) => {
   await completeScreening(page);
   await page.getByRole('button', { name: 'Скласти програму' }).click();
@@ -106,6 +149,15 @@ test('тренер може додати власну вправу і редаг
   await page.getByRole('button', { name: 'Додати до програми' }).click();
   await expect(page.locator('.tk-exname').filter({ hasText: 'Контрольна тяга тренера' })).toBeVisible();
   await page.getByRole('button', { name: 'Редагувати призначення' }).first().click();
+  const editor = page.locator('.tk-coach-editor').first();
+  const reps = editor.getByLabel('Повтори', { exact: true });
+  await reps.pressSequentially('8-12');
+  await reps.press('Tab');
+  await expect(reps).toHaveValue('8–12');
+  const tempo = editor.getByLabel('Темп', { exact: true });
+  await tempo.pressSequentially('2-1-X');
+  await tempo.press('Tab');
+  await expect(tempo).toHaveValue('2-1-X');
   await expect(page.getByText('Скинути ручні правки')).toBeVisible();
   await expect(page.getByText('Фіксувати підходи в усі тижні')).toHaveCount(0);
   await page.getByLabel('Базові підходи').first().fill('4');
@@ -132,6 +184,28 @@ test('зберігає стан у IndexedDB і відновлює після п
   }))).toBe(true);
   await page.reload();
   await expect(page.getByText('Тренувальний блок · висота стовпчика = обсяг тижня')).toBeVisible();
+});
+
+test('зберігає старий запис, якщо міграцію перервано після успішного put', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL });
+  try {
+    const page = await context.newPage();
+    const legacy = JSON.stringify({ profile: { age: 41 }, built: false });
+    await page.addInitScript((saved) => {
+      localStorage.setItem('tk-state', saved);
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (...args) {
+        const request = put.apply(this, args);
+        request.addEventListener('success', () => this.transaction.abort());
+        return request;
+      };
+    }, legacy);
+    await page.goto('./');
+    await expect(page.getByText('Не вдалося прочитати збережену програму')).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('tk-state'))).toBe(legacy);
+  } finally {
+    await context.close();
+  }
 });
 async function expectNoSeriousA11yIssues(page) {
   const results = await new AxeBuilder({ page }).analyze();
