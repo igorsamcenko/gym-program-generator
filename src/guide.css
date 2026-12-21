@@ -1,0 +1,10 @@
+.tk .coverage{border-left:4px solid var(--dl);border-radius:16px}
+.tk .coverage p{font-size:15px;line-height:1.5;margin:8px 0}
+.tk .coverage summary{cursor:pointer;padding:10px 0;font-weight:650}
+.tk .coverage table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px}
+.tk .coverage th,.tk .coverage td{padding:10px 4px;text-align:center;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+.tk .coverage th:first-child{width:40%;text-align:left}
+.tk .tk-help-icon::before{content:'i'}
+.tk .hold-note{background:var(--accent-a-soft);padding:12px;border-radius:12px}
+.tk .tk-frame-window[data-hold=true]{max-width:440px}
+.tk .tk-frame-window[data-hold=true] img{clip-path:inset(0 4% 0 0)}

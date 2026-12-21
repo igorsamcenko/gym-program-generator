@@ -1,4 +1,11 @@
+import PlanReview from './components/PlanReview.jsx';
+import { reviewPlan } from './planReview.js';
+import { POSITIONS } from './data/positions.js';
+import './guide.css';
 import { useState, useMemo, useEffect, useRef, Component } from "react";
+import { TechniqueImage, Technique, ExerciseLibrary } from './components/Technique.jsx';
+import { NutritionImport } from './components/NutritionImport.jsx';
+import { isTrainingBackup } from './nutrition.js';
 import { EX } from './data/exercises.js';
 import HealthPlanPanel from './components/HealthPlanPanel.jsx';
 import ProgressDashboard from './components/ProgressDashboard.jsx';
@@ -13,13 +20,13 @@ import {
   PLACE_LABEL, HOME_EQUIPMENT_LABEL, WEEKDAYS, LEVEL_LABEL, GOAL_LABEL, PROGRAM_STYLE_LABEL, programStyleNote,
 } from './data/labels.js';
 import {
-  SEX, BALANCE, FOCUS, CUSTOM_FOCUS, AVOID, GROUP_CAP, GOAL_GUIDANCE, dayLabel, focusForPriority, loadFor, loadStepFor, estimated1RM, e1rmConfidence, isLoadable, PROGRESSION, ageFlags, isExerciseAllowed,
+  SEX, BALANCE, FOCUS, CUSTOM_FOCUS, AVOID, GROUP_CAP, GOAL_GUIDANCE, dayLabel, focusForPriority, loadFor, loadStepFor, estimated1RM, e1rmConfidence, isLoadable, PROGRESSION, ageFlags, canSwap,
   buildPlan, isHeavy, setsFor, rirFor, repsFor, tempoFor, restFor, progressionSuggestion, targetFor,
   weeklyVolume, sessionMinutes, scheduleWarnings, frequency, techMarks, warmup, warmupMinutes, applySwapsToPlan,
-  DEFAULT_PROFILE, sanitizeProfile,
+  sanitizeProfile,
 } from './engine.js';
 import {
-  APP_STATE_VERSION, SHARE_PREFIX, assignPendingAdaptation, cancelPendingAdaptation, cleanAnchors, cleanJournal, cleanPendingAdaptation, cleanRevisions, decodeSharePayload,
+  APP_STATE_VERSION, SHARE_PREFIX, START_PROFILE, assignPendingAdaptation, cancelPendingAdaptation, cleanAnchors, cleanJournal, cleanPendingAdaptation, cleanRevisions, decodeSharePayload,
   diffProgramSnapshots, encodeSharePayload, hasSavedWork, hydrateSwaps, journalKey, makeBackupPayload, makeProgramSnapshot, makeSharePayload,
   serializeSwaps,
 } from './appState.js';
@@ -32,15 +39,22 @@ const roundDisplay = (value) => Math.round(value * 10) / 10;
    ІНТЕРФЕЙС
    ============================================================ */
 
+function LinkArrow() {
+  return <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none"
+    stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3 13 L13 3 M4 3 H13 V12" />
+  </svg>;
+}
+
 function Header({ theme, onToggle }) {
   const dark = theme === 'dark';
   return (
     <>
       <div className="tk-bar">
         <span className="tk-mark">Конструктор тренувань</span>
-        <span className="tk-sub">Тренувальний блок · Повтори в запасі · Розвантаження</span>
+        <a className="tk-nutrition-link" href="https://igorsamcenko.github.io/konstruktor-harchuvannya/" target="_blank" rel="noopener noreferrer">Харчування <LinkArrow /></a>
         <button type="button" className="tk-theme" aria-pressed={dark} onClick={onToggle}
-          aria-label={dark ? 'Увімкнути світлу тему' : 'Увімкнути темну тему'}>
+          title={dark ? 'Увімкнути світлу тему' : 'Увімкнути темну тему'}>
           {dark ? '☀ Світла тема' : '◐ Темна тема'}
         </button>
       </div>
@@ -78,10 +92,10 @@ function OptRow({ options, value, onChange, multi, ariaLabel }) {
 function HelpLabel({ label, note, children }) {
   return (
     <details className="tk-help" name="tk-context-help">
-      <summary aria-label={'Пояснення: ' + label}>
+      <summary aria-label={'Пояснення: ' + label + (note ? ' - ' + note : '')}>
         <span className="tk-help-label">{label}</span>
-        {note && <span className="tk-help-note">— {note}</span>}
-        <span className="tk-help-icon" aria-hidden="true">i</span>
+        {note && <span className="tk-help-note"> - {note}</span>}
+        <span className="tk-help-icon" aria-hidden="true" />
       </summary>
       <div className="tk-help-body">{children}</div>
     </details>
@@ -127,7 +141,12 @@ function HomeEquipmentPanel({ value = [], onChange = () => {} }) {
     ['dumbbell', 'Гантелі', 'звичайні або регульовані'],
     ['band', 'Резинки', 'довгі петлі чи еспандери'],
     ['pullupbar', 'Турнік', 'надійно закріплений'],
+    ['step', HOME_EQUIPMENT_LABEL.step, 'неслизький степ або ящик для заступань'],
+    ['nordicSupport', HOME_EQUIPMENT_LABEL.nordicSupport, 'для нордичних згинань'],
     ['lowbar', 'Низька перекладина або кільця', 'закріплені для горизонтальних тяг'],
+    ['bench', 'Горизонтальна лава', 'стійка опора для жимів і тяг'],
+    ['inclineBench', 'Регульована лава', 'також підходить для горизонтальних вправ'],
+    ['anchor', 'Анкер для резинки', 'надійна фіксація на потрібній висоті'],
   ];
   const toggle = (key) => onChange(value.includes(key) ? value.filter((item) => item !== key) : [...value, key]);
   return (
@@ -220,10 +239,7 @@ function WarmupItem({ item }) {
       </div>
       {open && media && (
         <div className="tk-warm-guide">
-          <figure className="tk-media">
-            <img loading="lazy" src={import.meta.env.BASE_URL + media.src} alt={media.alt || text} />
-            <figcaption>{media.caption || 'Початкова й кінцева позиції руху'}</figcaption>
-          </figure>
+          <TechniqueImage media={media} name={text} labels={POSITIONS[item.exerciseId]} />
           <div className="tk-warm-notes">
             <div className="tk-warm-note"><b>Підказка</b>{item.cue}</div>
             <div className="tk-warm-note bad"><b>Типова помилка</b>{item.err}</div>
@@ -258,17 +274,16 @@ function FreqCheck({ p }) {
   );
 }
 
-function Wizard({ p, set, onBuild }) {
+function Wizard({ p, set, onBuild, personal }) {
   const [screen, setScreen] = useState({ activity: '', symptoms: '', condition: '', intensity: '', supervision: false });
   const [ageDraft, setAgeDraft] = useState(String(p.age));
   // eslint-disable-next-line react-hooks/set-state-in-effect -- імпорт профілю синхронізує зовнішнє значення
   useEffect(() => { setAgeDraft(String(p.age)); }, [p.age]);
   const commitAge = () => {
     const parsed = Number(ageDraft);
-    const age = Number.isFinite(parsed) && ageDraft !== '' ? Math.min(70, Math.max(14, Math.round(parsed))) : p.age;
-    setAgeDraft(String(age));
-    if (age !== p.age) set({ age });
+    if (Number.isInteger(parsed) && parsed >= 14 && parsed <= 70 && parsed !== p.age) set({ age: parsed });
   };
+  const validAge = Number(ageDraft) >= 14 && Number(ageDraft) <= 70 && Number(ageDraft) === p.age;
   const setDay = (i, groups) => {
     const cd = Array.from({ length: Math.max(p.days, i + 1) }).map((_, k) => p.customDays[k] || { groups: [] });
     cd[i] = { groups };
@@ -300,22 +315,23 @@ function Wizard({ p, set, onBuild }) {
   const medicalBlock = screen.symptoms === 'yes' || screen.condition === 'yes' || screen.condition === 'unsure';
   const teenReady = p.age >= 18 || screen.supervision;
   const timeCapReady = [45, 60, 75, 90, 120].includes(p.timeCap);
-  const ready = customReady && screenComplete && !medicalBlock && teenReady && timeCapReady;
+  const ready = validAge && customReady && screenComplete && !medicalBlock && teenReady && timeCapReady;
   return (
     <div className="tk-card tk-card-dense">
-      <div className="tk-eyebrow">Крок 1 — параметри</div>
-      <h2 className="tk-h">Параметри клієнта</h2>
+      <div className="tk-eyebrow">01 · Анкета</div>
+      <h2 className="tk-h">{personal ? 'Мої параметри' : 'Параметри клієнта'}</h2>
       <p className="tk-p">Довжина тренувального блоку залежить від стажу: 5 тижнів для новачка, 7 для середнього рівня, 11 для просунутого.</p>
 
       <div className="tk-field">
         <label className="tk-lbl" htmlFor="tk-age">Вік</label>
         <input id="tk-age" className="tk-num" type="text" inputMode="numeric" pattern="[0-9]*" maxLength={2}
-          value={ageDraft} onChange={(e) => setAgeDraft(e.target.value.replace(/\D/g, '').slice(0, 2))}
+          value={ageDraft} aria-invalid={!validAge} onChange={(e) => setAgeDraft(e.target.value.replace(/\D/g, '').slice(0, 2))}
           onBlur={commitAge} onKeyDown={(e) => {
             if (e.key === 'Enter') e.currentTarget.blur();
-            if (e.key === 'Escape') { setAgeDraft(String(p.age)); e.currentTarget.blur(); }
+            if (e.key === 'Escape') setAgeDraft(String(p.age));
           }} />
-        <div className="tk-hint">{ageNote(p)} Діапазон автоматичного конструктора — 14–70 років.</div>
+        {!validAge && <div className="tk-hint" role="status">Вкажи вік від 14 до 70 років і підтвердь значення.</div>}
+        <div className="tk-hint">{ageNote(p)} Перевір вік перед складанням програми. Допустимий діапазон від 14 до 70 років.</div>
       </div>
 
       <div className="tk-field">
@@ -336,6 +352,7 @@ function Wizard({ p, set, onBuild }) {
         <div className="tk-hint">{PROGRESSION[p.level]}</div>
       </div>
 
+      <h3 className="tk-step">02 · Розклад і місце</h3>
       <div className="tk-field">
         <span className="tk-lbl">Днів на тиждень</span>
         <OptRow options={[['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['6', '6']]} value={String(p.days)} onChange={(v) => setDays(Number(v))} />
@@ -383,7 +400,7 @@ function Wizard({ p, set, onBuild }) {
         <div className="tk-hint">
           {p.weekdays.length === p.days
             ? 'Конструктор перевірить, чи вистачає годин між сесіями, які вантажать ту саму групу.'
-            : 'Можна пропустити — тоді перевірки відновлення між днями не буде.'}
+            : 'Якщо днів бракує, програма запропонує типовий розклад.'}
         </div>
       </div>
 
@@ -401,6 +418,7 @@ function Wizard({ p, set, onBuild }) {
         {p.place === 'home' && <HomeEquipmentPanel value={p.homeEquipment} onChange={(homeEquipment) => set({ homeEquipment, bar: homeEquipment.includes('pullupbar') })} />}
       </div>
 
+      <h3 className="tk-step">03 · Ціль і вибір вправ</h3>
       <div className="tk-field">
         <HelpLabel label="Головна ціль">Ріст м’язів налаштовує програму на поступове збільшення тренувального обсягу, сила — на важчі підходи й довший відпочинок, здоров’я — на кероване навантаження, зниження ваги — на щільніші сесії. Втрата ваги все одно залежить насамперед від харчування.</HelpLabel>
         <OptRow options={[['hyper', 'Ріст м’язів'], ['strength', 'Сила'], ['fatloss', 'Зниження ваги'], ['health', 'Здоров’я']]} value={p.goal} onChange={(v) => set({ goal: v })} />
@@ -416,7 +434,7 @@ function Wizard({ p, set, onBuild }) {
       <div className="tk-field">
         <HelpLabel label="Пріоритетні групи" note="не більше двох">Обрані групи отримують додаткове пряме навантаження і ставляться раніше в сесії. Більше двох пріоритетів розмиває акцент і надмірно збільшує тривалість тренування.</HelpLabel>
         <OptRow multi options={Object.entries(MUSCLE)} value={p.priority} onChange={changePriority} />
-        <div className="tk-hint">Пріоритетна група отримує додаткову вправу і ставиться на початок дня, поки ти свіжий. Ручна зміна створює власний акцент.</div>
+        <div className="tk-hint">Спочатку виконуй основні рухи. Фактичні підходи на пріоритетні групи залежать від інвентарю й часу.</div>
       </div>
 
       <div className="tk-field">
@@ -429,6 +447,8 @@ function Wizard({ p, set, onBuild }) {
         <OptRow multi options={[['knee', 'Коліна'], ['lowback', 'Поперек'], ['shoulder', 'Плечі']]} value={p.limits} onChange={(v) => set({ limits: v })} />
       </div>
 
+      <ExerciseLibrary profile={p} />
+      <h3 className="tk-step">04 · Готовність до тренування</h3>
       <div className="tk-field">
         <HelpLabel label="Короткий скринінг перед тренуванням">Відповіді не зберігаються і не потрапляють у посилання. Це не діагностика, а запобіжник перед автоматичною програмою.</HelpLabel>
         <div className="tk-hint">Автоматичний режим не охоплює вагітність і післяпологовий період, реабілітацію, остеопороз та індивідуальне ведення відомих захворювань, включно з контрольованою гіпертензією.</div>
@@ -452,7 +472,7 @@ function Wizard({ p, set, onBuild }) {
         </label>
       )}
       <button className="tk-cta" disabled={!ready} onClick={() => onBuild()}>
-        {!customReady ? 'Заповни всі дні розкладки' : !timeCapReady ? 'Обери тривалість сесії' : !screenComplete ? 'Заверши короткий скринінг' : medicalBlock ? 'Спершу отримай індивідуальну оцінку' : !teenReady ? 'Підтвердь нагляд' : 'Скласти програму'}
+        {!validAge ? 'Перевір вік' : !customReady ? 'Заповни всі дні розкладки' : !timeCapReady ? 'Обери тривалість сесії' : !screenComplete ? 'Заверши короткий скринінг' : medicalBlock ? 'Спершу отримай індивідуальну оцінку' : !teenReady ? 'Підтвердь нагляд' : 'Скласти програму'}
       </button>
     </div>
   );
@@ -469,14 +489,15 @@ function CoachTextField({ label, value, placeholder, onCommit, pattern, hint }) 
     }} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }} /></label>;
 }
 
-function ExRow({ item, idx, week, plan, heavy, tech, onSwap, onCoachEdit, onRemoveCustom, anchors, onAnchor, log, onLog, showJournal }) {
+function ExRow({ item, unavailable, previous, personal, idx, week, plan, heavy, tech, onSwap, onCoachEdit, onRemoveCustom, anchors, onAnchor, log, onLog, showJournal }) {
   const [open, setOpen] = useState(false);
   const [swap, setSwap] = useState(false);
   const [why, setWhy] = useState(false);
   const [edit, setEdit] = useState(false);
   const p = plan.profile;
   const sets = setsFor(item, week, plan, heavy);
-  const alts = EX.filter((e) => e.p === item.ex.p && e.t === item.ex.t && e.id !== item.ex.id && isExerciseAllowed(e, p));
+  const alts = EX.filter((e) => !unavailable.has(e.id) && canSwap(item.ex, e, p))
+    .sort((a, b) => Number(b.rg === item.ex.rg) - Number(a.rg === item.ex.rg));
   const tempo = tempoFor(item, week, heavy);
   const rawAnchor = anchors[item.ex.id];
   const anchor = typeof rawAnchor === 'object' && rawAnchor
@@ -507,28 +528,30 @@ function ExRow({ item, idx, week, plan, heavy, tech, onSwap, onCoachEdit, onRemo
         <dl className="tk-presc">
           <div><dt>Підходи</dt><dd>{sets}</dd></div>
           <div><dt>{item.ex.u === 'time' ? 'Тривалість' : 'Повторення'}</dt><dd>{repsFor(item, p.goal, week, heavy, plan)}</dd></div>
-          <div><dt>RIR · у запасі</dt><dd>{rirFor(item, week, plan)}</dd></div>
+          {item.ex.u !== 'time' && <div><dt>RIR · у запасі</dt><dd>{rirFor(item, week, plan)}</dd></div>}
           <div><dt>Відпочинок</dt><dd>{restFor(item, plan, heavy)}</dd></div>
         </dl>
-        <div className="tk-presc-note">Темп <strong>{tempo}</strong>{item.ex.uni ? ' · ' + uniLabel(item.ex) : ''}</div>
+        <div className="tk-presc-note">{item.ex.u === 'time' ? 'Утримання' : <>Темп <strong>{tempo}</strong></>}{uniLabel(item.ex) ? ' · ' + uniLabel(item.ex) + (item.ex.alternating ? ' · пауза після обох сторін' : '') : ''}</div>
         {isLoadable(item.ex) && !!plannedLoad && <div className="tk-planned-load"><span>Планова вага</span><strong>{plannedLoad} {loadUnit}</strong></div>}
         <div className="tk-tags">
           {REGION[item.ex.rg]}{item.ex.s && item.ex.s.length ? ' + ' + item.ex.s.map((x) => MUSCLE[x]).join(', ') : ''} · {item.ex.t === 'comp' ? 'базова' : 'ізоляція'}
-          {tech && <span className="tk-badge tk-b-tech">останній підхід: дроп-сет або 3–5 часткових у розтягнутій позиції</span>}
+          {tech && <span className="tk-badge tk-b-tech">за бажанням · дроп-сет в останньому підході</span>}
         </div>
-        <button className="tk-mini tk-ex-action tk-edit-action" aria-expanded={edit} onClick={() => setEdit(!edit)}>{edit ? 'Закрити редактор' : 'Редагувати призначення'}</button>
-        <button className="tk-mini tk-ex-action" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Згорнути техніку' : 'Техніка'}</button>
+        {!personal && <button className="tk-mini tk-ex-action tk-edit-action" aria-expanded={edit} onClick={() => setEdit(!edit)}>{edit ? 'Закрити редактор' : 'Редагувати призначення'}</button>}
+        <button className="tk-mini tk-ex-action tk-see" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Згорнути техніку' : 'Техніка'}</button>
         {alts.length > 0 && <button className="tk-mini tk-ex-action" aria-expanded={swap} onClick={() => setSwap(!swap)}>Замінити</button>}
-        {item.ex.id.startsWith('custom-') && <button className="tk-mini tk-danger" onClick={onRemoveCustom}>Видалити власну вправу</button>}
+        {!personal && item.ex.id.startsWith('custom-') && <button className="tk-mini tk-danger" onClick={onRemoveCustom}>Видалити власну вправу</button>}
         {item.why && item.why.length > 0 && <button className="tk-mini" onClick={() => setWhy(!why)}>{why ? 'Згорнути' : 'Чому саме ця вправа'}</button>}
-        {edit && (
+        {!personal && edit && (
           <div className="tk-coach-editor">
             <label>Базові підходи<input type="number" min="1" max="12" placeholder={String(sets)} value={item.coach?.sets ?? ''} onChange={(e) => onCoachEdit('sets', e.target.value)} /></label>
-            <CoachTextField label="Повтори" placeholder={repsFor(item, p.goal, week, heavy, plan)} value={item.coach?.reps}
+            <CoachTextField label={item.ex.u === 'time' ? 'Тривалість у секундах' : 'Повтори'} placeholder={repsFor(item, p.goal, week, heavy, plan)} value={item.coach?.reps}
               pattern={String.raw`\d{1,3}(?:(?:–|-)\d{1,3}|\s*с)?`} hint="Наприклад 8-12 або 30 с" onCommit={(value) => onCoachEdit('reps', value)} />
+            {item.ex.u !== 'time' && <>
             <label>RIR<input type="number" min="0" max="10" placeholder={String(rirFor(item, week, plan))} value={item.coach?.rir ?? ''} onChange={(e) => onCoachEdit('rir', e.target.value)} /></label>
             <CoachTextField label="Темп" placeholder={tempo} value={item.coach?.tempo}
               pattern="[0-9Xx—]-[0-9Xx—]-[0-9Xx—]" hint="Наприклад 2-1-X" onCommit={(value) => onCoachEdit('tempo', value)} />
+            </>}
             <label>Пауза<input type="text" maxLength="40" placeholder={restFor(item, plan, heavy)} value={item.coach?.rest ?? ''} onChange={(e) => onCoachEdit('rest', e.target.value)} /></label>
             {isLoadable(item.ex) && <label>Базова вага, {loadUnit}<input type="number" min="0" max="1000" step="0.1" value={item.coach?.load ?? ''} onChange={(e) => onCoachEdit('load', e.target.value)} /></label>}
             {isLoadable(item.ex) && <label>Крок доступної ваги, кг<input type="number" min="0.1" max="50" step="0.1" placeholder={String(loadStepFor(item))} value={item.coach?.loadStep ?? ''} onChange={(e) => onCoachEdit('loadStep', e.target.value)} /></label>}
@@ -566,23 +589,20 @@ function ExRow({ item, idx, week, plan, heavy, tech, onSwap, onCoachEdit, onRemo
             <ul>{item.why.map((r, i) => <li key={i}>{r}</li>)}</ul>
           </div>
         )}
-        {open && (
-          <div className="tk-tech">
-            <p><strong>Як виконувати</strong>{item.ex.cue}</p>
-            <p><strong>Типові помилки</strong>{item.ex.err}</p>
-            {heavy && <p><strong>Важкий блок</strong>Два підходи по 3–6 повторів, темп 2-1-X, повноцінна розминка обовʼязкова. Решта вправ дня без змін.</p>}
-            {item.ex.media ? (
-              <figure className="tk-media">
-                <img src={import.meta.env.BASE_URL + item.ex.media.src} alt={item.ex.media.alt}
-                  width="1200" height="800" loading="lazy" decoding="async" />
-                <figcaption>{item.ex.media.caption || 'Схема руху · початкова та кінцева фази'}</figcaption>
-              </figure>
-            ) : <p className="tk-media-pending">Схематична демонстрація для цієї вправи ще готується.</p>}
-          </div>
-        )}
-        {swap && <div className="tk-swap">{alts.map((a) => (<button key={a.id} className="tk-opt" onClick={() => { onSwap(a); setSwap(false); }}>{a.n}</button>))}</div>}
+        {open && <Technique ex={item.ex}>
+          {heavy && <p><b>Важкий блок</b>Після розминки виконай {sets} × {repsFor(item, p.goal, week, heavy, plan)} у темпі {tempo}. Збережи запланований запас.</p>}
+        </Technique>}
+        {swap && <div className="tk-swap">{alts.map((a) => (
+          <button key={a.id} className="tk-opt" onClick={() => { onSwap(a); setSwap(false); }}>
+            <img src={import.meta.env.BASE_URL + a.media.src} loading="lazy" width="84" height="56" alt="" />{a.n}
+          </button>
+        ))}</div>}
         {showJournal && (
           <>
+            {previous && <div className="tk-previous">
+              <b>Минуле тренування · {previous.date}</b>
+              {previous.sets.map((s, i) => <span key={i}>{s.weight > 0 ? s.weight + (item.ex.eq === 'dumbbell' ? ' кг/гантель × ' : ' кг × ') : ''}{s.reps}{item.ex.u === 'time' ? ' с' : ' повт.'}{s.rir != null ? ' · RIR ' + s.rir : ''}</span>)}
+            </div>}
             <div className={'tk-log tk-exercise-log' + (log.done ? ' is-done' : '')}>
               <div className="tk-logheading"><strong>Журнал підходів</strong><label className="tk-logdone">
                 <input type="checkbox" checked={!!log.done} onChange={(e) => onLog('done', e.target.checked)} />
@@ -593,7 +613,7 @@ function ExRow({ item, idx, week, plan, heavy, tech, onSwap, onCoachEdit, onRemo
                   <b className="tk-set-number"><span>Підхід</span> {setIndex + 1}</b>
                   {isLoadable(item.ex) && <label className="tk-logfield">{item.ex.eq === 'dumbbell' ? 'кг/гантель' : 'кг'}<input type="number" min="0" step="0.1" value={log.sets?.[setIndex]?.weight ?? ''} onChange={(e) => setLog(setIndex, 'weight', e.target.value)} /></label>}
                   <label className="tk-logfield">{item.ex.u === 'time' ? 'сек' : 'повт.'}<input type="number" min="0" step="1" value={log.sets?.[setIndex]?.reps ?? ''} onChange={(e) => setLog(setIndex, 'reps', e.target.value)} /></label>
-                  <label className="tk-logfield">RIR<input type="number" min="0" max="10" step="1" value={log.sets?.[setIndex]?.rir ?? ''} onChange={(e) => setLog(setIndex, 'rir', e.target.value)} /></label>
+                  {item.ex.u !== 'time' && <label className="tk-logfield">RIR<input type="number" min="0" max="10" step="1" value={log.sets?.[setIndex]?.rir ?? ''} onChange={(e) => setLog(setIndex, 'rir', e.target.value)} /></label>}
                 </div>
               ))}
               <div className="tk-log-notes"><label className="tk-logfield">Біль 0–10
@@ -612,7 +632,7 @@ function ExRow({ item, idx, week, plan, heavy, tech, onSwap, onCoachEdit, onRemo
 }
 
 function VolumePanel({ plan, week }) {
-  const { byMuscle, byRegion } = weeklyVolume(plan, week);
+  const { byMuscle, byRegion, direct } = weeklyVolume(plan, week);
   const freq = frequency(plan);
   const subs = {};
   Object.entries(byRegion).forEach(([rg, v]) => {
@@ -625,7 +645,7 @@ function VolumePanel({ plan, week }) {
       <div className="tk-vol">
         {Object.keys(MUSCLE).map((k) => {
           const [lo, hi] = targetFor(plan.profile.level, k, plan.flags.teen, plan.profile.sex, plan.profile.goal);
-          const v = Math.round(byMuscle[k] || 0);
+          const v = roundDisplay(byMuscle[k] || 0);
           const fr = freq[k] || 0;
           const cls = v < lo ? 'low' : v > hi ? 'over' : '';
           const parts = (subs[k] || []).filter(([, n]) => n > 0);
@@ -633,15 +653,15 @@ function VolumePanel({ plan, week }) {
             <div className="tk-volrow" key={k}>
               <span>{MUSCLE[k]}</span>
               <span className="tk-track"><span className={'tk-fill ' + cls} style={{ width: Math.min(100, (v / (hi * 1.25)) * 100) + '%' }} /></span>
-              <span className="tk-volnum"><b>Заплановано: {v} підходів</b><small>Орієнтир: до {hi}</small></span>
+              <span className="tk-volnum"><b>{direct[k] || 0} прямих · {v} разом</b><small>Орієнтир у піковий тиждень {lo}-{hi}</small></span>
               {v > 0 && fr < 2 && <span className="tk-split" style={{ color: 'var(--hot)' }}>частота {fr}×/тиж — перевір, чи зручно виконати весь обсяг якісно; другий день може лише полегшити його розподіл</span>}
-              {parts.length > 1 && <span className="tk-split">{parts.map(([rg, n]) => REGION[rg].split(' · ')[1] + ' ' + n).join(' · ')}</span>}
+              {parts.length > 0 && <span className="tk-split">{parts.map(([rg, n]) => (REGION[rg].split(' · ')[1] || REGION[rg]) + ' ' + n).join(' · ')}</span>}
             </div>
           );
         })}
       </div>
       <p className="tk-hint" style={{ marginTop: 14 }}>
-        Стовпчик показує запланований обсяг, а орієнтир — його консервативну верхню межу для вибраного рівня та цілі. Деталізація під групою показує, як підходи розподілені між її частинами.
+        Прямі підходи навантажують групу як основну. Сума включає частку роботи у допоміжній ролі. Коефіцієнти й діапазони приблизні. Легкі тижні можуть бути нижче орієнтира.
       </p>
       {Object.keys(plan.volumeTrimmed || {}).length > 0 && (
         <p className="tk-hint">Генератор автоматично зменшив зайві підходи на піковому тижні, щоб жодна група не перевищувала свою верхню межу.</p>
@@ -754,7 +774,8 @@ class ErrorBoundary extends Component {
 }
 
 function TrainingConstructorInner({ theme, onThemeToggle }) {
-  const [profile, setProfile] = useState(DEFAULT_PROFILE);
+  const [profile, setProfile] = useState(START_PROFILE);
+  const [personal, setPersonal] = useState(false);
   const [anchors, setAnchors] = useState({});
   const [journal, setJournal] = useState({});
   const [showJournal, setShowJournal] = useState(false);
@@ -788,6 +809,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   const applyPortableState = (raw, includeJournal = true, requireScreening = false) => {
     if (!raw || typeof raw !== 'object' || !raw.profile) throw new Error('Файл не містить профілю програми');
     const safe = sanitizeProfile(raw.profile);
+    setPersonal(!includeJournal || raw.personal === true);
     const needsScreening = requireScreening || raw.screeningRequired === true;
     const restoredPlan = needsScreening || raw.built === false ? null : buildPlan(safe);
     setProfile(safe);
@@ -811,7 +833,9 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   const build = (p) => {
     try {
       const prof = p || profile;
-      setPlan(buildPlan(prof));
+      const nextPlan = buildPlan(prof);
+      setProfile(nextPlan.profile);
+      setPlan(nextPlan);
       setScreeningRequired(false);
       if (!screeningRequired) setPendingAdaptation(null);
       const revisionAt = new Date().toISOString();
@@ -877,7 +901,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
       try {
         await storage.set(STATE_KEY, JSON.stringify({
           version: APP_STATE_VERSION,
-          profile,
+          personal, profile,
           anchors: cleanAnchors(anchors),
           swaps: serializeSwaps(swaps),
           journal: cleanJournal(journal),
@@ -897,12 +921,13 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
         storageErrorRef.current = true;
       }
     })();
-  }, [profile, anchors, swaps, journal, sessionHistory, coachEdits, programRevisions, clientName, clients, autoAdjust, pendingAdaptation, plan, loaded, screeningRequired]);
+  }, [personal, profile, anchors, swaps, journal, sessionHistory, coachEdits, programRevisions, clientName, clients, autoAdjust, pendingAdaptation, plan, loaded, screeningRequired]);
   const reset = async () => {
     if (!window.confirm('Скинути профіль, параметри програми, журнал та всі збережені профілі клієнтів? Перед цим можна зберегти резервну копію.')) return;
     try { await storage.delete(STATE_KEY); }
     catch { showToast('Не вдалося скинути локальні дані', 'bad'); return; }
-    setProfile(DEFAULT_PROFILE);
+    setProfile(START_PROFILE);
+    setPersonal(false);
     setAutoAdjust(true);
     setWk(0);
     setDay(0);
@@ -1101,7 +1126,10 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     const file = event.target.files?.[0];
     if (!file) return;
     try {
-      applyPortableState(JSON.parse(await file.text()), true, true);
+      if (file.size > 15000000) throw new Error('Файл перевищує 15 МБ.');
+      const raw = JSON.parse(await file.text());
+      if (!isTrainingBackup(raw)) throw new Error('Потрібен файл тренувань. Для раціону скористайся кнопкою «Взяти дані з раціону».');
+      applyPortableState(raw, true, true);
       showToast('Копію відновлено — заверши новий скринінг перед тренуванням');
     } catch (e) {
       showToast('Не вдалося прочитати резервну копію: ' + (e.message || String(e)), 'bad');
@@ -1123,9 +1151,9 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   }, [autoAdjust, pendingAdaptation]);
   const view = useMemo(() => {
     if (!plan) return null;
-    const edited = applyCoachEdits(plan, coachEdits);
-    return applySwapsToPlan(edited, swaps);
+    return applyCoachEdits(applySwapsToPlan(plan, swaps), coachEdits);
   }, [plan, swaps, coachEdits]);
+  const review = useMemo(() => view ? reviewPlan(view) : null, [view]);
   const currentSnapshot = useMemo(
     () => makeProgramSnapshot({ profile, anchors, swaps, coachEdits }),
     [profile, anchors, swaps, coachEdits],
@@ -1158,11 +1186,11 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
       view.days.forEach((d, di) => {
         const rows = [['№', 'Вправа', 'Підспецифікація', 'Тип', 'На кожну', ...weeks.map((w, i) => 'Т' + (i + 1))]];
         d.items.forEach((it, i) => {
-          rows.push([i + 1, it.ex.n, REGION[it.ex.rg], it.ex.t === 'comp' ? 'база' : 'ізоляція', it.ex.uni ? (UNI_SIDE[it.ex.p] || 'сторону') : '—',
+          rows.push([i + 1, it.ex.n, REGION[it.ex.rg], it.ex.t === 'comp' ? 'база' : 'ізоляція', uniLabel(it.ex) ? (UNI_SIDE[it.ex.p] || 'сторону') : '—',
             ...weeks.map((w) => {
               const h = isHeavy(di, i, w, view);
               const kg = loadFor(it, w, h, anchors, view);
-              return setsFor(it, w, view, h) + '×' + repsFor(it, profile.goal, w, h, view) + ' RIR' + rirFor(it, w, view) + (kg ? ' · ' + kg + (it.ex.eq === 'dumbbell' ? 'кг/гантель' : 'кг') : '');
+              return setsFor(it, w, view, h) + '×' + repsFor(it, profile.goal, w, h, view) + (it.ex.u === 'time' ? '' : ' RIR' + rirFor(it, w, view)) + (kg ? ' · ' + kg + (it.ex.eq === 'dumbbell' ? 'кг/гантель' : 'кг') : '');
             })]);
         });
         const nm = ((di + 1) + '. ' + (profile.weekdays.length === profile.days ? WEEKDAYS[profile.weekdays[di]] + ' ' : '') + d.name);
@@ -1221,6 +1249,20 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
               Дані програми завантажено, але відповіді іншої людини не замінюють твій скринінг. Заповни анкету нижче; план відкриється лише після проходження перевірки.
             </div>
           )}
+          <section className="tk-card tk-entry">
+            <div className="tk-eyebrow">Харчування і тренування</div>
+            <h1>Для кого складаємо програму?</h1>
+            <div className="tk-roles" role="group" aria-label="Режим роботи">
+              <button aria-pressed={personal} onClick={() => setPersonal(true)}><b>Для себе</b><span>Мій план, техніка та журнал</span></button>
+              <button aria-pressed={!personal} onClick={() => setPersonal(false)}><b>Для клієнта</b><span>Редактор плану та передача клієнту</span></button>
+            </div>
+            <p className="tk-hint">Анкета та журнал зберігаються автоматично в цьому браузері без шифрування. Зміна режиму не змінює людину.</p>
+            {!screeningRequired && loaded && <NutritionImport onApply={(patch) => {
+              set(patch);
+              setWizardVersion((current) => current + 1);
+              showToast('Дані перенесено. Перевір стаж, розклад і пройди скринінг.');
+            }} />}
+          </section>
           <details className="tk-import tk-import-link">
             <summary><span aria-hidden="true">↺</span> Відновити дані з резервної копії</summary>
             <p className="tk-p">Обери збережену резервну копію, щоб відновити профілі та програми.</p>
@@ -1228,7 +1270,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
             <input ref={importRef} className="tk-file" aria-label="Імпорт резервної копії" type="file" accept="application/json,.json" onChange={importBackup} />
           </details>
           <fieldset disabled={!loaded} style={{ display: 'contents' }}>
-            <Wizard key={wizardVersion} p={profile} set={set} onBuild={build} />
+            <Wizard personal={personal} key={wizardVersion} p={profile} set={set} onBuild={build} />
           </fieldset>
         </div>
       </div>
@@ -1253,7 +1295,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
         out.push(`  ${d.name}`);
         d.items.forEach((it, i) => {
           const h = isHeavy(di, i, w, view);
-          out.push(`   ${i + 1}. ${it.ex.n} — ${setsFor(it, w, view, h)} × ${repsFor(it, profile.goal, w, h, view)}${it.ex.uni ? ' ' + uniLabel(it.ex) : ''} · RIR ${rirFor(it, w, view)}${h ? ' · ВАЖКИЙ БЛОК' : ''}`);
+          out.push(`   ${i + 1}. ${it.ex.n} — ${setsFor(it, w, view, h)} × ${repsFor(it, profile.goal, w, h, view)}${uniLabel(it.ex) ? ' ' + uniLabel(it.ex) : ''}${it.ex.u === 'time' ? '' : ' · RIR ' + rirFor(it, w, view)}${h ? ' · ВАЖКИЙ БЛОК' : ''}`);
         });
       });
     });
@@ -1261,6 +1303,17 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     catch { showToast('Скопіювати не вдалося — спробуй резервну копію', 'bad'); }
   };
   const dayDone = view.days[day].items.reduce((total, item) => total + (journal[journalKey(wk, day, item.ex.id)]?.done ? 1 : 0), 0);
+  const unavailable = new Set([...plan.days[day].items, ...view.days[day].items].map((item) => item.ex.id));
+  const previous = new Map();
+  if (showJournal) {
+    for (const session of sessionHistory) {
+      if (session.week === wk + 1 && session.day === day + 1) continue;
+      for (const exercise of session.exercises) {
+        const sets = exercise.sets.filter((s) => s.reps > 0);
+        if (sets.length) previous.set(exercise.exerciseId, { sets, date: new Date(session.completedAt).toLocaleDateString('uk-UA') });
+      }
+    }
+  }
   const sessionKey = `session:${wk}:${day}`;
   const sessionLog = journal[sessionKey] || {};
   const completeSession = () => {
@@ -1303,6 +1356,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     setAnchors((current) => {
       const next = { ...current };
       exercises.forEach((exercise) => {
+        if (Number(exercise.pain) > 0 || week.deload || appliesHere || profile.fatigue) return;
         const best = exercise.sets.filter((set) => Number(set.weight) > 0 && Number(set.reps) > 0 && Number(set.reps) <= 15 && set.rir != null && Number(set.rir) <= 5)
           .sort((a, b) => (Number(b.weight) * (1 + (Number(b.reps) + Number(b.rir || 0)) / 30))
             - (Number(a.weight) * (1 + (Number(a.reps) + Number(a.rir || 0)) / 30)))[0];
@@ -1327,11 +1381,11 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
         <section className="tk-card tk-program-hero" aria-labelledby="program-title">
           <div className="tk-program-heading">
             <div>
-              <div className="tk-eyebrow tk-eyebrow-accent"><span aria-hidden="true">✦</span> Простір інструктора</div>
+              <div className="tk-eyebrow tk-eyebrow-accent">{personal ? 'Мій план' : 'Простір інструктора'}</div>
               <h2 className="tk-h tk-program-title" id="program-title">Тренувальна програма</h2>
-              <p className="tk-p tk-program-lead">Усі параметри клієнта й інструменти програми — в одному робочому просторі.</p>
+              <p className="tk-p tk-program-lead">{GOAL_LABEL[profile.goal]} · {profile.days} дн/тиж · {profile.timeCap || 120} хв. Обери день, перевір техніку й запиши результат.</p>
             </div>
-            <span className="tk-program-status"><i aria-hidden="true" /> Програма готова</span>
+            <span className="tk-program-status"><i aria-hidden="true" /> {review.empty.length ? 'Неповна програма' : review.over.length ? 'Перевір тривалість' : (review.missing.length || !review.pull) ? 'Перевір навантаження' : 'Програма готова'}</span>
           </div>
           <div className="tk-chips">
             {clientName && <span className="tk-chip">Клієнт: {clientName}</span>}
@@ -1349,11 +1403,12 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
             {profile.avoid.map((key) => <span className="tk-chip" key={'avoid-' + key}>× {AVOID[key].label}</span>)}
           </div>
           <div className="tk-actions" aria-label="Дії з програмою">
+            <button type="button" className="tk-action" onClick={() => setPersonal(!personal)}>{personal ? 'До редактора' : 'Перегляд для себе'}</button>
             <a className="tk-action tk-action-primary tk-action-session" href="#current-workout"><span aria-hidden="true">↓</span> До тренування</a>
-            <button className="tk-action" aria-label="Змінити параметри" onClick={() => setPlan(null)}><span aria-hidden="true">⚙</span> Налаштувати</button>
-            <button className="tk-action" onClick={copy}><span aria-hidden="true">▣</span> Копіювати</button>
-            <button className="tk-action" onClick={shareProgram}><span aria-hidden="true">↗</span> Поділитися</button>
-            <button className="tk-action" aria-label="Експорт у Excel" onClick={exportXlsx} disabled={exporting}><span aria-hidden="true">↓</span> {exporting ? 'Готую файл…' : 'Excel'}</button>
+            <button className="tk-action" title="Змінити параметри" onClick={() => setPlan(null)}><span aria-hidden="true">⚙</span> Налаштувати</button>
+            <button className="tk-action" disabled={review.empty.length > 0} onClick={copy}><span aria-hidden="true">▣</span> Копіювати</button>
+            <button className="tk-action" disabled={review.empty.length > 0} onClick={shareProgram}><LinkArrow /> Поділитися</button>
+            <button className="tk-action" aria-label="Експорт у Excel" onClick={exportXlsx} disabled={exporting || review.empty.length > 0}><span aria-hidden="true">↓</span> {exporting ? 'Готую файл…' : 'Excel'}</button>
             <details className="tk-action-menu">
               <summary className="tk-action"><span aria-hidden="true">•••</span> Ще</summary>
               <div className="tk-action-menu-panel">
@@ -1365,6 +1420,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
             </details>
           </div>
           <input ref={importRef} className="tk-file" aria-label="Імпорт резервної копії" type="file" accept="application/json,.json" onChange={importBackup} />
+          <p className="tk-hint">Посилання містить анкету, обмеження, робочі ваги й правки тренера без шифрування. Журнал залишається на пристрої.</p>
           <details className="tk-plan-adjustments"><summary>Відновлення та навантаження{profile.fatigue ? ' · запобіжник увімкнено' : ''}</summary>
           <label className="tk-check" style={{ marginTop: 12, marginBottom: 0 }}>
             <input type="checkbox" checked={profile.fatigue} onChange={(e) => setFatigue(e.target.checked)} />
@@ -1372,6 +1428,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           </label></details>
         </section>
 
+        <PlanReview review={review} profile={profile} edit={() => { setPlan(null); window.scrollTo(0, 0); }} />
         {alerts.length > 0 && (
           <div className="tk-alert">
             <b>Відновлення між сесіями</b>
@@ -1385,6 +1442,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           </div>
         )}
 
+        <ExerciseLibrary profile={profile} />
         <div className="tk-card">
           <div className="tk-eyebrow">Тренувальний блок · висота стовпчика = обсяг тижня</div>
           <div className="tk-ramp">
@@ -1416,7 +1474,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
             ~{mins} хв разом із розминкою (~{roundDisplay(warmupMinutes(view, view.days[day]))} хв) · {view.days[day].items.length} вправ
             {' · ' + (view.automaticTimeCap ? 'аварійна межа для старого профілю ' : 'обраний ліміт ') + view.effectiveTimeCap + ' хв'}
             {view.days[day].trimmed ? ' · обсяг скорочено за пріоритетами' : ''}
-            {view.days[day].overCap ? ' · у ліміт не вкладається навіть після скорочення — лишились самі базові рухи' : ''}
+            {mins > view.effectiveTimeCap ? ' · після змін перевищено ліміт часу' : ''}
           </div>
           {view.effectiveTimeCap === 120 && mins > 100 && (
             <div className="tk-alert" style={{ marginTop: -4 }}>
@@ -1435,12 +1493,14 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
               Доступна кількість вправ: {view.days[day].items.length}. Це наслідок вибраного інвентарю та обмежень. Для домашніх тяг обери доступну резинку, гантель або закріплену низьку перекладину. Можна також обрати менше тренувальних днів.
             </div>
           )}
+          {!view.days[day].items.length && <p className="tk-alert">На цей день немає доступних вправ. Спробуй два або три заняття на все тіло, зберігши свої обмеження.</p>}
+          {view.days[day].items.length > 0 && <>
           <div className="tk-warm">
             <strong style={{ fontSize: 13 }}>Розминка</strong>
             <ul>{warm.map((item) => <WarmupItem key={item.id} item={item} />)}</ul>
           </div>
           <div className="tk-journal-toggle">
-            <div><strong>Журнал клієнта · за бажанням</strong><p>Записи ваг, повторень і самопочуття. Для складання та експорту програми вони не потрібні.</p></div>
+            <div><strong>{personal ? 'Мій журнал' : 'Журнал клієнта · за бажанням'}</strong><p>Записи ваг, повторень і самопочуття. Для складання та експорту програми вони не потрібні.</p></div>
             <button type="button" className="tk-opt" aria-expanded={showJournal} onClick={() => setShowJournal((value) => !value)}>
               {showJournal ? 'Сховати журнал' : 'Відкрити журнал'}
             </button>
@@ -1468,11 +1528,12 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           {view.days[day].items.map((it, i) => {
             const key = journalKey(wk, day, it.ex.id);
             return (
-              <ExRow key={it.ex.id} item={it} idx={i} week={week} plan={sessionPlan}
+              <ExRow key={day + ':' + it.ex.id} item={it} personal={personal}
+                previous={previous.get(it.ex.id)} unavailable={unavailable} idx={i} week={week} plan={sessionPlan}
                 heavy={isHeavy(day, i, week, view)} tech={marks.has(i)}
                 anchors={anchors} onAnchor={updateAnchor} showJournal={showJournal}
                 log={journal[key] || {}} onLog={(field, value) => updateLog(key, field, value)}
-                onCoachEdit={(field, value) => updateCoachPrescription(day, plan.days[day].items[i]?.ex.id || it.ex.id, field, value)}
+                onCoachEdit={(field, value) => updateCoachPrescription(day, it.ex.id, field, value)}
                 onRemoveCustom={() => removeCustomExercise(it.ex.id)}
                 onSwap={(ex) => setSwaps((s) => ({ ...s, [day + ':' + plan.days[day].items[i].ex.id]: ex }))} />
             );
@@ -1480,15 +1541,16 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           {showJournal && <button className="tk-cta" style={{ marginTop: 14 }} onClick={completeSession} disabled={!!sessionLog.done}>
             {sessionLog.done ? 'Сесію вже збережено' : 'Завершити та зберегти сесію'}
           </button>}
+          </>}
         </div>
 
-        {week.test && (
+        {week.test && !appliesHere && !profile.fatigue && (
           <div className="tk-card">
             <div className="tk-eyebrow">Протокол тесту</div>
-            <p className="tk-p" style={{ marginBottom: 10 }}>Тестуються лише рухи, позначені важким блоком — по одному на день. Решта сесії йде як звичайно, але після тесту.</p>
-            <div className="tk-rule"><b>Схема виходу</b>Розминка → 5 повторів на 50 % → 3 на 70 % → 1 на 85 % → цільова спроба на 3–6 повторів. Між підвідними 2 хв, перед цільовою — 4 хв.</div>
+            <p className="tk-p" style={{ marginBottom: 10 }}>Контрольний підхід за бажанням замінює один робочий підхід у знайомій базовій вправі.</p>
+            <div className="tk-rule"><b>Підготовка</b>Почни з легкої ваги й поступово перейди до робочої. Заверши підхід із запланованим запасом.</div>
             <div className="tk-rule"><b>Критерій успіху</b>Порівнюй той самий рух за однакової амплітуди, техніки й запасу повторів. Прогресом може бути додатковий повтор із тією самою вагою або більша вага за тих самих повторів. Оцінюй тенденцію за кількома сесіями.</div>
-            <div className="tk-rule"><b>Чого не робити</b>Не тестувати всі рухи в один день і не йти в сингли: одне повторення на максимум після трьох тижнів RIR 0–1 дає ризик, непропорційний інформації, яку воно приносить.</div>
+            <div className="tk-rule"><b>Чого не робити</b>Не перевіряй максимум за наявності болю або втоми. Для порівняння достатньо звичайного робочого підходу.</div>
           </div>
         )}
 
@@ -1500,11 +1562,11 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
 
         <ReadingGuide />
 
-        <CoachWorkspacePanel days={view.days} clientName={clientName} onClientName={setClientName}
+        {!personal && <CoachWorkspacePanel days={view.days} clientName={clientName} onClientName={setClientName}
           revisions={programRevisions} onSaveRevision={saveRevision} onRestoreRevision={restoreRevision} currentSnapshot={currentSnapshot}
           autoAdjust={autoAdjust} onAutoAdjust={(value) => { setAutoAdjust(value); if (!value) setPendingAdaptation(null); }}
           adaptation={adaptation} onAddCustom={addCustomExercise} clients={clients}
-          onSaveClient={saveClientProfile} onLoadClient={loadClientProfile} onDeleteClient={deleteClientProfile} />
+          onSaveClient={saveClientProfile} onLoadClient={loadClientProfile} onDeleteClient={deleteClientProfile} />}
 
         {showJournal && (
           <ProgressDashboard history={sessionHistory} onDelete={deleteSession}
@@ -1516,8 +1578,8 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           <div className="tk-rule"><b>RIR як практичний орієнтир</b>Базові рухи — {week.rb}, ізоляція — {week.ri}. Це шаблон керування втомою, а не доведена єдина оптимальна дистанція до відмови; техніка й відновлення мають вищий пріоритет.</div>
           <div className="tk-rule"><b>Одна змінна за раз</b>Шаблон змінює обсяг або близькість до відмови окремо, щоб легше оцінювати реакцію. Це практичне правило контролю, а не обов’язкова умова прогресу.</div>
           <div className="tk-rule"><b>Ціль — {GOAL_LABEL[profile.goal]}</b>{GOAL_GUIDANCE[profile.goal]}</div>
-          <div className="tk-rule"><b>Темп</b>Опускання-пауза-підйом у секундах. X = вибуховий підйом. На делоаді темп сповільнюється до 3-1-3: те саме навантаження для тканин при меншій вазі.</div>
-          <div className="tk-rule"><b>Правило застою</b>Якщо у вправі два тренування поспіль не додав ні повтору, ні ваги — зріж робочу вагу на 10 % і зайди в діапазон заново. Це не крок назад, а перезапуск прогресії.</div>
+          <div className="tk-rule"><b>Темп</b>Опускання, пауза й підйом у секундах. X означає намір підняти вагу швидко без ривка. Головне - зберігати контроль руху.</div>
+          <div className="tk-rule"><b>Правило застою</b>Якщо повтори й вага не зростають, порівняй запас, амплітуду, паузи та відновлення. За стійкої втоми тимчасово зменш обсяг чи опір.</div>
           <div className="tk-rule"><b>Реалістичний темп прогресу</b>{PROGRESSION[profile.level]}</div>
           <div className="tk-rule"><b>Акцент програми — {(FOCUS[profile.focus] || CUSTOM_FOCUS).label}</b>{(FOCUS[profile.focus] || CUSTOM_FOCUS).note}</div>
           {profile.avoid.length > 0 && <div className="tk-rule"><b>Особисті виключення</b>Не потрапляють у програму та заміни: {profile.avoid.map((key) => AVOID[key].label.toLowerCase()).join(', ')}.</div>}

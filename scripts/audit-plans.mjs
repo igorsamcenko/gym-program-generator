@@ -1,0 +1,57 @@
+// Run the same script from the project root on both revisions. Count schedule
+// items once per day template and time limits once per day of every week.
+import {
+  buildPlan, DEFAULT_PROFILE as base, frequency, sessionMinutes, isExerciseAllowed, warmup, rirFor, isHeavy,
+} from '../src/engine.js';
+
+const counts = {
+  profiles: 0, sessions: 0, timeOver: 0, disallowed: 0, duplicates: 0, empty: 0,
+  noBack: 0, belowTwoGym: 0, gym: 0, floor: 0, deadBug: 0, balance: 0, bench: 0, teen: 0,
+};
+const examples = {}, missedBackByKit = {}, emptyByKit = {};
+const mark = (key, info) => { counts[key]++; examples[key] ??= info; };
+const kits = [null, [], ['dumbbell'], ['band'], ['dumbbell','band','pullupbar','lowbar','bench','anchor','step']];
+const scenarios = { normal: {}, exclude: { avoid: ['floor'], limits: ['lowback'] }, support: { balance: 'support' } };
+const floor = ['band_ham_curl','kickback','cable_crunch','band_pulldown','nordic','slider_rollout','band_row','dead_bug'];
+const balance = ['step_up','bulgarian','db_lunge','rev_lunge_bw','split_band'];
+const bench = ['db_incline','incline_fly','chest_row','incline_db_curl','db_bench','db_pullover','db_skull'];
+
+for (const age of [16, 39, 67]) for (const level of ['beg','int','adv'])
+for (const goal of ['hyper','strength','fatloss','health']) for (const days of [2,3,4,5,6])
+for (const timeCap of [45,75]) for (const kit of kits) for (const scenario of Object.keys(scenarios)) {
+  const p = { ...base, age, level, goal, days, timeCap, place: kit ? 'home' : 'gym',
+    homeEquipment: kit || [], ...scenarios[scenario] };
+  const plan = buildPlan(p), f = frequency(plan), tag = [age,level,goal,days,timeCap,kit,scenario];
+  const reason = JSON.stringify([kit, scenario]);
+  counts.profiles++;
+  if (!f.back) {
+    mark('noBack', tag);
+    missedBackByKit[reason] = (missedBackByKit[reason] || 0) + 1;
+  }
+  if (!kit && scenario === 'normal') {
+    counts.gym++;
+    if (['chest','back','quads','hams'].some(m => (f[m] || 0) < 2)) mark('belowTwoGym', [tag,f]);
+  }
+  plan.days.forEach((day, i) => {
+    const ids = day.items.map(it => it.ex.id);
+    if (!ids.length) {
+      mark('empty', tag);
+      emptyByKit[reason] = (emptyByKit[reason] || 0) + 1;
+    }
+    if (new Set(ids).size !== ids.length) mark('duplicates', [tag,ids]);
+    for (const { ex } of day.items) {
+      if (!isExerciseAllowed(ex,p)) mark('disallowed', [tag,ex.id]);
+      if (p.avoid.includes('floor') && floor.includes(ex.id)) mark('floor', [tag,ex.id]);
+      if (p.balance === 'support' && balance.includes(ex.id)) mark('balance', [tag,ex.id]);
+      if (kit && !kit.includes('bench') && bench.includes(ex.id)) mark('bench', [tag,ex.id]);
+    }
+    if (p.avoid.includes('floor') && warmup(plan,day).some(x => x.id === 'deadBug')) mark('deadBug',tag);
+    for (const w of plan.weeks) {
+      counts.sessions++;
+      const minutes = sessionMinutes(day,w,plan,i);
+      if (minutes > timeCap) mark('timeOver', [tag,minutes,ids]);
+      if (age < 18 && day.items.some((it,j) => rirFor(it,w,plan) < 2 || isHeavy(i,j,w,plan))) mark('teen',tag);
+    }
+  });
+}
+console.log(JSON.stringify({ counts, examples, missedBackByKit, emptyByKit }, null, 2));
