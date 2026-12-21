@@ -2,6 +2,7 @@ import { sanitizeHistory } from './journalAnalytics.ts';
 import { sanitizeClientProfiles, sanitizeCoachEdits } from './coachTools.ts';
 import { DEFAULT_PROFILE, sanitizeProfile } from './engine.js';
 
+export const START_PROFILE = { ...DEFAULT_PROFILE, level: 'beg', sex: 'x' };
 export const APP_STATE_VERSION = 8;
 export const SHARE_PREFIX = '#p=';
 
@@ -13,7 +14,8 @@ export function hasSavedWork(state) {
     || !!state.pendingAdaptation || [state.anchors, state.swaps, state.journal, state.history, state.clients,
       state.revisions, state.coachEdits?.prescriptions, state.coachEdits?.customExercises]
       .some((value) => value && Object.keys(value).length > 0)
-    || JSON.stringify(sanitizeProfile(state.profile)) !== JSON.stringify(sanitizeProfile(DEFAULT_PROFILE));
+    || ![START_PROFILE, DEFAULT_PROFILE].some(base =>
+      JSON.stringify(sanitizeProfile(state.profile)) === JSON.stringify(sanitizeProfile(base)));
 }
 
 export function cleanAnchors(value) {

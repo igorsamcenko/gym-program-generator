@@ -92,7 +92,7 @@ const PROGRESSION = {
 
 function setsFor(item, week, plan, heavy) {
   const manual = Number(item.coach?.sets);
-  if (heavy && !manual) return 2;
+  if (heavy && !manual) return plan.adaptation?.setFactor < 1 ? Math.max(1, Math.floor(2 * plan.adaptation.setFactor)) : 2;
   const m = plan.flags.teen ? 0.8 : 1;
   const goalFactor = (GOAL_CONFIG[plan.profile.goal] || GOAL_CONFIG.hyper).setFactor;
   let n = manual > 0
@@ -133,20 +133,27 @@ function restFor(item, plan, heavy) {
   return item.ex.t === 'iso' ? config.isoRest : config.compRest;
 }
 function progressionSuggestion(log, item, week, plan, heavy) {
+  if (Number(log?.pain) >= 4) return 'Не підвищуй навантаження: зафіксовано біль 4/10 або вище. Перевір техніку, амплітуду й доцільність вправи.';
   if (!log || !Array.isArray(log.sets) || !log.sets.length) return '';
-  if (Number(log.pain) >= 4) return 'Не підвищуй навантаження: зафіксовано біль 4/10 або вище. Перевір техніку, амплітуду й доцільність вправи.';
+  if (week.deload || plan.profile.fatigue || plan.adaptation?.loadFactor < 1) return 'Полегшена сесія. Не додавай вагу за її результатами. Порівняй наступне звичайне тренування з попереднім.';
   const range = repsFor(item, plan.profile.goal, week, heavy, plan);
   const numbers = range.match(/\d+/g)?.map(Number) || [];
   if (item.ex.u === 'time' || numbers.length < 2) return '';
   const [low, high] = numbers;
   const complete = log.sets.length >= setsFor(item, week, plan, heavy)
-    && log.sets.every((set) => Number.isFinite(Number(set.reps)) && Number.isFinite(Number(set.rir)));
+    && log.sets.every((set) => Number.isInteger(set.reps) && set.reps > 0 && Number.isInteger(set.rir) && set.rir >= 0 && set.rir <= 10);
   if (!complete) return 'Заповни повтори й RIR кожного підходу — після цього з’явиться рекомендація прогресії.';
   const plannedRir = rirFor(item, week, plan);
   if (log.sets.every((set) => Number(set.reps) >= high && Number(set.rir) >= plannedRir)) {
+    if (Number(log.pain) > 0) return 'Спершу перевір комфорт руху й амплітуду. Поки є біль, відклади збільшення опору.';
+    if (plan.flags.teen) return 'Обговори наступний крок із тренером після перевірки техніки.';
+    if (item.coach?.fixedLoad) return 'Тренер зафіксував вагу. Узгодь зміну опору з ним.';
     if (item.ex.eq === 'band') return 'Коли всі підходи контрольовані, спробуй трохи більший опір резинки й повернись до нижньої межі повторів.';
     if (!isLoadable(item.ex)) return 'Спробуй трохи складніший контрольований варіант або менше допомоги, зберігаючи заданий запас повторів.';
-    return `Усі підходи досягли верхньої межі з потрібним запасом: наступного разу додай ${loadStepFor(item)} кг${item.ex.eq === 'dumbbell' ? ' на одну гантель' : ''}.`;
+    if (new Set(log.sets.map((set) => set.weight)).size > 1) return 'Вага підходів відрізнялася. Порівнюй повтори й запас за однакової робочої ваги.';
+    if (!(log.sets[0].weight > 0)) return 'Для оцінки прогресії додай у журнал фактичну вагу кожного підходу.';
+    if (loadStepFor(item) > log.sets[0].weight * 0.1) return 'Доступний крок перевищує 10 % робочої ваги. Спробуй менший крок або закріпи результат із поточним опором.';
+    return `Якщо техніка стабільна, наступного разу спробуй додати ${loadStepFor(item)} кг${item.ex.eq === 'dumbbell' ? ' на одну гантель' : ''}.`;
   }
   if (log.sets.some((set) => Number(set.reps) < low || Number(set.rir) < plannedRir)) {
     return 'Залиши або трохи зменш вагу, доки всі підходи не ввійдуть у діапазон із запланованим RIR.';

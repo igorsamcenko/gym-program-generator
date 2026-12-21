@@ -29,17 +29,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg,webp,jpg,jpeg}"],
-        globIgnores: ["exercise-media/**/*", "assets/exceljs*.js"],
+        globIgnores: ["assets/exceljs*.js", "exercise-media/bw-curl-row.webp", "exercise-media/band-calf-v2.webp", "exercise-media/band-leg-ext.webp"],
         runtimeCaching: [
-          {
-            urlPattern: ({ request, url }) => request.destination === "image" && url.pathname.includes("/exercise-media/"),
-            handler: "CacheFirst",
-            options: {
-              cacheName: "exercise-technique-media-v1",
-              expiration: { maxEntries: 36, maxAgeSeconds: 60 * 60 * 24 * 30 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
           {
             urlPattern: /\/assets\/exceljs[^/]*\.js$/,
             handler: "CacheFirst",

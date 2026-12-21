@@ -1,0 +1,111 @@
+/* Shared visual language with the meal planner. */
+.tk, .tk.tk-program-view {
+  --ink:#13201c; --steel:#53615b; --surf:#f5f7f4; --line:#d7e4dc; --deep:#196d5e; --link:#155f51;
+  --accent-a:#1b6959; --accent-b:#237a69; --accent-a-soft:#e9f6f2; --accent-b-soft:#eaf1ff;
+  --card-dense:#fff; --card-glass:#fff; --card-mobile:#fff; --accent-line:#a4cdc2;
+  --title-end:#155f51; --hero-glow-a:#e9f6f2; --hero-glow-b:#f0f5ff; --metric-a:#eaf1ff; --metric-b:#e9f6f2;
+  --bar-text:var(--ink); --bar-muted:var(--steel); --bar-glass:var(--card); --bar-mobile:var(--card);
+  background:linear-gradient(130deg,var(--accent-b-soft),transparent 420px),var(--surf);
+  font-family:system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+.tk[data-theme="dark"],.tk.tk-program-view[data-theme="dark"] {
+  --ink:#f4fbf8; --steel:#bfd0c9; --surf:#0e1513; --card:#16201d; --card-glass:#16201d; --card-dense:#16201d;
+  --card-mobile:#16201d; --line:#365047; --deep:#216a5a; --link:#8dd8c9;
+  --accent-a:#20594e; --accent-b:#226d60; --accent-a-soft:#1d342f; --accent-b-soft:#172844;
+  --accent-line:#3d6a60; --hero-glow-a:#1d342f; --hero-glow-b:#172844;
+  --metric-a:#162744; --metric-b:#1d342f; --title-end:#8dd8c9; --dl:#85dbcb;
+  --bar-text:var(--ink); --bar-muted:var(--steel); --bar-glass:var(--card); --bar-mobile:var(--card);
+}
+.tk::before{opacity:.075}
+.tk .tk-bar{background:var(--card);padding:12px max(16px,calc((100% - 1000px)/2));box-shadow:none;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tk-theme,.tk .tk-opt,.tk-wd,.tk-exclude,.tk-day,.tk-num{border-radius:10px;min-height:40px}
+.tk-theme{font:inherit;font-size:13px;border-color:var(--accent-line);font-weight:600}
+.tk-nutrition-link{color:var(--link);font-size:14px;font-weight:650;text-decoration:none}
+.tk .tk-credit{position:relative;inset:auto;box-shadow:none;background:none;border:0;margin:6px auto 0;padding:0}
+.tk-entry{border-color:var(--accent-line);background:linear-gradient(110deg,var(--card) 48%,var(--accent-a-soft))}
+.tk-entry h1{font-size:clamp(22px,4vw,30px);line-height:1.2;margin:0 0 18px;letter-spacing:-.035em}
+.tk-roles,.tk-find,.tk-catalog{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tk-roles button,.tk-catalog button{display:flex;gap:10px;align-items:center;font:inherit;text-align:left;cursor:pointer;background:var(--card);color:var(--ink);border:1px solid var(--line);padding:12px;border-radius:14px}
+.tk-roles button{align-items:flex-start;flex-direction:column;gap:2px;padding:15px;position:relative}
+.tk-roles button[aria-pressed="true"]{border-color:var(--link);background:var(--accent-a-soft);box-shadow:inset 0 0 0 1px var(--link)}
+.tk-roles button[aria-pressed="true"]::after{content:'✓';position:absolute;right:14px;top:12px;font-weight:800;color:var(--link)}
+.tk-roles span,.tk-catalog small{display:block;font-size:13px;color:var(--steel);font-weight:450}
+.tk-roles button b{font-size:17px;padding-right:18px}
+.tk-entry .tk-hint{margin:12px 0 0}
+.tk-step{margin:24px 0 16px;padding-top:18px;border-top:1px solid var(--line);color:var(--link);font-size:19px;letter-spacing:-.02em}
+.tk-field .tk-lbl,.tk-help-label{font-size:15px}
+.tk-transfer,.tk-library{border:1px solid var(--accent-line);border-radius:14px;background:var(--card);padding:13px 16px}
+.tk-transfer{margin-top:14px}
+.tk-transfer summary,.tk-library summary{cursor:pointer;font-size:15px;font-weight:700;color:var(--link)}
+.tk-transfer[open] summary,.tk-library[open] summary{margin-bottom:12px}
+.tk-transfer input{width:100%;font:inherit;font-size:13px}
+.tk-transfer-preview{margin-top:12px;background:var(--accent-a-soft);padding:12px;border-radius:10px;font-size:14px}
+.tk-transfer-preview label{display:block;margin-bottom:12px}
+.tk-transfer-preview .tk-mini{margin-left:10px}
+.tk-library{margin-bottom:14px}
+.tk-library summary span{font-weight:500;margin-left:8px;color:var(--steel);font-size:13px}
+.tk-find{grid-template-columns:1.4fr 1fr;margin:10px 0}
+.tk-find input,.tk-find select,.tk-transfer select{background:var(--card);color:var(--ink);border:1px solid var(--input-line);padding:10px;font:inherit;min-width:0;border-radius:9px;font-size:15px;max-width:100%}
+.tk-catalog{max-height:min(54vh,480px);overflow-y:auto;overscroll-behavior:contain;padding:4px}
+.tk-catalog button{padding:6px;font-size:14px;font-weight:650;line-height:1.35;overflow-wrap:anywhere}
+.tk-catalog button:hover,.tk-roles button:hover{border-color:var(--link)}
+.tk-catalog img,.tk-swap img{border-radius:8px;flex:none;object-fit:contain;background:#080808}
+.tk-swap .tk-opt{display:flex;align-items:center;gap:9px;text-align:left;max-width:100%;padding:6px 10px 6px 6px}
+.tk .tk-see{font-weight:750;color:var(--link);background:var(--accent-a-soft);padding:8px 13px;border-radius:9px;text-decoration:none}
+.tk .tk-tech{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start;gap:18px;background:transparent;padding:0;margin-top:16px;border:0}
+.tk-tech .tk-tech-copy{font-size:15px;line-height:1.55}
+.tk-tech-copy p{padding:12px;background:var(--accent-a-soft);border-radius:12px}
+.tk-tech-copy p b{display:block;margin-bottom:4px}
+.tk-tech-copy .tk-error-cue{background:var(--alert)}
+.tk-tech-copy strong{display:block;color:var(--steel);font-size:13px;margin:0 0 10px}
+.tk-frames{overflow:hidden;border-radius:14px;background:#090b0b;margin:0;color:#fff;width:100%;min-width:0}
+.tk-frame-window{overflow:hidden;margin:auto;background:#000}
+.tk-frame-window img{display:block;width:100%;height:auto;max-width:none}
+.tk-frame-window:not([data-frame="0"]){max-width:360px}
+.tk-frame-window:not([data-frame="0"]) img{width:200%}
+.tk-frame-window[data-frame="2"] img{transform:translateX(-50%)}
+.tk-frames figcaption{display:flex;background:#141e1c;gap:5px;padding:10px 6px;font-size:13px;line-height:1.35}
+.tk-frames figcaption span{flex:1;text-align:center}
+.tk-frames figcaption b{color:#8ae4cd;margin-right:3px}
+.tk-frames p.tk-hint{padding:0 10px 12px;color:#e8f1ec}
+.tk-frame-controls{display:flex;flex-wrap:wrap;gap:5px;padding:8px;justify-content:center}
+.tk-frame-controls button{font:inherit;font-size:13px;min-height:40px;flex:auto;border:1px solid #465e57;background:#182623;color:white;padding:6px;cursor:pointer;border-radius:8px}
+.tk-frame-controls button[aria-pressed="true"]{color:#0a3329;background:#96e5cf;font-weight:700}
+.tk-frame-controls button:focus-visible{outline:2px solid white}
+.tk-photo-dialog{background:#090b0b;border:none;border-radius:16px;padding:0;color:white;width:min(96vw,1200px);max-width:100%;max-height:96dvh;overscroll-behavior:contain}
+.tk-photo-dialog::backdrop{background:rgba(1,7,6,.85)}
+.tk-photo-dialog .tk-frame-window{max-width:min(100%,calc((96dvh - 180px)*1.5))}
+.tk-photo-dialog .tk-frame-window:not([data-frame="0"]){max-width:min(100%,calc((96dvh - 180px)*.75))}
+.tk-dialog-top{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;gap:8px;position:sticky;top:0;background:#090b0b;z-index:1;font-size:15px}
+.tk-previous{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;margin:10px 0;padding:12px;background:var(--accent-b-soft);border-radius:12px}
+.tk-previous b{flex-basis:100%}
+.tk-previous span{border-radius:7px;background:var(--card);padding:4px 8px}
+.tk .tk-volnum small{font-size:12px}
+.tk .tk-wk b small{color:var(--link)}
+.tk .tk-action-primary{background:var(--deep);box-shadow:none}
+@media(max-width:760px){
+  .tk .tk-tech,.tk-catalog{grid-template-columns:minmax(0,1fr)}
+  .tk .tk-tech{gap:12px}
+  .tk-roles button{padding:12px}
+  .tk-roles button b{font-size:15px}
+  .tk-roles span{font-size:12px}
+  .tk-roles button[aria-pressed="true"]::after{right:8px;top:10px}
+  .tk .tk-bar{padding:10px 12px}
+  .tk .tk-nutrition-link{order:3;font-size:13px}
+  .tk .tk-mark{font-size:16px}
+  .tk .tk-theme{font-size:12px}
+  .tk-library,.tk-transfer{padding:12px}
+}
+@media(max-width:520px){
+  .tk-find{grid-template-columns:1fr}
+  .tk-catalog img{width:74px;height:auto}
+  .tk-roles{grid-template-columns:1fr}
+  .tk .tk-bar{gap:4px}
+  .tk .tk-nutrition-link{width:100%}
+  .tk .tk-frame-controls button{font-size:12px}
+  .tk-frames figcaption{font-size:12px}
+}
+@media(max-height:450px){
+ .tk-photo-dialog .tk-frame-window{max-width:94vw}
+ .tk-photo-dialog .tk-frame-window:not([data-frame="0"]){max-width:52vw}
+}

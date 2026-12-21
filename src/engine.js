@@ -40,6 +40,7 @@ const FOCUS = {
   balanced: { label: 'Збалансовано', priority: [], note: 'Рівномірний розвиток усього тіла без естетичного перекосу.' },
   glutes: { label: 'Сідниці та стегна', priority: ['glutes', 'hams'], note: 'Більше роботи на сідничні й задню поверхню стегна; стабільні варіанти отримують перевагу над складною штангою.' },
   tone: { label: 'Все тіло / тонус', priority: ['glutes', 'delts'], note: 'Рівномірна програма з додатковим акцентом на сідничні та плечі.' },
+  width: { label: 'Ширина плечей і спини', priority: ['delts', 'back'], note: 'Пріоритет махів у сторони та вертикальних тяг. Прямі підходи на середні дельти видно окремо від жимів.' },
   posture: { label: 'Постава та плечі', priority: ['back', 'delts'], note: 'Додаткова частота тяг, задніх дельт і вправ для контролю лопаток.' },
   upper: { label: 'Верх тіла', priority: ['back', 'chest'], note: 'Більше роботи на спину та груди зі збереженням повноцінного низу тіла.' },
   athletic: { label: 'Сила і спортивність', priority: ['quads', 'back'], note: 'Акцент на великих рухах ніг і спини відповідно до стажу та технічної готовності.' },
@@ -57,7 +58,7 @@ const AVOID_IDS = {
   dips: new Set(['weighted_dips']),
   lunges: new Set(['db_lunge', 'rev_lunge_bw', 'bulgarian', 'split_band']),
   floor: new Set(['pushup', 'pushup_band', 'pike_pushup', 'glute_bridge', 'superman', 'slider_curl', 'single_bridge', 'bw_rear_raise', 'close_pushup', 'plank', 'side_plank', 'dead_bug',
-    'decline_pushup', 'slider_rollout', 'elevated_pike', 'bw_skull']),
+    'decline_pushup', 'slider_rollout', 'elevated_pike', 'bw_skull', 'kickback', 'band_row', 'band_pulldown', 'band_ham_curl', 'nordic', 'cable_crunch']),
 };
 
 /* слот = патерн[@підспецифікація]; порядок у списку — чернетка, далі його впорядковує движок */
@@ -156,20 +157,20 @@ const MACRO = {
     { tag: 'Тільки обсяг I', mult: 1.15, rb: 3, ri: 2, tempo: '3-0-2', tech: true, note: 'Додаються підходи, RIR не чіпаємо. Інтенсивні техніки — максимум 2 підходи на сесію і лише в ізоляції.' },
     { tag: 'Тільки обсяг II', mult: 1.3, rb: 3, ri: 2, tempo: '3-0-2', tech: true, note: 'Пік обсягу блоку. Якщо сон або настрій просіли два тижні поспіль — зупинися тут і йди в делоад.' },
     { tag: 'Тільки RIR вниз I', mult: 1.15, rb: 2, ri: 1, tempo: '2-1-2', tech: true, note: 'Обсяг повертається до базового, змінюється ЛИШЕ близькість до відмови.' },
-    { tag: 'Тільки RIR вниз II', mult: 1.15, rb: 2, ri: 0, tempo: '2-1-2', tech: true, note: 'Ізоляція йде до відмови, база лишається на RIR 2. Найважчий тиждень блоку.' },
+    { tag: 'Тільки RIR вниз II', mult: 1.15, rb: 2, ri: 1, tempo: '2-1-2', tech: true, note: 'Залиш один повтор у запасі в ізоляції та два в базових вправах. Досягати відмови необов’язково.' },
     { tag: 'Делоад', mult: 0.5, rb: 4, ri: 4, tempo: '3-1-3', deload: true, note: 'Заплановане полегшення. Тривалість підбирай за відновленням і результатами.' },
   ],
   adv: [
     { tag: 'Делоад + вхід', mult: 0.55, rb: 4, ri: 4, tempo: '3-1-3', deload: true, note: 'Блок починається з розвантаження, а не з піку. Ваги 60–65 %. Буде відчуття надлишку сил — це і є пастка тижня.' },
     { tag: 'Реадаптація', mult: 0.75, rb: 3, ri: 3, tempo: '3-0-2', note: 'Ваги ~85–90 %. Відточуєш техніку рухів, які змінилися відносно минулого блоку.' },
     { tag: 'Базовий обсяг', mult: 1.0, rb: 3, ri: 1, tempo: '3-0-2', note: 'Повні робочі ваги. RIR розділено за SFR: підхід присідів до відмови коштує системної втоми в рази більше за підхід махів, а стимулу додає непропорційно мало.' },
-    { tag: 'Обсяг', mult: 1.0, rb: 3, ri: 1, tempo: '3-0-2', tech: true, note: 'Старт інтенсивних технік: 2–3 підходи на ВСЮ сесію, лише ізоляція, ніколи в базових рухах.' },
+    { tag: 'Обсяг', mult: 1.0, rb: 3, ri: 1, tempo: '3-0-2', tech: true, note: 'За бажанням використай інтенсивні техніки максимум у двох ізоляційних підходах за сесію.' },
     { tag: 'Важкий блок I', mult: 1.0, rb: 3, ri: 1, tempo: '2-1-X', tech: true, heavy: 'A', note: 'Ротація А: перший базовий рух дня йде у 3–6 повторів на 2 підходи. Важчий діапазон додається лише за достатнього стажу, стабільної техніки та переносимості; це не тест максимуму.' },
     { tag: 'Важкий блок II', mult: 1.0, rb: 2, ri: 1, tempo: '2-1-X', tech: true, heavy: 'A', note: 'Та сама ротація. Підвищуй опір найменшим доступним кроком після впевненого виконання запланованих повторів. Повноцінна розминка перед важким рухом обовʼязкова.' },
     { tag: 'Делоад', mult: 0.55, rb: 4, ri: 4, tempo: '3-1-3', deload: true, note: 'Плановий делоад перед фінальним блоком. Інтенсивні техніки прибрати повністю.' },
     { tag: 'Тільки обсяг', mult: 1.2, rb: 3, ri: 1, tempo: '3-0-2', tech: true, note: 'Змінюється ОДНА змінна: додаються підходи. RIR лишається як на тижні 3 — інакше не зрозумієш, що спрацювало.' },
-    { tag: 'Тільки RIR вниз I', mult: 1.0, rb: 1, ri: 0, tempo: '2-1-2', tech: true, heavy: 'B', note: 'Обсяг назад до базового, вниз іде ЛИШЕ RIR. Важкий блок — ротація Б: другий базовий рух дня.' },
-    { tag: 'RIR вниз II + тест', mult: 1.0, rb: 1, ri: 0, tempo: '2-1-X', tech: true, heavy: 'B', test: true, note: 'За бажанням порівняй контрольний робочий підхід із попереднім блоком за однакової техніки та запасу повторів.' },
+    { tag: 'Тільки RIR вниз I', mult: 1.0, rb: 1, ri: 1, tempo: '2-1-2', tech: true, heavy: 'B', note: 'Зменш обсяг після пікового тижня. Збережи повтор у запасі та перевір якість виконання.' },
+    { tag: 'RIR вниз II + тест', mult: 1.0, rb: 1, ri: 1, tempo: '2-1-X', tech: true, heavy: 'B', test: true, note: 'За бажанням порівняй контрольний робочий підхід із попереднім блоком за однакової техніки та запасу повторів.' },
     { tag: 'Делоад', mult: 0.55, rb: 4, ri: 4, tempo: '3-1-3', deload: true, note: 'Плановий легкий тиждень. Переглянь обсяг наступного блоку за журналом, самопочуттям і прогресом.' },
   ],
 };
@@ -218,7 +219,7 @@ function isAvoidedExercise(ex, p) {
   const avoid = Array.isArray(p && p.avoid) ? p.avoid : [];
   return avoid.some((key) => {
     if (key === 'barbell') return ex.eq === 'barbell';
-    if (key === 'pullups') return ex.eq === 'pullupbar';
+    if (key === 'pullups') return ex.eq === 'pullupbar' || ex.needs === 'lowbar';
     return Boolean(AVOID_IDS[key] && AVOID_IDS[key].has(ex.id));
   });
 }
@@ -245,6 +246,7 @@ function exercisePreferenceScore(ex, p) {
     if (STABLE_VARIANTS.has(ex.id)) score -= 1.5;
     if (AXIAL_HEAVY.has(ex.id) || ex.id === 'weighted_dips') score += 2.5;
   }
+  if (p.focus === 'width' && ex.p === 'v_pull' && ex.t === 'comp') score -= 2;
   if (p.focus === 'posture') {
     if (['chest_row', 'cable_row', 'hammer_row', 'cable_face_pull', 'band_face_pull', 'reverse_pecdeck'].includes(ex.id)) score -= 2.5;
     if (ex.id === 'weighted_dips') score += 3;
@@ -283,10 +285,10 @@ function meetsExperienceGate(ex, p) {
   return true;
 }
 
-const HOME_EQUIPMENT = new Set(['dumbbell', 'band', 'pullupbar', 'lowbar']);
+const HOME_EQUIPMENT = new Set(['dumbbell', 'band', 'pullupbar', 'lowbar', 'bench', 'inclineBench', 'anchor', 'step', 'nordicSupport']);
 
 function allowedEquipmentFor(p = {}) {
-  if (p.place === 'gym') return new Set(EQUIP_SETS.gym);
+  if (p.place === 'gym') return new Set([...EQUIP_SETS.gym, 'bench', 'inclineBench', 'anchor', 'step', 'nordicSupport']);
   if (['db', 'band', 'bw'].includes(p.place)) {
     const legacy = new Set(EQUIP_SETS[p.place]);
     if (p.bar) legacy.add('pullupbar');
@@ -295,10 +297,12 @@ function allowedEquipmentFor(p = {}) {
   const allowed = new Set(EQUIP_SETS.home);
   const selected = Array.isArray(p.homeEquipment) ? p.homeEquipment : [];
   selected.filter((item) => HOME_EQUIPMENT.has(item)).forEach((item) => allowed.add(item));
+  if (allowed.has('inclineBench')) allowed.add('bench');
   return allowed;
 }
 
-const hasEquipment = (ex, available) => available.has(ex.eq) && (!ex.needs || available.has(ex.needs));
+const hasEquipment = (ex, available) => available.has(ex.eq) && (!ex.needs || available.has(ex.needs))
+  && (ex.id !== 'bw_skull' || available.has('bench') || available.has('lowbar'));
 
 function isExerciseAllowed(ex, p) {
   if (!ex || !p) return false;
@@ -403,14 +407,20 @@ function markHeavy(day) {
   return day;
 }
 
+function canSwap(original, candidate, profile) {
+  return candidate.p === original.p && candidate.t === original.t && candidate.m === original.m
+    && isExerciseAllowed(candidate, profile);
+}
+
 function applySwapsToPlan(plan, swaps = {}) {
   if (!plan) return null;
   const days = plan.days.map((day, dayIndex) => {
+    const taken = new Set(day.items.map(({ ex }) => ex.id));
     const items = day.items.map((item) => {
       const replacement = swaps[dayIndex + ':' + item.ex.id];
-      const valid = replacement && replacement.p === item.ex.p && replacement.t === item.ex.t
-        && isExerciseAllowed(replacement, plan.profile);
-      return valid ? { ...item, ex: replacement } : item;
+      if (!replacement || taken.has(replacement.id) || !canSwap(item.ex, replacement, plan.profile)) return item;
+      taken.add(replacement.id);
+      return { ...item, ex: replacement, why: ['Ручна заміна вправи «' + item.ex.n + '» для тієї самої основної групи.'] };
     });
     return markHeavy({ ...day, items });
   });
@@ -422,6 +432,12 @@ function buildPlan(pRaw) {
   if (!isProfileBuildable(p)) throw new Error('У власній розкладці кожен тренувальний день має містити хоча б одну групу м’язів');
   const allowed = allowedEquipmentFor(p);
   const fl = ageFlags(p.age);
+  const available = new Map();
+  for (const ex of EX) {
+    if (ex.manualOnly || !hasEquipment(ex, allowed)) continue;
+    if (!available.has(ex.p)) available.set(ex.p, []);
+    available.get(ex.p).push(ex);
+  }
   const usedWeek = new Set();
   let counter = 0;
 
@@ -434,7 +450,7 @@ function buildPlan(pRaw) {
     const why = [];
     const cut = (fn, text) => { const r = pool.filter(fn); if (r.length && r.length < pool.length) { pool = r; if (text) why.push(text); } else if (r.length) pool = r; };
 
-    let pool = EX.filter((e) => e.p === pattern && hasEquipment(e, allowed) && !e.manualOnly);
+    let pool = available.get(pattern) || [];
     if (p.limits.length) {
       const before = pool.length;
       pool = pool.filter((e) => !(e.av || []).some((a) => p.limits.includes(a)));
@@ -517,7 +533,27 @@ function buildPlan(pRaw) {
 
   const days = defs.map(({ type, name, full, requestedGroups }, dayIndex) => {
     let slots = selectedSlots[dayIndex].slice();
+    // With two or three sessions, keep both a knee and a hip movement
+    // on A and B. The weekly calf/core slots may have displaced one.
+    if (p.mode === 'auto' && p.days <= 3 && (type === 'fbA' || type === 'fbB')) {
+      if (!slots.some(s => slotPattern(s) === 'hinge')) slots.push('hinge@ham');
+      if (!slots.some(s => ['squat', 'lunge'].includes(slotPattern(s)))) {
+        slots.push(type === 'fbB' && available.get('lunge')?.some(ex => isAutoSelectable(ex, p)) ? 'lunge' : 'squat');
+      }
+    }
+    if (p.mode === 'auto') {
+      slots = slots.map(s => ['h_push', 'v_pull'].includes(slotPattern(s)) && !s.includes('!') ? s + '!comp' : s);
+    }
+    if (p.focus === 'width' && p.mode === 'auto') {
+      for (const pattern of ['side_delt', 'v_pull']) {
+        if (full.some((s) => slotPattern(s) === pattern) && !slots.some((s) => slotPattern(s) === pattern)) {
+          slots.push(pattern === 'v_pull' ? 'v_pull@back_width!comp' : pattern);
+        }
+      }
+      slots = slots.map((s) => s === 'v_pull@back_width' ? s + '!comp' : s);
+    }
     p.priority.forEach((mus) => {
+      if (p.focus === 'width' && p.mode === 'auto' && (mus === 'delts' || mus === 'back')) return;
       const list = PRIORITY_PATTERN[mus] || [];
       const start = (boostUsed[mus] || 0) % Math.max(1, list.length);
       let pat = null;
@@ -590,9 +626,13 @@ function buildPlan(pRaw) {
       const w = it.why;
       if (it.boost) w.unshift('пріоритетна група — рух виведено ближче до початку, поки ти свіжий');
       if (i === 0) w.push('перший рух дня: найбільша віддача від свіжої нервової системи');
-      if (it.ex.t === 'iso') w.push('ізоляція: сюди винесена дешева втома, тому RIR тут нижчий, ніж у базових рухах');
+      if (it.ex.t === 'iso') w.push('додаткова вправа для цільової групи після основних рухів');
       if (LAST_IN_DAY[it.ex.p]) w.push('у кінець сесії — щоб не забирати стабілізацію в базових рухів');
     });
+    if (p.focus === 'width' && p.mode === 'auto') {
+      const lateral = items.find((item) => item.ex.p === 'side_delt');
+      if (lateral && p.level !== 'beg' && !fl.teen) lateral.base = Math.max(3, lateral.base);
+    }
     const day = markHeavy({ type, name, items, requestedGroups });
     day.missingGroups = missingRequestedGroups(day);
     return day;
@@ -635,23 +675,46 @@ function buildPlan(pRaw) {
     const kind = week.heavy || (week.deload ? 'deload' : 'standard');
     if (!peaks.has(kind) || week.mult > peaks.get(kind).mult) peaks.set(kind, week);
   }
-  const requiredMinutes = (day, index) => Math.max(...Array.from(peaks.values(), (week) => sessionMinutes(day, week, plan, index)));
+  const unitTimes = new Map();
+  const requiredMinutes = (day, index) => {
+    const preparation = warmupMinutes(plan, day);
+    return Math.max(...Array.from(peaks.values(), (week) => sessionMinutes(day, week, plan, index, preparation, unitTimes)));
+  };
   if (effectiveTimeCap) {
     plan.days.forEach((d, di) => {
       let guard = 0, trimmed = 0;
+      // Resolve short sessions by trimming repeated patterns before dropping
+      // the only stimulus for a major group on one of its two weekly days.
+      const keepGroups = p.mode === 'auto' ? ['chest','back','quads','hams'].filter(group =>
+        days.filter(other => other.items.some(it => exerciseCoversGroup(it.ex, group))).length <= 2) : [];
       const lastRemovable = (predicate) => {
         for (let i = d.items.length - 1; i >= 0; i--) {
-          if (predicate(d.items[i]) && removalPreservesGroups(d, i)) return i;
+          if (predicate(d.items[i]) && removalPreservesGroups(d, i) &&
+              !keepGroups.some(group => exerciseCoversGroup(d.items[i].ex, group) &&
+                !d.items.some((other, j) => i !== j && exerciseCoversGroup(other.ex, group)))) return i;
         }
         return -1;
       };
       while (requiredMinutes(d, di) > effectiveTimeCap && guard++ < 60) {
-        const isoSet = [...d.items].reverse().find((it) => it.ex.t === 'iso' && it.base > 1);
+        // Preserve direct lateral work while a redundant or non-priority set can be reduced.
+        const lateralPriority = p.focus === 'width' && p.mode === 'auto' && d.items.some((it) => it.ex.p === 'side_delt');
+        const reverse = [...d.items].reverse();
+        const isoSet = reverse.find((it) => it.ex.t === 'iso' && it.base > 1 && (!lateralPriority || it.ex.p !== 'side_delt'));
         if (isoSet) { isoSet.base -= 1; trimmed++; continue; }
 
         if (d.items.length > 3) {
           let cutAt = lastRemovable((it) => it.ex.t === 'iso' && !p.priority.includes(it.ex.m));
-          if (cutAt < 0) cutAt = lastRemovable((it) => it.ex.t === 'iso');
+          if (cutAt < 0 && lateralPriority) {
+            const other = reverse.find((it) => it.ex.t === 'comp' && it.base > 2);
+            if (other) { other.base--; trimmed++; continue; }
+            cutAt = lastRemovable((it) => it.ex.t === 'comp' && d.items.some((x) => x !== it && x.ex.p === it.ex.p));
+          }
+          if (cutAt < 0) cutAt = lastRemovable((it) => it.ex.t === 'iso' && (!lateralPriority || it.ex.p !== 'side_delt'));
+          if (cutAt < 0 && lateralPriority) {
+            const lateral = reverse.find((it) => it.ex.p === 'side_delt' && it.base > 1);
+            if (lateral) { lateral.base--; trimmed++; continue; }
+            cutAt = lastRemovable((it) => it.ex.p === 'side_delt');
+          }
           if (cutAt >= 0) {
             d.items.splice(cutAt, 1); markHeavy(d); trimmed++; continue;
           }
@@ -735,10 +798,11 @@ function secondarySetCredit(ex, muscle) {
   return ex.t === 'comp' ? 0.33 : 0.2;
 }
 function weeklyVolume(plan, week) {
-  const byMuscle = {}, byRegion = {};
+  const byMuscle = {}, byRegion = {}, direct = {};
   plan.days.forEach((d, di) =>
     d.items.forEach((it, i) => {
       const s = setsFor(it, week, plan, isHeavy(di, i, week, plan));
+      direct[it.ex.m] = (direct[it.ex.m] || 0) + s;
       byMuscle[it.ex.m] = (byMuscle[it.ex.m] || 0) + s;
       byRegion[it.ex.rg] = (byRegion[it.ex.rg] || 0) + s;
       (it.ex.s || []).forEach((sec) => {
@@ -746,19 +810,24 @@ function weeklyVolume(plan, week) {
       });
     })
   );
-  return { byMuscle, byRegion };
+  return { byMuscle, byRegion, direct };
 }
 
 function normalizePeakVolume(plan, requiredMinutes) {
   const peak = plan.weeks.reduce((a, b) => (a.mult > b.mult ? a : b));
+  const groups = Object.keys(MUSCLE);
+  const bounds = Object.fromEntries(groups.map(group => [group, targetFor(plan.profile.level, group,
+    plan.flags.teen, plan.profile.sex, plan.profile.goal)]));
+  const all = plan.days.flatMap((day, dayIndex) => day.items.map((item, itemIndex) =>
+    ({ item, day, dayIndex, itemIndex })));
   const trimmed = {};
   let guard = 0;
 
   while (guard++ < 500) {
     const volume = weeklyVolume(plan, peak).byMuscle;
-    const over = Object.keys(MUSCLE)
+    const over = groups
       .map((muscle) => {
-        const [, hi] = targetFor(plan.profile.level, muscle, plan.flags.teen, plan.profile.sex, plan.profile.goal);
+        const [, hi] = bounds[muscle];
         return { muscle, value: Math.round(volume[muscle] || 0), hi };
       })
       .filter((entry) => entry.value > entry.hi)
@@ -766,9 +835,7 @@ function normalizePeakVolume(plan, requiredMinutes) {
     if (!over.length) break;
 
     const { muscle } = over[0];
-    const candidates = plan.days.flatMap((day, dayIndex) =>
-      day.items.map((item, itemIndex) => ({ item, dayIndex, itemIndex }))
-    ).filter(({ item }) => item.base > 1 && exerciseCoversGroup(item.ex, muscle))
+    const candidates = all.filter(({ item }) => item.base > 1 && exerciseCoversGroup(item.ex, muscle))
       .sort((a, b) => {
         const directA = a.item.ex.m === muscle ? 0 : 1;
         const directB = b.item.ex.m === muscle ? 0 : 1;
@@ -794,22 +861,20 @@ function normalizePeakVolume(plan, requiredMinutes) {
   guard = 0;
   while (guard++ < 200) {
     const volume = weeklyVolume(plan, peak).byMuscle;
-    const below = Object.keys(MUSCLE).map((muscle) => {
-      const [lo] = targetFor(plan.profile.level, muscle, plan.flags.teen, plan.profile.sex, plan.profile.goal);
+    const below = groups.map((muscle) => {
+      const [lo] = bounds[muscle];
       return { muscle, value: Math.round(volume[muscle] || 0), lo };
     }).filter((entry) => entry.value < entry.lo && !floorBlocked.has(entry.muscle))
       .sort((a, b) => (b.lo - b.value) - (a.lo - a.value));
     if (!below.length) break;
     const { muscle } = below[0];
-    const candidate = plan.days.flatMap((day, dayIndex) =>
-      day.items.map((item, itemIndex) => ({ item, day, dayIndex, itemIndex }))
-    ).filter(({ item }) => item.ex.m === muscle && item.base < 6 && !item.volumeFloorBlocked)
+    const candidate = all.filter(({ item }) => item.ex.m === muscle && item.base < 6 && !item.volumeFloorBlocked)
       .sort((a, b) => a.item.base - b.item.base || a.dayIndex - b.dayIndex)[0];
     if (!candidate) { floorBlocked.add(muscle); continue; }
     candidate.item.base += 1;
     const candidateVolume = weeklyVolume(plan, peak).byMuscle;
-    const exceeds = Object.keys(MUSCLE).some((key) => {
-      const [, hi] = targetFor(plan.profile.level, key, plan.flags.teen, plan.profile.sex, plan.profile.goal);
+    const exceeds = groups.some((key) => {
+      const [, hi] = bounds[key];
       return Math.round(candidateVolume[key] || 0) > hi;
     });
     const exceedsTime = plan.effectiveTimeCap && requiredMinutes(candidate.day, candidate.dayIndex) > plan.effectiveTimeCap;
@@ -826,8 +891,8 @@ function normalizePeakVolume(plan, requiredMinutes) {
 
   const finalVolume = weeklyVolume(plan, peak).byMuscle;
   const unresolved = {}, belowFloor = {};
-  Object.keys(MUSCLE).forEach((muscle) => {
-    const [lo, hi] = targetFor(plan.profile.level, muscle, plan.flags.teen, plan.profile.sex, plan.profile.goal);
+  groups.forEach((muscle) => {
+    const [lo, hi] = bounds[muscle];
     const value = Math.round(finalVolume[muscle] || 0);
     if (value > hi) unresolved[muscle] = { value, hi };
     if (value < lo) belowFloor[muscle] = { value, lo };
@@ -838,20 +903,28 @@ function normalizePeakVolume(plan, requiredMinutes) {
   plan.volumeBelowFloor = belowFloor;
 }
 const restSec = (str) => { const m = str.match(/(\d+)(?:–(\d+))?\s*(хв|с)/); if (!m) return 90; const v = m[2] ? (+m[1] + +m[2]) / 2 : +m[1]; return m[3] === 'хв' ? v * 60 : v; };
-function sessionMinutes(day, week, plan, di) {
+// The generator changes only the set counts during trimming. Cache the cost
+// of one set by exercise and prescription type within this single build.
+function sessionMinutes(day, week, plan, di, preparation = warmupMinutes(plan, day), unitTimes) {
   let sec = 0;
   day.items.forEach((it, i) => {
     const h = isHeavy(di, i, week, plan);
     const sets = setsFor(it, week, plan, h);
+    const key = unitTimes && it.ex.id + (h ? ':heavy' : week.deload ? ':light' : ':base');
+    if (unitTimes?.has(key)) {
+      sec += sets * unitTimes.get(key);
+      return;
+    }
     const timed = it.ex.u === 'time';
     const amount = prescriptionMidpoint(repsFor(it, plan.profile.goal, week, h, plan), timed ? 45 : 8);
     const tempo = (tempoFor(it, week, h).match(/\d+/g) || ['2', '0', '2']).reduce((a, b) => a + +b, 0) || 4;
-    const work = timed ? amount : amount * tempo;
+    const work = timed ? amount : amount * tempo * (it.ex.alternating ? 2 : 1);
     const rest = restSec(restFor(it, plan, h));
-    if (it.ex.uni) sec += sets * (work + rest) * 2;
-    else sec += sets * (work + rest);
+    const unitTime = (work + rest) * (it.ex.uni ? 2 : 1);
+    unitTimes?.set(key, unitTime);
+    sec += sets * unitTime;
   });
-  return Math.round(sec / 60 + warmupMinutes(plan, day));
+  return Math.round(sec / 60 + preparation);
 }
 
 /* Перевірка календаря: чи вистачає годин між сесіями, що вантажать ту саму групу */
@@ -888,9 +961,9 @@ function frequency(plan) {
 }
 // ліміт інтенсивних технік: максимум 2 підходи на сесію, лише ізоляція
 function techMarks(day, week, plan) {
-  if (!week.tech || week.deload || (plan && plan.profile.fatigue)) return new Set();
+  if (!week.tech || week.deload || plan?.profile.fatigue || plan?.adaptation || plan?.flags.teen) return new Set();
   const out = new Set();
-  day.items.forEach((it, i) => { if (out.size < 2 && it.ex.t === 'iso' && it.ex.tech) out.add(i); });
+  day.items.forEach((it, i) => { if (out.size < 2 && it.ex.t === 'iso' && it.ex.u !== 'time' && it.ex.tech) out.add(i); });
   return out;
 }
 const WARMUP_GUIDES = {
@@ -910,10 +983,11 @@ const WARMUP_GUIDES = {
     err: 'Повністю висіти на руці, завалювати таз або затримувати дихання.',
   },
   bandAbduction: {
-    text: 'Відведення стегна з міні-резинкою 2×15 — активація середньої сідничної перед цільовою роботою',
-    media: { src: 'exercise-media/band-abduct.webp', alt: 'Відведення стегна з міні-резинкою: початкова й кінцева позиції' },
-    cue: 'Носок дивиться вперед, таз не розвертається, ногу відводь у комфортній амплітуді.',
-    err: 'Нахиляти корпус убік або розкривати носок назовні замість руху стегна.',
+    exerciseId: 'band_abduct',
+    text: 'Розведення колін з легкою міні-резинкою сидячи, 2×15',
+    media: { src: 'exercise-media/band-abduct-seated.webp', alt: 'Розведення колін сидячи з петлею над колінами' },
+    cue: 'Сядь на стійке сидіння. Постав стопи на підлогу, розведи коліна й плавно поверни їх у вихідне положення.',
+    err: 'Відрив стоп, розгойдування корпусу або різке зведення колін.',
   },
   legExtension: {
     text: 'Розгинання ніг 1×20 з мінімальною вагою — прогріти колінний суглоб',
@@ -953,20 +1027,21 @@ function warmup(plan, day) {
 
   out.push(warmupGuide('general'));
   const equipment = allowedEquipmentFor(plan.profile);
-  if (equipment.has('band') && plan.profile.limits.includes('shoulder') && upper) out.push(warmupGuide('externalRotation'));
+  if (equipment.has('band') && equipment.has('anchor') && plan.profile.limits.includes('shoulder') && upper) out.push(warmupGuide('externalRotation'));
   if (plan.profile.balance !== 'steady') out.push(warmupGuide('supportedBalance'));
   if (equipment.has('band') && ['glutes', 'tone'].includes(plan.profile.focus) && (legs || hinge)) out.push(warmupGuide('bandAbduction'));
   if (equipment.has('machine') && plan.profile.limits.includes('knee') && legs) out.push(warmupGuide('legExtension'));
-  if (plan.profile.limits.includes('lowback') && (hinge || legs)) out.push(warmupGuide('deadBug'));
+  if (!plan.profile.avoid?.includes('floor') && plan.profile.limits.includes('lowback') && (hinge || legs)) out.push(warmupGuide('deadBug'));
   if (plan.profile.limits.includes('shoulder') && upper) out.push(warmupGuide('wallSlide'));
   if ((legs || hinge) && !plan.profile.limits.includes('knee')) out.push(warmupGuide('squatHold'));
 
-  const first = day && day.items && day.items[0] && day.items[0].ex;
+  const first = day?.items?.find((item) => item.ex.t === 'comp')?.ex || day?.items?.[0]?.ex;
+  if (!first) return day ? [] : out;
   out.push({
-    id: 'rampSets',
-    text: '2–3 підвідні підходи в першій базовій вправі, від легкої ваги до робочої',
+    id: 'rampSets', exerciseId: first.id, u: first.u,
+    text: 'Підготуйся до вправи «' + first.n + '». Зроби 2-3 легкі підвідні підходи з посильним опором.',
     media: first && first.media ? { ...first.media } : null,
-    cue: first ? 'Повтори техніку вправи «' + first.n + '», поступово додаючи вагу без наближення до відмови.' : 'Поступово підведи навантаження до робочого.',
+    cue: first ? 'Повтори техніку вправи «' + first.n + '» з комфортним зусиллям і запасом.' : 'Поступово підведи навантаження до робочого.',
     err: 'Перетворювати підвідні підходи на важкі робочі або різко переходити до повної ваги.',
   });
   return out;
@@ -1078,7 +1153,7 @@ export {
   PRIORITY_PATTERN, FALLBACK, MACRO, LOADS, HEAVY_LOAD, DEFAULT_LOAD_STEP, roundToStep, loadStepFor, GOAL_CONFIG, GOAL_GUIDANCE, normalizeAnchor, estimated1RM, e1rmConfidence, round2, loadFor, isLoadable,
   REPS, VOLUME_TARGET, MUSCLE_CAP, PROGRESSION, ageFlags, stableBias,
   focusForPriority, isAvoidedExercise, exercisePreferenceScore, preferExercises, maxDifficultyFor, meetsExperienceGate, HOME_EQUIPMENT, allowedEquipmentFor, isExerciseAllowed, isAutoSelectable,
-  slotCount, baseSets, LAST_IN_DAY, orderScore, HEAVY_RANK, markHeavy, applySwapsToPlan, buildPlan,
+  slotCount, baseSets, LAST_IN_DAY, orderScore, HEAVY_RANK, markHeavy, canSwap, applySwapsToPlan, buildPlan,
   isHeavy, setsFor, rirFor, repsFor, tempoFor, restFor, progressionSuggestion, targetFor, weeklyVolume,
   restSec, sessionMinutes, scheduleWarnings, frequency, techMarks, WARMUP_GUIDES, warmup, warmupMinutes,
   DEFAULT_PROFILE, sanitizeProfile, isProfileBuildable,
