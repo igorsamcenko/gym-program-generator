@@ -1,7 +1,17 @@
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
+// Нова анкета не підставляє вік. Якщо вік уже прийшов з посилання чи збереження, лишаємо його.
+async function enterAgeIfEmpty(page, age = '39') {
+  const field = page.locator('#tk-age');
+  if (await field.inputValue() === '') {
+    await field.fill(age);
+    await field.press('Enter');
+  }
+}
+
 async function completeScreening(page, chooseDuration = true) {
+  await enterAgeIfEmpty(page);
   await page.getByRole('group', { name: 'Регулярна активність' }).getByRole('button', { name: 'Так' }).click();
   await page.getByRole('group', { name: 'Симптоми' }).getByRole('button', { name: 'Ні' }).click();
   await page.getByRole('group', { name: 'Відомі захворювання' }).getByRole('button', { name: 'Ні' }).click();

@@ -5,7 +5,7 @@ import { HOME_EQUIPMENT_LABEL } from './data/labels.js';
 // Перевірка домашньої програми ще до генерації. Порада формується лише після того,
 // як движок реально склав план із зміненим профілем і всіма обмеженнями
 // (виключення, чутливі зони, баланс). Обмеження ніколи не знімаються.
-const EQUIPMENT_STEPS = [['dumbbell'], ['lowbar'], ['anchor'], ['band', 'anchor']];
+const EQUIPMENT_STEPS = [['dumbbell'], ['lowbar'], ['band'], ['anchor'], ['band', 'anchor']];
 const SCHEDULE_DAYS = [3, 2];
 
 function inspect(profile) {
@@ -43,7 +43,8 @@ export function homeFeasibility(raw) {
   const equipment = [];
   for (const step of EQUIPMENT_STEPS) {
     const missing = step.filter((key) => !profile.homeEquipment.includes(key));
-    if (missing.length !== step.length) continue;
+    // Не пропонуємо вже позначене і набір, ширший за вже знайдений варіант.
+    if (missing.length !== step.length || equipment.some((option) => option.add.every((key) => missing.includes(key)))) continue;
     const homeEquipment = [...profile.homeEquipment, ...missing];
     const result = inspect({ ...profile, homeEquipment, bar: homeEquipment.includes('pullupbar') });
     if (!result || result.empty.length || result.noBack) continue;

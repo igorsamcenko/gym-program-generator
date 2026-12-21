@@ -16,11 +16,21 @@ describe('перевірка домашніх умов до генерації',
     expect(homeFeasibility(profile({ avoid: [], limits: [], homeEquipment: ['band'] }))).toBeNull();
   });
 
-  it('знаходить відсутність спини без інвентарю та лише з резинкою без анкера', () => {
-    for (const level of levels) for (const kit of [[], ['band']]) for (const days of [2, 3, 4, 5, 6]) {
-      const result = homeFeasibility(profile({ level, days, homeEquipment: kit }));
-      expect(result, `${level}/${kit}/${days}`).not.toBeNull();
+  it('знаходить відсутність спини без інвентарю', () => {
+    for (const level of levels) for (const days of [2, 3, 4, 5, 6]) {
+      const result = homeFeasibility(profile({ level, days }));
+      expect(result, `${level}/${days}`).not.toBeNull();
       expect(result.noBack).toBe(true);
+    }
+  });
+
+  it('з резинкою без анкера тяга сидячи на стільці закриває спину без попередження', () => {
+    for (const level of levels) for (const days of [2, 3, 4, 5, 6]) {
+      const p = profile({ level, days, homeEquipment: ['band'] });
+      expect(homeFeasibility(p), `${level}/${days}`).toBeNull();
+      const review = reviewPlan(buildPlan(p));
+      expect(review.pull).toBe(true);
+      expect(review.empty).toEqual([]);
     }
   });
 
@@ -38,7 +48,7 @@ describe('перевірка домашніх умов до генерації',
   });
 
   it('кожне запропоноване обладнання дає спину без порожніх днів, а повна тяга йде першою', () => {
-    for (const level of levels) for (const kit of [[], ['band']]) for (const days of [2, 3, 6]) {
+    for (const level of levels) for (const kit of [[], ['step']]) for (const days of [2, 3, 6]) {
       const p = profile({ level, days, homeEquipment: kit });
       const { equipment } = homeFeasibility(p);
       expect(equipment.length).toBeGreaterThan(0);
@@ -53,9 +63,10 @@ describe('перевірка домашніх умов до генерації',
     }
   });
 
-  it('не пропонує обладнання, яке вже позначене', () => {
-    const { equipment } = homeFeasibility(profile({ homeEquipment: ['band'] }));
-    expect(equipment.map(option => option.add)).not.toContainEqual(['band', 'anchor']);
-    expect(equipment.map(option => option.add)).toContainEqual(['anchor']);
+  it('не пропонує обладнання, яке вже позначене, і ширших наборів за знайдений', () => {
+    const adds = homeFeasibility(profile({ homeEquipment: ['anchor'] })).equipment.map(option => option.add);
+    expect(adds).toContainEqual(['band']);
+    expect(adds).not.toContainEqual(['anchor']);
+    expect(homeFeasibility(profile()).equipment.map(option => option.add)).not.toContainEqual(['band', 'anchor']);
   });
 });
