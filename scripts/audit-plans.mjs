@@ -13,7 +13,7 @@ const examples = {}, missedBackByKit = {}, emptyByKit = {};
 const mark = (key, info) => { counts[key]++; examples[key] ??= info; };
 const kits = [null, [], ['dumbbell'], ['band'], ['dumbbell','band','pullupbar','lowbar','bench','anchor','step']];
 const scenarios = { normal: {}, exclude: { avoid: ['floor'], limits: ['lowback'] }, support: { balance: 'support' } };
-const floor = ['band_ham_curl','kickback','cable_crunch','band_pulldown','nordic','slider_rollout','band_row','dead_bug'];
+const floor = ['band_ham_curl','kickback','cable_crunch','band_pulldown','nordic','slider_rollout','band_row','dead_bug','crunch','ab_wheel'];
 const balance = ['step_up','bulgarian','db_lunge','rev_lunge_bw','split_band'];
 const bench = ['db_incline','incline_fly','chest_row','incline_db_curl','db_bench','db_pullover','db_skull'];
 

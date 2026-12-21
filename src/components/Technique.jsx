@@ -5,7 +5,7 @@ import { isExerciseAllowed } from '../engine.js';
 import { POSITIONS } from '../data/positions.js';
 
 const equipment = {
-  ...HOME_EQUIPMENT_LABEL, bodyweight: 'Власна вага', machine: 'Тренажер', cable: 'Блок',
+  ...HOME_EQUIPMENT_LABEL, abWheel: 'Ролик для преса', bodyweight: 'Власна вага', machine: 'Тренажер', cable: 'Блок',
   barbell: 'Штанга', dipstation: 'Бруси',
 };
 const equipmentLabel = (ex) => [equipment[ex.eq], ex.id === 'bw_skull' ? 'Лава або низька перекладина' : equipment[ex.needs]].filter(Boolean).join(' + ');

@@ -14,7 +14,7 @@ import {
 const STABLE_VARIANTS = new Set(['seated_lat_raise', 'cable_lat_raise', 'ez_curl', 'db_hammer', 'vgrip_pulldown', 'hammer_row',
   'chest_row', 'machine_press', 'leg_press', 'hack_squat', 'rope_overhead', 'reverse_pecdeck', 'cable_face_pull', 'band_face_pull',
   'hyperext', 'seated_calf', 'db_incline', 'goblet', 'rdl_db', 'cable_row', 'lat_pulldown', 'machine_shoulder', 'leg_curl', 'leg_ext', 'low_high_fly',
-  'pec_deck', 'machine_lat_raise', 'seated_leg_curl', 'standing_calf', 'machine_pullover', 't_bar_row', 'preacher_curl', 'db_seated_calf']);
+  'pec_deck', 'machine_lat_raise', 'seated_leg_curl', 'standing_calf', 't_bar_row', 'preacher_curl', 'db_seated_calf']);
 // Рухи з більшою вимогою до стабілізації тулуба. Це не список «небезпечних» вправ:
 // він потрібен лише для ранжування рівноцінних варіантів.
 const AXIAL_HEAVY = new Set(['bb_squat', 'front_squat', 'deadlift', 'trap_bar_deadlift', 'rdl_bb', 'ohp', 'bb_row', 'band_gm']);
@@ -27,8 +27,11 @@ const REQUIRES_FOUNDATION = new Set([
   'single_bridge', 'db_skull', 'close_pushup',
   'hanging_leg', 'incline_fly', 'decline_pushup', 'bw_skull', 'db_hip_thrust',
   'pistol_box', 'elevated_pike', 'bw_sl_rdl', 'slider_rollout',
+  'chinup', 'dips', 'ab_wheel',
 ]);
 const ADVANCED_ONLY = new Set(['weighted_dips']);
+// Домашні варіанти кора, для яких у залі є звичніший відповідник (ролик для преса, блок).
+const GYM_HOME_CORE = new Set(['slider_rollout']);
 const LEVEL_RANK = { beg: 0, int: 1, adv: 2 };
 const BALANCE = {
   steady: { label: 'Стабільно', note: 'Повний вибір вправ відповідно до стажу й цілі.' },
@@ -55,10 +58,10 @@ const AVOID = {
   floor: { label: 'Вправи на підлозі', note: 'віджимання, планки та вправи лежачи' },
 };
 const AVOID_IDS = {
-  dips: new Set(['weighted_dips']),
+  dips: new Set(['weighted_dips', 'dips']),
   lunges: new Set(['db_lunge', 'rev_lunge_bw', 'bulgarian', 'split_band']),
   floor: new Set(['pushup', 'pushup_band', 'pike_pushup', 'glute_bridge', 'superman', 'slider_curl', 'single_bridge', 'bw_rear_raise', 'close_pushup', 'plank', 'side_plank', 'dead_bug',
-    'decline_pushup', 'slider_rollout', 'elevated_pike', 'bw_skull', 'kickback', 'band_row', 'band_pulldown', 'band_ham_curl', 'nordic', 'cable_crunch']),
+    'decline_pushup', 'slider_rollout', 'elevated_pike', 'bw_skull', 'kickback', 'band_row', 'band_pulldown', 'band_ham_curl', 'nordic', 'cable_crunch', 'crunch', 'ab_wheel']),
 };
 
 /* слот = патерн[@підспецифікація]; порядок у списку — чернетка, далі його впорядковує движок */
@@ -69,7 +72,7 @@ const DAY_SLOTS = {
   fbD: ['hinge@ham', 'h_push@chest_mid', 'h_pull@back_thick', 'lunge', 'v_push', 'rear_delt', 'biceps', 'calves@calf_gastro', 'core'],
   upper: ['h_push@chest_mid', 'v_pull@back_width', 'v_push', 'h_pull@back_thick', 'side_delt', 'triceps', 'biceps', 'rear_delt'],
   lower: ['squat', 'hinge', 'lunge', 'quad_iso', 'ham_iso', 'calves@calf_gastro', 'core', 'glute_iso'],
-  push: ['h_push@chest_mid', 'v_push', 'h_push@chest_up', 'side_delt', 'triceps@tri_long', 'core', 'triceps'],
+  push: ['h_push@chest_mid', 'v_push', 'h_push@chest_up', 'side_delt', 'triceps@tri_long', 'core', 'h_push@chest_mid!iso'],
   pull: ['v_pull@back_width', 'h_pull@back_thick', 'v_pull@back_low', 'rear_delt', 'biceps', 'core', 'biceps'],
   legs: ['squat', 'hinge', 'lunge', 'quad_iso', 'ham_iso', 'glute_iso', 'calves@calf_soleus', 'core'],
 };
@@ -288,7 +291,7 @@ function meetsExperienceGate(ex, p) {
 const HOME_EQUIPMENT = new Set(['dumbbell', 'band', 'pullupbar', 'lowbar', 'bench', 'inclineBench', 'anchor', 'step', 'nordicSupport']);
 
 function allowedEquipmentFor(p = {}) {
-  if (p.place === 'gym') return new Set([...EQUIP_SETS.gym, 'bench', 'inclineBench', 'anchor', 'step', 'nordicSupport']);
+  if (p.place === 'gym') return new Set([...EQUIP_SETS.gym, 'bench', 'inclineBench', 'anchor', 'step', 'nordicSupport', 'abWheel']);
   if (['db', 'band', 'bw'].includes(p.place)) {
     const legacy = new Set(EQUIP_SETS[p.place]);
     if (p.bar) legacy.add('pullupbar');
@@ -476,7 +479,10 @@ function buildPlan(pRaw) {
     if (!pool.length) { const fb = FALLBACK[pattern]; return fb && depth < 2 ? pick(fb + (wantType ? '!' + wantType : ''), usedDay, depth + 1) : { ex: null, why: [] }; }
     if (wantRg) cut((e) => e.rg === wantRg, 'слот націлений на підспецифікацію «' + REGION[wantRg] + '»');
     if (wantType) cut((e) => e.t === wantType, null);
-    if (p.place === 'gym' && p.level !== 'beg' && !['core', 'calves'].includes(pattern)) cut((e) => e.eq !== 'bodyweight' && e.eq !== 'band', null);
+    // У залі домашні варіанти з резинкою чи без інвентарю лишаються лише тоді, коли жоден
+    // тренажер, блок чи вільна вага не проходить за обмеженнями анкети.
+    if (p.place === 'gym' && !['core', 'calves'].includes(pattern)) cut((e) => e.eq !== 'bodyweight' && e.eq !== 'band', null);
+    if (p.place === 'gym' && pattern === 'core') cut((e) => !GYM_HOME_CORE.has(e.id), null);
     const fd = pool.filter((e) => !usedDay.has(e.id) && (combo[e.p + ':' + e.rg] || 0) < 2);
     if (!fd.length) { const fb = FALLBACK[pattern]; return fb && depth < 2 ? pick(fb, usedDay, depth + 1) : { ex: null, why: [] }; }
     const fresh = fd.filter((e) => !combo[e.p + ':' + e.rg]);

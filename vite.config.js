@@ -29,7 +29,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg,webp,jpg,jpeg}"],
-        globIgnores: ["assets/exceljs*.js", "exercise-media/bw-curl-row.webp", "exercise-media/band-calf-v2.webp", "exercise-media/band-leg-ext.webp"],
+        globIgnores: ["assets/exceljs*.js", "exercise-media/bw-curl-row.webp", "exercise-media/band-calf-v2.webp", "exercise-media/band-leg-ext.webp", "exercise-media/band-calf-thigh.webp", "exercise-media/machine-pullover-v2.webp", "exercise-media/bw-lat-hold.webp", "exercise-media/band-leg-ext-anchor.webp"],
         runtimeCaching: [
           {
             urlPattern: /\/assets\/exceljs[^/]*\.js$/,
