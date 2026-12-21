@@ -64,8 +64,8 @@ describe('каталог додаткових вправ', () => {
       expect(isExerciseAllowed(byId(id), { ...home, homeEquipment: ['band', 'lowbar', 'pullupbar'] })).toBe(true);
     }
   });
-  it('містить 118 унікальних вправ і всі 21 новий запис', () => {
-    expect(EX).toHaveLength(118);
+  it('містить 119 унікальних вправ і всі 21 новий запис', () => {
+    expect(EX).toHaveLength(119);
     expect(new Set(EX.map((exercise) => exercise.id)).size).toBe(EX.length);
     ADDED_IDS.forEach((id) => expect(EX.some((exercise) => exercise.id === id), id).toBe(true));
     expect(EX.some((exercise) => exercise.id === 'sissy_squat')).toBe(false);

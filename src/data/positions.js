@@ -9,7 +9,7 @@ const poses = [
   ['incline_fly', 'Гантелі над грудьми', 'Руки розведені по дузі'],
   ['low_high_fly', 'Ручки внизу', 'Зведення вгору'],
   ['ohp db_ohp machine_shoulder band_ohp', 'Лікті зігнуті', 'Жим над головою'],
-  ['bb_row db_row chest_row hammer_row t_bar_row band_row cable_row', 'Руки витягнуті', 'Лікті рухаються назад'],
+  ['bb_row db_row chest_row hammer_row t_bar_row band_row band_row_chair cable_row', 'Руки витягнуті', 'Лікті рухаються назад'],
   ['inverted_row bw_curl_row', 'Корпус прямий', 'Груди біля грифа'],
   ['pullup pullup_band', 'Контрольований вис', 'Підйом до перекладини'],
   ['lat_pulldown band_pulldown wide_pulldown vgrip_pulldown', 'Руки вгорі', 'Лікті вниз до тулуба'],

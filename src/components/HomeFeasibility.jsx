@@ -16,6 +16,6 @@ export default function HomeFeasibility({ result, apply }) {
         Є {option.label}{option.pull ? ' - з’явиться тяга' : ' - лише допоміжна робота на спину'}
       </button>)}
     </div>
-    {equipment.length > 0 && <p className="tk-hint">Познач обладнання, лише якщо воно справді є. Гантелі й низька перекладина дають повноцінну тягу.</p>}
+    {equipment.length > 0 && <p className="tk-hint">Познач обладнання, лише якщо воно справді є вдома.</p>}
   </div>;
 }
