@@ -4,6 +4,8 @@ test('перед поширенням показує вміст посиланн
   await page.goto('./');
   await page.evaluate(() => localStorage.clear());
   await page.reload();
+  await page.locator('#tk-age').fill('39');
+  await page.locator('#tk-age').press('Enter');
   await page.getByRole('group', { name: 'Регулярна активність' }).getByRole('button', { name: 'Так' }).click();
   await page.getByRole('group', { name: 'Симптоми' }).getByRole('button', { name: 'Ні' }).click();
   await page.getByRole('group', { name: 'Відомі захворювання' }).getByRole('button', { name: 'Ні' }).click();

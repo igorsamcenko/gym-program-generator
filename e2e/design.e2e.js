@@ -12,6 +12,8 @@ for (const theme of ['dark', 'light']) {
     await expect(page.getByRole('button', { name: 'Імпортувати резервну копію' })).toBeVisible();
     await page.locator('.tk-import summary').click();
     await page.screenshot({ path: testInfo.outputPath(theme + '-form.png'), fullPage: false });
+    await page.locator('#tk-age').fill('39');
+    await page.locator('#tk-age').press('Enter');
     for (const [group, answer] of [
       ['Регулярна активність', 'Так'], ['Симптоми', 'Ні'],
       ['Відомі захворювання', 'Ні'], ['Запланована інтенсивність', 'Помірна'],

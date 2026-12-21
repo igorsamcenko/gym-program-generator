@@ -277,16 +277,20 @@ function FreqCheck({ p }) {
   );
 }
 
-function Wizard({ p, set, onBuild, personal }) {
+function Wizard({ p, set, onBuild, personal, ageConfirmed, confirmAge }) {
   const [screen, setScreen] = useState({ activity: '', symptoms: '', condition: '', intensity: '', supervision: false });
-  const [ageDraft, setAgeDraft] = useState(String(p.age));
+  // Нова анкета не підставляє вік: від нього залежать правила для підлітків, тож його вводять явно.
+  const [ageDraft, setAgeDraft] = useState(ageConfirmed ? String(p.age) : '');
   // eslint-disable-next-line react-hooks/set-state-in-effect -- імпорт профілю синхронізує зовнішнє значення
-  useEffect(() => { setAgeDraft(String(p.age)); }, [p.age]);
+  useEffect(() => { if (ageConfirmed) setAgeDraft(String(p.age)); }, [p.age, ageConfirmed]);
+  const draftAge = ageDraft.trim() === '' ? NaN : Number(ageDraft);
+  const ageInRange = Number.isInteger(draftAge) && draftAge >= 14 && draftAge <= 70;
   const commitAge = () => {
-    const parsed = Number(ageDraft);
-    if (Number.isInteger(parsed) && parsed >= 14 && parsed <= 70 && parsed !== p.age) set({ age: parsed });
+    if (!ageInRange) return;
+    if (draftAge !== p.age) set({ age: draftAge });
+    if (!ageConfirmed) confirmAge();
   };
-  const validAge = Number(ageDraft) >= 14 && Number(ageDraft) <= 70 && Number(ageDraft) === p.age;
+  const validAge = ageInRange && draftAge === p.age && ageConfirmed;
   const setDay = (i, groups) => {
     const cd = Array.from({ length: Math.max(p.days, i + 1) }).map((_, k) => p.customDays[k] || { groups: [] });
     cd[i] = { groups };
@@ -332,10 +336,10 @@ function Wizard({ p, set, onBuild, personal }) {
           value={ageDraft} aria-invalid={!validAge} onChange={(e) => setAgeDraft(e.target.value.replace(/\D/g, '').slice(0, 2))}
           onBlur={commitAge} onKeyDown={(e) => {
             if (e.key === 'Enter') e.currentTarget.blur();
-            if (e.key === 'Escape') setAgeDraft(String(p.age));
+            if (e.key === 'Escape') setAgeDraft(ageConfirmed ? String(p.age) : '');
           }} />
         {!validAge && <div className="tk-hint" role="status">Вкажи вік від 14 до 70 років і підтвердь значення.</div>}
-        <div className="tk-hint">{ageNote(p)} Перевір вік перед складанням програми. Допустимий діапазон від 14 до 70 років.</div>
+        <div className="tk-hint">{ageConfirmed ? ageNote(p) + ' ' : ''}Перевір вік перед складанням програми. Допустимий діапазон від 14 до 70 років.</div>
       </div>
 
       <div className="tk-field">
@@ -469,7 +473,7 @@ function Wizard({ p, set, onBuild, personal }) {
         {medicalBlock && <div className="tk-alert" style={{ marginTop: 10 }}><b>Потрібна індивідуальна оцінка</b>Автоматичний план не створюється за наявності симптомів, відомого захворювання або невизначеної відповіді. Узгодь початок і інтенсивність тренувань із медичним фахівцем.</div>}
         {screen.activity === 'no' && screen.intensity === 'vigorous' && !medicalBlock && <div className="tk-hint">Після перерви почни з помірної інтенсивності й нарощуй її поступово.</div>}
       </div>
-      {p.age < 18 && (
+      {ageConfirmed && p.age < 18 && (
         <label className="tk-check">
           <input type="checkbox" checked={screen.supervision} onChange={(e) => setScreen((s) => ({ ...s, supervision: e.target.checked }))} />
           <span>Тренування проходитимуть із належним навчанням техніки та наглядом відповідального дорослого або кваліфікованого тренера.</span>
@@ -477,7 +481,7 @@ function Wizard({ p, set, onBuild, personal }) {
       )}
       <HomeFeasibility result={feasibility} apply={set} />
       <button className="tk-cta" disabled={!ready} onClick={() => onBuild()}>
-        {!validAge ? 'Перевір вік' : !customReady ? 'Заповни всі дні розкладки' : !timeCapReady ? 'Обери тривалість сесії' : !screenComplete ? 'Заверши короткий скринінг' : medicalBlock ? 'Спершу отримай індивідуальну оцінку' : !teenReady ? 'Підтвердь нагляд' : 'Скласти програму'}
+        {!validAge ? (ageDraft.trim() ? 'Перевір вік' : 'Вкажи вік') : !customReady ? 'Заповни всі дні розкладки' : !timeCapReady ? 'Обери тривалість сесії' : !screenComplete ? 'Заверши короткий скринінг' : medicalBlock ? 'Спершу отримай індивідуальну оцінку' : !teenReady ? 'Підтвердь нагляд' : 'Скласти програму'}
       </button>
     </div>
   );
@@ -781,6 +785,7 @@ class ErrorBoundary extends Component {
 function TrainingConstructorInner({ theme, onThemeToggle }) {
   const [profile, setProfile] = useState(START_PROFILE);
   const [personal, setPersonal] = useState(false);
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [anchors, setAnchors] = useState({});
   const [journal, setJournal] = useState({});
   const [showJournal, setShowJournal] = useState(false);
@@ -818,6 +823,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     const needsScreening = requireScreening || raw.screeningRequired === true;
     const restoredPlan = needsScreening || raw.built === false ? null : buildPlan(safe);
     setProfile(safe);
+    setAgeConfirmed(raw.ageConfirmed !== false);
     setAnchors(cleanAnchors(raw.anchors));
     setSwaps(hydrateSwaps(raw.swaps, EX));
     setJournal(includeJournal ? cleanJournal(raw.journal) : {});
@@ -919,6 +925,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           pendingAdaptation: cleanPendingAdaptation(pendingAdaptation),
           built: !!plan,
           screeningRequired,
+          ageConfirmed,
         }));
         storageErrorRef.current = false;
       } catch (e) {
@@ -926,12 +933,13 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
         storageErrorRef.current = true;
       }
     })();
-  }, [personal, profile, anchors, swaps, journal, sessionHistory, coachEdits, programRevisions, clientName, clients, autoAdjust, pendingAdaptation, plan, loaded, screeningRequired]);
+  }, [personal, profile, anchors, swaps, journal, sessionHistory, coachEdits, programRevisions, clientName, clients, autoAdjust, pendingAdaptation, plan, loaded, screeningRequired, ageConfirmed]);
   const reset = async () => {
     if (!window.confirm('Скинути профіль, параметри програми, журнал та всі збережені профілі клієнтів? Перед цим можна зберегти резервну копію.')) return;
     try { await storage.delete(STATE_KEY); }
     catch { showToast('Не вдалося скинути локальні дані', 'bad'); return; }
     setProfile(START_PROFILE);
+    setAgeConfirmed(false);
     setPersonal(false);
     setAutoAdjust(true);
     setWk(0);
@@ -1266,6 +1274,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
             <p className="tk-hint">Анкета та журнал зберігаються автоматично в цьому браузері без шифрування. Зміна режиму не змінює людину.</p>
             {!screeningRequired && loaded && <NutritionImport onApply={(patch) => {
               set(patch);
+              if (patch.age != null) setAgeConfirmed(true);
               setWizardVersion((current) => current + 1);
               showToast('Дані перенесено. Перевір стаж, розклад і пройди скринінг.');
             }} />}
@@ -1277,7 +1286,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
             <input ref={importRef} className="tk-file" aria-label="Імпорт резервної копії" type="file" accept="application/json,.json" onChange={importBackup} />
           </details>
           <fieldset disabled={!loaded} style={{ display: 'contents' }}>
-            <Wizard personal={personal} key={wizardVersion} p={profile} set={set} onBuild={build} />
+            <Wizard personal={personal} key={wizardVersion} p={profile} set={set} onBuild={build} ageConfirmed={ageConfirmed} confirmAge={() => setAgeConfirmed(true)} />
           </fieldset>
         </div>
       </div>
