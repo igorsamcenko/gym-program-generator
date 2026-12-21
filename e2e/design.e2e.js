@@ -36,7 +36,7 @@ for (const theme of ['dark', 'light']) {
     await expect(page.getByRole('button', { name: 'Завершити та зберегти сесію', exact: true })).toBeHidden();
     await exercise.getByRole('button', { name: 'Редагувати призначення', exact: true }).click();
     await expect(exercise.getByLabel('Орієнтир ваги', { exact: true })).toBeHidden();
-    await exercise.getByLabel('Базова вага, кг', { exact: true }).fill('40');
+    await exercise.getByLabel(/^Базова вага, кг/).fill('40');
     await exercise.getByRole('button', { name: 'Закрити редактор', exact: true }).click();
     await expect(exercise.locator('.tk-planned-load')).toBeVisible();
     await expect(exercise.locator('input:visible')).toHaveCount(0);
