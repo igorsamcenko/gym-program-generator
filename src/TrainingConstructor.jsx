@@ -1,4 +1,7 @@
 import PlanReview from './components/PlanReview.jsx';
+import HomeFeasibility from './components/HomeFeasibility.jsx';
+import SharePanel from './components/SharePanel.jsx';
+import { homeFeasibility } from './homeFeasibility.js';
 import { reviewPlan } from './planReview.js';
 import { POSITIONS } from './data/positions.js';
 import './guide.css';
@@ -316,6 +319,7 @@ function Wizard({ p, set, onBuild, personal }) {
   const teenReady = p.age >= 18 || screen.supervision;
   const timeCapReady = [45, 60, 75, 90, 120].includes(p.timeCap);
   const ready = validAge && customReady && screenComplete && !medicalBlock && teenReady && timeCapReady;
+  const feasibility = useMemo(() => (p.place === 'home' ? homeFeasibility(p) : null), [p]);
   return (
     <div className="tk-card tk-card-dense">
       <div className="tk-eyebrow">01 · Анкета</div>
@@ -471,6 +475,7 @@ function Wizard({ p, set, onBuild, personal }) {
           <span>Тренування проходитимуть із належним навчанням техніки та наглядом відповідального дорослого або кваліфікованого тренера.</span>
         </label>
       )}
+      <HomeFeasibility result={feasibility} apply={set} />
       <button className="tk-cta" disabled={!ready} onClick={() => onBuild()}>
         {!validAge ? 'Перевір вік' : !customReady ? 'Заповни всі дні розкладки' : !timeCapReady ? 'Обери тривалість сесії' : !screenComplete ? 'Заверши короткий скринінг' : medicalBlock ? 'Спершу отримай індивідуальну оцінку' : !teenReady ? 'Підтвердь нагляд' : 'Скласти програму'}
       </button>
@@ -1104,12 +1109,13 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
       return next;
     });
   };
-  const shareProgram = async () => {
+  const shareProgram = async (include) => {
     try {
-      const payload = makeSharePayload({ profile, anchors, swaps, coachEdits });
+      const payload = makeSharePayload({ profile, anchors, swaps, coachEdits }, include);
       const url = location.href.split('#')[0] + SHARE_PREFIX + encodeSharePayload(payload);
       if (navigator.share) await navigator.share({ title: 'Моя програма тренувань', text: 'Відкрий програму тренувань', url });
       else await navigator.clipboard.writeText(url);
+      setShareOpen(false);
       showToast(navigator.share ? 'Програму надіслано' : 'Посилання скопійовано');
     } catch (e) {
       if (e?.name !== 'AbortError') showToast('Не вдалося створити посилання', 'bad');
@@ -1160,6 +1166,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   );
 
   const [exporting, setExporting] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const exportXlsx = async () => {
     setExporting(true);
     try {
@@ -1407,7 +1414,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
             <a className="tk-action tk-action-primary tk-action-session" href="#current-workout"><span aria-hidden="true">↓</span> До тренування</a>
             <button className="tk-action" title="Змінити параметри" onClick={() => setPlan(null)}><span aria-hidden="true">⚙</span> Налаштувати</button>
             <button className="tk-action" disabled={review.empty.length > 0} onClick={copy}><span aria-hidden="true">▣</span> Копіювати</button>
-            <button className="tk-action" disabled={review.empty.length > 0} onClick={shareProgram}><LinkArrow /> Поділитися</button>
+            <button className="tk-action" disabled={review.empty.length > 0} aria-expanded={shareOpen} onClick={() => setShareOpen(!shareOpen)}><LinkArrow /> Поділитися</button>
             <button className="tk-action" aria-label="Експорт у Excel" onClick={exportXlsx} disabled={exporting || review.empty.length > 0}><span aria-hidden="true">↓</span> {exporting ? 'Готую файл…' : 'Excel'}</button>
             <details className="tk-action-menu">
               <summary className="tk-action"><span aria-hidden="true">•••</span> Ще</summary>
@@ -1420,7 +1427,8 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
             </details>
           </div>
           <input ref={importRef} className="tk-file" aria-label="Імпорт резервної копії" type="file" accept="application/json,.json" onChange={importBackup} />
-          <p className="tk-hint">Посилання містить анкету, обмеження, робочі ваги й правки тренера без шифрування. Журнал залишається на пристрої.</p>
+          {shareOpen && review.empty.length === 0 && <SharePanel state={{ profile, anchors, coachEdits }} onShare={shareProgram} onClose={() => setShareOpen(false)} />}
+          <p className="tk-hint">Посилання містить анкету, обмеження й правки тренера без шифрування. Робочі ваги та стать можна не передавати. Журнал залишається на пристрої.</p>
           <details className="tk-plan-adjustments"><summary>Відновлення та навантаження{profile.fatigue ? ' · запобіжник увімкнено' : ''}</summary>
           <label className="tk-check" style={{ marginTop: 12, marginBottom: 0 }}>
             <input type="checkbox" checked={profile.fatigue} onChange={(e) => setFatigue(e.target.checked)} />

@@ -202,6 +202,10 @@ export const CSS = `
 .tk-why ul{margin:4px 0 0;padding-left:16px;}
 .tk-why li{margin-bottom:2px;color:var(--steel);}
 .tk-alert{background:var(--alert);border:1px solid var(--alert-line);border-radius:3px;padding:12px 14px;font-size:13px;margin-bottom:14px;}
+.tk-share p{margin:0 0 8px;font-size:13px;}
+.tk-share-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
+.tk-feasibility p{margin:0 0 6px;}
+.tk-feasibility-actions{display:flex;flex-wrap:wrap;gap:4px 14px;}
 .tk-alert b{display:block;font-size:11px;font-family:ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--hot);margin-bottom:4px;}
 .tk-meta{font-family:ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace;font-size:11px;color:var(--steel);margin-bottom:12px;}
 .tk-wdays{display:flex;gap:4px;flex-wrap:wrap;}

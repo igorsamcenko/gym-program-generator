@@ -3,10 +3,11 @@
 import {
   buildPlan, DEFAULT_PROFILE as base, frequency, sessionMinutes, isExerciseAllowed, warmup, rirFor, isHeavy,
 } from '../src/engine.js';
+import { homeFeasibility } from '../src/homeFeasibility.js';
 
 const counts = {
   profiles: 0, sessions: 0, timeOver: 0, disallowed: 0, duplicates: 0, empty: 0,
-  noBack: 0, belowTwoGym: 0, gym: 0, floor: 0, deadBug: 0, balance: 0, bench: 0, teen: 0,
+  noBack: 0, incomplete: 0, unwarned: 0, noEquipmentFix: 0, incompleteAfterFix: 0, noScheduleFix: 0, belowTwoGym: 0, gym: 0, floor: 0, deadBug: 0, balance: 0, bench: 0, teen: 0,
 };
 const examples = {}, missedBackByKit = {}, emptyByKit = {};
 const mark = (key, info) => { counts[key]++; examples[key] ??= info; };
@@ -24,6 +25,21 @@ for (const timeCap of [45,75]) for (const kit of kits) for (const scenario of Ob
   const plan = buildPlan(p), f = frequency(plan), tag = [age,level,goal,days,timeCap,kit,scenario];
   const reason = JSON.stringify([kit, scenario]);
   counts.profiles++;
+  const incomplete = !f.back || plan.days.some(day => !day.items.length);
+  if (incomplete) {
+    counts.incomplete++;
+    // Неповний домашній план має бути помічений ще в анкеті разом із перевіреними варіантами.
+    const check = homeFeasibility(p);
+    if (!check) mark('unwarned', tag);
+    else {
+      if (!check.equipment.length) mark('noEquipmentFix', tag);
+      else {
+        const fixed = buildPlan({ ...p, ...check.equipment[0].patch });
+        if (!frequency(fixed).back || fixed.days.some(day => !day.items.length)) mark('incompleteAfterFix', tag);
+      }
+      if (check.empty.length && !check.schedule.length) mark('noScheduleFix', tag);
+    }
+  }
   if (!f.back) {
     mark('noBack', tag);
     missedBackByKit[reason] = (missedBackByKit[reason] || 0) + 1;

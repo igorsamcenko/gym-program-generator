@@ -109,14 +109,46 @@ export function decodeSharePayload(encoded) {
   return value;
 }
 
-export function makeSharePayload({ profile, anchors, swaps, coachEdits }) {
+// Вік, виключення й чутливі зони завжди лишаються в посиланні: від них залежать
+// захисні правила програми. Робочі ваги та стать можна прибрати без зміни вправ.
+export const SHARE_DEFAULTS = { weights: true, sex: true };
+
+const withoutLoads = ({ prescriptions, customExercises }) => ({
+  prescriptions: Object.fromEntries(Object.entries(prescriptions).flatMap(([key, item]) => {
+    const rest = { ...item };
+    delete rest.load;
+    delete rest.fixedLoad;
+    return Object.keys(rest).length ? [[key, rest]] : [];
+  })),
+  customExercises: customExercises.map((item) => {
+    const rest = { ...item };
+    delete rest.load;
+    return rest;
+  }),
+});
+
+export function makeSharePayload({ profile, anchors, swaps, coachEdits }, include = SHARE_DEFAULTS) {
+  const options = { ...SHARE_DEFAULTS, ...include };
+  const edits = sanitizeCoachEdits(coachEdits);
   return {
     version: APP_STATE_VERSION,
-    profile,
-    anchors: cleanAnchors(anchors),
+    profile: options.sex ? profile : { ...profile, sex: 'x' },
+    anchors: options.weights ? cleanAnchors(anchors) : {},
     swaps: serializeSwaps(swaps),
-    coachEdits: sanitizeCoachEdits(coachEdits),
+    coachEdits: options.weights ? edits : withoutLoads(edits),
     built: true,
+  };
+}
+
+// Короткий перелік того, що отримувач побачить у посиланні.
+export function shareSummary({ profile, anchors, coachEdits }, include = SHARE_DEFAULTS) {
+  const payload = makeSharePayload({ profile, anchors, swaps: {}, coachEdits }, include);
+  const loads = Object.values(payload.coachEdits.prescriptions).filter((item) => item.load !== undefined).length
+    + payload.coachEdits.customExercises.filter((item) => item.load !== undefined).length;
+  return {
+    weights: Object.keys(payload.anchors).length + loads,
+    sex: payload.profile.sex !== 'x',
+    limits: (profile.limits || []).length + (profile.avoid || []).length,
   };
 }
 
