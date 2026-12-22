@@ -15,7 +15,7 @@ export default function SharePanel({ state, onShare, onClose }) {
       <span>Робочі ваги ({all.weights})</span></label>}
     {all.sex && <label className="tk-check"><input type="checkbox" checked={include.sex} onChange={() => toggle('sex')} />
       <span>Стать (на програму не впливає)</span></label>}
-    <p className="tk-hint">Журнал, відповіді скринінгу та ім’я клієнта не передаються.</p>
+    <p className="tk-hint">Журнал, відповіді скринінгу та ім’я клієнта не передаються. Випадковий код профілю в посиланні потрібен, щоб звіт клієнта потрапив у його журнал.</p>
     <div className="tk-share-actions">
       <button type="button" className="tk-action tk-action-primary" onClick={() => onShare(include)}>Створити посилання</button>
       <button type="button" className="tk-action" onClick={onClose}>Скасувати</button>

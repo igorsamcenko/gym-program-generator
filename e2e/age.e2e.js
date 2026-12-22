@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { answerScreening, completeForm, next, pick } from './helpers.js';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('./');
@@ -6,28 +7,28 @@ test.beforeEach(async ({ page }) => {
   await page.reload();
 });
 
-async function answerScreening(page) {
-  for (const [group, answer] of [
-    ['Регулярна активність', 'Так'], ['Симптоми', 'Ні'],
-    ['Відомі захворювання', 'Ні'], ['Запланована інтенсивність', 'Помірна'],
-    ['Тривалість сесії', '75 хв'],
-  ]) {
-    await page.getByRole('group', { name: group, exact: true }).getByRole('button', { name: answer, exact: true }).click();
-  }
-}
-
 test('нова анкета не підставляє вік і не складає програму без нього', async ({ page }) => {
   await expect(page.locator('#tk-age')).toHaveValue('');
-  await answerScreening(page);
   await expect(page.getByRole('button', { name: 'Вкажи вік' })).toBeDisabled();
+  await page.locator('#tk-age').fill('13');
+  await expect(page.getByRole('button', { name: 'Перевір вік' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Готовність', exact: true })).toBeDisabled();
+  await page.locator('#tk-age').fill('');
+  await completeForm(page);
+  await page.getByRole('button', { name: 'Людина', exact: true }).click();
+  await page.locator('#tk-age').fill('');
+  await expect(page.getByRole('button', { name: 'Готовність', exact: true })).toBeDisabled();
   await page.locator('#tk-age').fill('39');
-  await page.locator('#tk-age').press('Enter');
+  await page.getByRole('button', { name: 'Готовність', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Скласти програму' })).toBeEnabled();
 });
 
 test('вік до 18 років вимагає підтвердити нагляд, а введений вік зберігається після перезавантаження', async ({ page }) => {
   await page.locator('#tk-age').fill('16');
-  await page.locator('#tk-age').press('Enter');
+  await next(page);
+  await pick(page, 'Тривалість сесії', '75 хв');
+  await next(page);
+  await next(page);
   await answerScreening(page);
   await expect(page.getByRole('button', { name: 'Підтвердь нагляд' })).toBeDisabled();
   await page.reload();

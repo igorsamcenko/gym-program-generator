@@ -61,6 +61,8 @@ export function cleanJournal(value) {
     }
     if (typeof raw.note === 'string' && raw.note.trim()) entry.note = raw.note.trim().slice(0, 1000);
     if (typeof raw.updatedAt === 'string') entry.updatedAt = raw.updatedAt;
+    if (typeof raw.sessionId === 'string' && raw.sessionId) entry.sessionId = raw.sessionId.slice(0, 120);
+    if (raw.light === true) entry.light = true;
     return entry.done || Object.keys(entry).length > 1 ? [[key, entry]] : [];
   }));
 }
@@ -103,8 +105,10 @@ export function encodeSharePayload(payload) {
   return bytesToBase64(new TextEncoder().encode(JSON.stringify(payload)));
 }
 
+export const decodeBase64Json = (encoded) => JSON.parse(new TextDecoder().decode(base64ToBytes(encoded)));
+
 export function decodeSharePayload(encoded) {
-  const value = JSON.parse(new TextDecoder().decode(base64ToBytes(encoded)));
+  const value = decodeBase64Json(encoded);
   if (!isObject(value) || !isObject(value.profile)) throw new Error('Invalid shared program link');
   return value;
 }
@@ -127,7 +131,8 @@ const withoutLoads = ({ prescriptions, customExercises }) => ({
   }),
 });
 
-export function makeSharePayload({ profile, anchors, swaps, coachEdits }, include = SHARE_DEFAULTS) {
+// ref - випадковий код профілю без імені. За ним звіт клієнта знаходить свій журнал у тренера.
+export function makeSharePayload({ profile, anchors, swaps, coachEdits, ref }, include = SHARE_DEFAULTS) {
   const options = { ...SHARE_DEFAULTS, ...include };
   const edits = sanitizeCoachEdits(coachEdits);
   return {
@@ -137,6 +142,7 @@ export function makeSharePayload({ profile, anchors, swaps, coachEdits }, includ
     swaps: serializeSwaps(swaps),
     coachEdits: options.weights ? edits : withoutLoads(edits),
     built: true,
+    ...(ref ? { ref } : {}),
   };
 }
 
