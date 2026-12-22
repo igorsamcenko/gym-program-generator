@@ -89,7 +89,7 @@ export function applyReport(state, report, { view = null, replace = false } = {}
         };
       });
       journal[slot(session)] = {
-        done: true, sessionId: session.id, updatedAt: session.completedAt,
+        done: true, sessionId: session.id, updatedAt: session.completedAt, ...(light ? { light: true } : {}),
         ...(session.readiness == null ? {} : { readiness: session.readiness }),
         ...(session.sessionRpe == null ? {} : { sessionRpe: session.sessionRpe }),
         ...(session.note ? { note: session.note } : {}),

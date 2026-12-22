@@ -149,7 +149,7 @@ export function mergeBackup(current, raw) {
 
 // Програма людини так, як її бачить журнал: із замінами й правками тренера.
 export function programView(state) {
-  if (!state?.profile || state.built === false) return null;
+  if (!state?.profile || (state.built === false && !state.screeningRequired)) return null;
   const plan = buildPlan(sanitizeProfile(state.profile));
   return applyCoachEdits(applySwapsToPlan(plan, hydrateSwaps(state.swaps, EX)), state.coachEdits);
 }
@@ -163,7 +163,8 @@ export function archiveJournal(state) {
   const journal = cleanJournal(state.journal);
   const history = [...sanitizeHistory(state.history)];
   const view = programView(state);
-  if (view) view.weeks.forEach((week, wi) => view.days.forEach((day, di) => {
+  if (!view) return { history, journal };
+  view.weeks.forEach((week, wi) => view.days.forEach((day, di) => {
     const sessionLog = journal[`session:${wi}:${di}`] || {};
     if (sessionLog.done) return;
     const exercises = sessionExercises({ items: day.items, journal, week: wi, day: di });

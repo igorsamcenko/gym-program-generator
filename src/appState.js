@@ -62,6 +62,7 @@ export function cleanJournal(value) {
     if (typeof raw.note === 'string' && raw.note.trim()) entry.note = raw.note.trim().slice(0, 1000);
     if (typeof raw.updatedAt === 'string') entry.updatedAt = raw.updatedAt;
     if (typeof raw.sessionId === 'string' && raw.sessionId) entry.sessionId = raw.sessionId.slice(0, 120);
+    if (raw.light === true) entry.light = true;
     return entry.done || Object.keys(entry).length > 1 ? [[key, entry]] : [];
   }));
 }

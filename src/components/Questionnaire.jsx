@@ -1,5 +1,5 @@
 // Анкета: вік, розклад, місце, ціль, виключення й скринінг перед генерацією.
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import HomeFeasibility from './HomeFeasibility.jsx';
 import { ExerciseLibrary } from './Technique.jsx';
 import { homeFeasibility } from '../homeFeasibility.js';
@@ -127,6 +127,12 @@ function ExclusionMenu({ value, onChange, floorWarning }) {
   );
 }
 
+// Рідкісні налаштування згорнуті, але змінені одразу видно в рядку й відкрито.
+function Rare({ title, note, open, children }) {
+  const [initial] = useState(open);
+  return <details className="tw-fold" open={initial || undefined}><summary>{title}<small>{note}</small></summary><div>{children}</div></details>;
+}
+
 function FreqCheck({ p }) {
   const f = {};
   (p.customDays || []).slice(0, p.days).forEach((d) => (d.groups || []).forEach((g) => { f[g] = (f[g] || 0) + 1; }));
@@ -151,7 +157,15 @@ function FreqCheck({ p }) {
   );
 }
 
-export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confirmAge }) {
+const STEPS = ['Людина', 'Розклад', 'Ціль', 'Готовність'];
+
+export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confirmAge, clientName = '', onClientName = () => {} }) {
+  const [step, setStep] = useState(0);
+  const title = useRef(null);
+  const goStep = (next) => {
+    setStep(next);
+    requestAnimationFrame(() => { title.current?.scrollIntoView({ block: 'start' }); title.current?.focus({ preventScroll: true }); });
+  };
   const [screen, setScreen] = useState({ activity: '', symptoms: '', condition: '', intensity: '', supervision: false });
   // Нова анкета не підставляє вік: від нього залежать правила для підлітків, тож його вводять явно.
   const [ageDraft, setAgeDraft] = useState(ageConfirmed ? String(p.age) : '');
@@ -159,9 +173,11 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
   useEffect(() => { if (ageConfirmed) setAgeDraft(String(p.age)); }, [p.age, ageConfirmed]);
   const draftAge = ageDraft.trim() === '' ? NaN : Number(ageDraft);
   const ageInRange = Number.isInteger(draftAge) && draftAge >= 14 && draftAge <= 70;
-  const commitAge = () => {
-    if (!ageInRange) return;
-    if (draftAge !== p.age) set({ age: draftAge });
+  const changeAge = (raw) => {
+    const digits = raw.replace(/\D/g, '').slice(0, 2), age = Number(digits);
+    setAgeDraft(digits);
+    if (digits.length < 2 || age < 14 || age > 70) return;
+    if (age !== p.age) set({ age });
     if (!ageConfirmed) confirmAge();
   };
   const validAge = ageInRange && draftAge === p.age && ageConfirmed;
@@ -197,18 +213,35 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
   const teenReady = p.age >= 18 || screen.supervision;
   const timeCapReady = [45, 60, 75, 90, 120].includes(p.timeCap);
   const ready = validAge && customReady && screenComplete && !medicalBlock && teenReady && timeCapReady;
+  // Причина, з якої крок ще не завершено. Остання перевірка перед складанням охоплює всі кроки.
+  const ageReason = ageDraft.trim() ? 'Перевір вік' : 'Вкажи вік';
+  const blockers = [
+    validAge ? '' : ageReason,
+    !customReady ? 'Заповни всі дні розкладки' : !timeCapReady ? 'Обери тривалість сесії' : '',
+    '',
+    !screenComplete ? 'Заверши короткий скринінг' : medicalBlock ? 'Спершу отримай індивідуальну оцінку' : !teenReady ? 'Підтвердь нагляд' : '',
+  ];
+  const reason = blockers.find(Boolean) || '';
   const feasibility = useMemo(() => (p.place === 'home' ? homeFeasibility(p) : null), [p]);
   return (
-    <div className="tk-card tk-card-dense">
-      <div className="tk-eyebrow">01 · Анкета</div>
-      <h2 className="tk-h">{personal ? 'Мої параметри' : 'Параметри клієнта'}</h2>
-      <p className="tk-p">Довжина тренувального блоку залежить від стажу: 5 тижнів для новачка, 7 для середнього рівня, 11 для просунутого.</p>
+    <div className="tk-card tk-card-dense tw-wizard">
+      <div className="tk-eyebrow">{personal ? 'Мої параметри' : 'Параметри клієнта'} · крок {step + 1} з 4</div>
+      <ol className="tw-steps-nav">{STEPS.map((name, index) => <li key={name}>
+        <button type="button" aria-current={index === step ? 'step' : undefined} className={blockers.slice(0, index + 1).some(Boolean) ? '' : 'is-done'}
+          disabled={index > step && blockers.slice(0, index).some(Boolean)} onClick={() => goStep(index)}>{name}</button></li>)}</ol>
+      <h2 className="tk-h" ref={title} tabIndex={-1}>{STEPS[step]}</h2>
 
+      <div hidden={step !== 0}>
+      {!personal && <div className="tk-field">
+        <label className="tk-lbl" htmlFor="tk-client-name">Ім’я або код клієнта</label>
+        <input id="tk-client-name" className="tw-input" type="text" maxLength="120" autoComplete="off" value={clientName} onChange={(e) => onClientName(e.target.value)} placeholder="Наприклад: Клієнт А" />
+        <div className="tk-hint">Для приватності можна писати код замість імені. У посилання на програму ім’я не потрапляє.</div>
+      </div>}
       <div className="tk-field">
         <label className="tk-lbl" htmlFor="tk-age">Вік</label>
         <input id="tk-age" className="tk-num" type="text" inputMode="numeric" pattern="[0-9]*" maxLength={2}
-          value={ageDraft} aria-invalid={!validAge} onChange={(e) => setAgeDraft(e.target.value.replace(/\D/g, '').slice(0, 2))}
-          onBlur={commitAge} onKeyDown={(e) => {
+          value={ageDraft} aria-invalid={!validAge} onChange={(e) => changeAge(e.target.value)}
+          onKeyDown={(e) => {
             if (e.key === 'Enter') e.currentTarget.blur();
             if (e.key === 'Escape') setAgeDraft(ageConfirmed ? String(p.age) : '');
           }} />
@@ -231,16 +264,46 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
       <div className="tk-field">
         <HelpLabel label="Стаж силових тренувань">Рахуй період регулярних тренувань, а не час від першого відвідування залу. Після тривалої перерви краще тимчасово обрати нижчий рівень — це змінить складність вправ, обсяг і довжину циклу.</HelpLabel>
         <OptRow options={[['beg', 'До 6 місяців'], ['int', '6–24 місяці'], ['adv', 'Понад 2 роки']]} value={p.level} onChange={(v) => set({ level: v })} />
-        <div className="tk-hint">{PROGRESSION[p.level]}</div>
+        <div className="tk-hint">{PROGRESSION[p.level]} Тривалість програми: 5 тижнів для новачка, 7 для середнього рівня, 11 для просунутого.</div>
+      </div>
       </div>
 
-      <h3 className="tk-step">02 · Розклад і місце</h3>
+      <div hidden={step !== 1}>
       <div className="tk-field">
         <span className="tk-lbl">Днів на тиждень</span>
         <OptRow options={[['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['6', '6']]} value={String(p.days)} onChange={(v) => setDays(Number(v))} />
         <div className="tk-hint">Обирай кількість днів, яку реально зможеш підтримувати щотижня.</div>
       </div>
 
+      <div className="tk-field">
+        <span className="tk-lbl">Дні тижня <span style={{ fontWeight: 400, color: 'var(--steel)' }}>— обери рівно {p.days}</span></span>
+        <div className="tk-wdays">
+          {WEEKDAYS.map((w, i) => (
+            <button key={i} type="button" className="tk-wd" aria-pressed={p.weekdays.includes(i)} onClick={() => toggleDay(i)}>{w}</button>
+          ))}
+        </div>
+        <div className="tk-hint">
+          {p.weekdays.length === p.days
+            ? 'Конструктор перевірить, чи вистачає годин між сесіями, які вантажать ту саму групу.'
+            : 'Якщо днів бракує, програма запропонує типовий розклад.'}
+        </div>
+      </div>
+
+      <div className="tk-field">
+        <HelpLabel label="Тривалість однієї сесії" note="обов’язково">Ліміт охоплює розминку, робочі підходи й відпочинок. Якщо часу бракує, програма спершу скорочує допоміжний обсяг, зберігаючи основні рухи.</HelpLabel>
+        <OptRow ariaLabel="Тривалість сесії" options={[['45', '45 хв'], ['60', '60 хв'], ['75', '75 хв'], ['90', '90 хв'], ['120', '120 хв · максимум']]}
+          value={p.timeCap == null ? '' : String(p.timeCap)} onChange={(v) => set({ timeCap: Number(v) })} />
+        <div className="tk-hint">Для більшості клієнтів практичний орієнтир — 60–90 хв. 120 хв — аварійна верхня межа, а не рекомендована тривалість. Конструктор спершу зрізає ізоляційні підходи й другорядні вправи; базові рухи чіпає останніми.</div>
+      </div>
+
+      <div className="tk-field">
+        <span className="tk-lbl">Місце тренувань</span>
+        <OptRow options={[['gym', 'Зал'], ['home', 'Вдома']]} value={p.place}
+          onChange={(place) => set({ place, bar: place === 'gym' || p.homeEquipment.includes('pullupbar') })} />
+        {p.place === 'home' && <HomeEquipmentPanel value={p.homeEquipment} onChange={(homeEquipment) => set({ homeEquipment, bar: homeEquipment.includes('pullupbar') })} />}
+      </div>
+
+      <Rare title="Формат і розкладка днів" note={p.mode === 'custom' ? 'дні вручну' : PROGRAM_STYLE_LABEL[p.programStyle]} open={p.mode === 'custom' || p.programStyle !== 'auto'}>
       <div className="tk-field">
         <HelpLabel label="Як скласти програму">Готова програма сама розподілить групи по днях. У власній розкладці ти визначаєш групи кожного дня, а застосунок усе одно підбирає вправи, порядок і обсяг.</HelpLabel>
         <OptRow options={[['auto', 'Готова програма'], ['custom', 'Налаштувати дні вручну']]} value={p.mode} onChange={(v) => set({ mode: v })} />
@@ -271,42 +334,22 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
           <FreqCheck p={p} />
         </div>
       )}
-
-      <div className="tk-field">
-        <span className="tk-lbl">Дні тижня <span style={{ fontWeight: 400, color: 'var(--steel)' }}>— обери рівно {p.days}</span></span>
-        <div className="tk-wdays">
-          {WEEKDAYS.map((w, i) => (
-            <button key={i} type="button" className="tk-wd" aria-pressed={p.weekdays.includes(i)} onClick={() => toggleDay(i)}>{w}</button>
-          ))}
-        </div>
-        <div className="tk-hint">
-          {p.weekdays.length === p.days
-            ? 'Конструктор перевірить, чи вистачає годин між сесіями, які вантажать ту саму групу.'
-            : 'Якщо днів бракує, програма запропонує типовий розклад.'}
-        </div>
+      </Rare>
       </div>
 
-      <div className="tk-field">
-        <HelpLabel label="Тривалість однієї сесії" note="обов’язково">Ліміт охоплює розминку, робочі підходи й відпочинок. Якщо часу бракує, програма спершу скорочує допоміжний обсяг, зберігаючи основні рухи.</HelpLabel>
-        <OptRow ariaLabel="Тривалість сесії" options={[['45', '45 хв'], ['60', '60 хв'], ['75', '75 хв'], ['90', '90 хв'], ['120', '120 хв · максимум']]}
-          value={p.timeCap == null ? '' : String(p.timeCap)} onChange={(v) => set({ timeCap: Number(v) })} />
-        <div className="tk-hint">Для більшості клієнтів практичний орієнтир — 60–90 хв. 120 хв — аварійна верхня межа, а не рекомендована тривалість. Конструктор спершу зрізає ізоляційні підходи й другорядні вправи; базові рухи чіпає останніми.</div>
-      </div>
-
-      <div className="tk-field">
-        <span className="tk-lbl">Місце тренувань</span>
-        <OptRow options={[['gym', 'Зал'], ['home', 'Вдома']]} value={p.place}
-          onChange={(place) => set({ place, bar: place === 'gym' || p.homeEquipment.includes('pullupbar') })} />
-        {p.place === 'home' && <HomeEquipmentPanel value={p.homeEquipment} onChange={(homeEquipment) => set({ homeEquipment, bar: homeEquipment.includes('pullupbar') })} />}
-      </div>
-
-      <h3 className="tk-step">03 · Ціль і вибір вправ</h3>
+      <div hidden={step !== 2}>
       <div className="tk-field">
         <HelpLabel label="Головна ціль">Ріст м’язів налаштовує програму на поступове збільшення тренувального обсягу, сила — на важчі підходи й довший відпочинок, здоров’я — на кероване навантаження, зниження ваги — на щільніші сесії. Втрата ваги все одно залежить насамперед від харчування.</HelpLabel>
         <OptRow options={[['hyper', 'Ріст м’язів'], ['strength', 'Сила'], ['fatloss', 'Зниження ваги'], ['health', 'Здоров’я']]} value={p.goal} onChange={(v) => set({ goal: v })} />
         <div className="tk-hint">{GOAL_GUIDANCE[p.goal]}</div>
       </div>
 
+      <div className="tk-field">
+        <HelpLabel label="Чутливі зони">Позначені зони виключають відповідні вправи і з автоматичного плану, і з ручних замін. Це консервативний фільтр, а не діагноз. Гострий або наростаючий біль — привід зупинитися й звернутися до фахівця.</HelpLabel>
+        <OptRow multi options={[['knee', 'Коліна'], ['lowback', 'Поперек'], ['shoulder', 'Плечі']]} value={p.limits} onChange={(v) => set({ limits: v })} />
+      </div>
+
+      <Rare title="Акцент, пріоритети й виключення" note={[focusInfo.label, p.avoid.length ? 'виключень: ' + p.avoid.length : ''].filter(Boolean).join(', ')} open={p.priority.length > 0 || p.avoid.length > 0}>
       <div className="tk-field">
         <HelpLabel label="Акцент програми">Це готовий профіль пріоритетів: він змінює частоту груп і порядок рівноцінних вправ, але не прибирає тренування решти тіла.</HelpLabel>
         <OptRow options={Object.entries(FOCUS).map(([k, v]) => [k, v.label])} value={p.focus} onChange={changeFocus} />
@@ -323,14 +366,11 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
         <ExclusionMenu value={p.avoid} onChange={(avoid) => set({ avoid })}
           floorWarning={p.place === 'home' && p.homeEquipment.length === 0 && p.avoid.includes('floor')} />
       </div>
-
-      <div className="tk-field">
-        <HelpLabel label="Чутливі зони">Позначені зони виключають відповідні вправи і з автоматичного плану, і з ручних замін. Це консервативний фільтр, а не діагноз. Гострий або наростаючий біль — привід зупинитися й звернутися до фахівця.</HelpLabel>
-        <OptRow multi options={[['knee', 'Коліна'], ['lowback', 'Поперек'], ['shoulder', 'Плечі']]} value={p.limits} onChange={(v) => set({ limits: v })} />
+      </Rare>
+      <ExerciseLibrary profile={p} />
       </div>
 
-      <ExerciseLibrary profile={p} />
-      <h3 className="tk-step">04 · Готовність до тренування</h3>
+      <div hidden={step !== 3}>
       <div className="tk-field">
         <HelpLabel label="Короткий скринінг перед тренуванням">Відповіді не зберігаються і не потрапляють у посилання. Це не діагностика, а запобіжник перед автоматичною програмою.</HelpLabel>
         <div className="tk-hint">Автоматичний режим не охоплює вагітність і післяпологовий період, реабілітацію, остеопороз та індивідуальне ведення відомих захворювань, включно з контрольованою гіпертензією.</div>
@@ -353,10 +393,14 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
           <span>Тренування проходитимуть із належним навчанням техніки та наглядом відповідального дорослого або кваліфікованого тренера.</span>
         </label>
       )}
-      <HomeFeasibility result={feasibility} apply={set} />
-      <button className="tk-cta" disabled={!ready} onClick={() => onBuild()}>
-        {!validAge ? (ageDraft.trim() ? 'Перевір вік' : 'Вкажи вік') : !customReady ? 'Заповни всі дні розкладки' : !timeCapReady ? 'Обери тривалість сесії' : !screenComplete ? 'Заверши короткий скринінг' : medicalBlock ? 'Спершу отримай індивідуальну оцінку' : !teenReady ? 'Підтвердь нагляд' : 'Скласти програму'}
-      </button>
+      </div>
+      {step > 0 && <HomeFeasibility result={feasibility} apply={set} />}
+      <div className="tw-foot">
+        {step > 0 && <button type="button" className="tw-second" onClick={() => goStep(step - 1)}>Назад</button>}
+        {step < 3
+          ? <button type="button" className="tk-cta" disabled={!!blockers[step]} onClick={() => goStep(step + 1)}>{blockers[step] || 'Далі: ' + STEPS[step + 1].toLocaleLowerCase('uk')}</button>
+          : <button type="button" className="tk-cta" disabled={!ready} onClick={() => onBuild()}>{reason || 'Скласти програму'}</button>}
+      </div>
     </div>
   );
 }
