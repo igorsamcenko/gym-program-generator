@@ -33,7 +33,7 @@ export default function ProgressDashboard({ history = [], plannedSets = 0, plann
       <div className="tk-eyebrow">Тренерська аналітика · останні 12 сесій</div>
       <h2 className="tk-h" id="progress-title">{summary.sessions} завершених тренувань</h2>
       <div className="tk-stat-grid">
-        <div><b>{summary.averageRpe ?? '—'}</b><span>середній session-RPE</span></div>
+        <div><b>{summary.averageRpe ?? '—'}</b><span>середня важкість (session-RPE)</span></div>
         <div><b>{summary.averageReadiness ?? '—'}</b><span>середня готовність</span></div>
         <div><b>{summary.totalSets}</b><span>підходів за 12 сесій</span></div>
         <div><b>{attendance.percent == null ? '—' : attendance.percent + ' %'}</b><span>виконання плану за 28 днів · {attendance.completed}/{attendance.planned || '—'}</span></div>

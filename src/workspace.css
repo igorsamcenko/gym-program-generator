@@ -36,7 +36,7 @@
 .tw-nav{position:fixed;z-index:10;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding:4px max(4px,calc((100% - 640px)/2)) calc(6px + env(safe-area-inset-bottom))}
 .tw-nav button{font:inherit;font-size:13px;font-weight:600;border:0;background:none;color:var(--steel);display:grid;justify-items:center;align-content:center;gap:2px;min-height:56px;border-radius:12px;cursor:pointer;padding:4px 0}
 .tw-nav button[aria-current]{color:var(--link);background:var(--accent-a-soft)}
-.tk .tk-toast{bottom:92px;border-radius:14px;font-size:15px}
+.tk .tk-toast{bottom:auto;top:72px;border-radius:14px;font-size:15px}
 .tw-tabbed .tk-credit{justify-content:center}
 
 /* список людей */
@@ -177,3 +177,26 @@ button.tw-set{cursor:pointer}
   .tw-stage dd{font-size:18px}
 }
 @media(prefers-reduced-motion:no-preference){.tw-reserve button:active,.tw-step button:active,.tw-scale button:active{transform:scale(.96)}}
+.tw-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+body{margin:0}
+.tk .tw-log{padding-bottom:0}
+.tw-log>.tw-second,.tw-summary{margin-bottom:24px}
+.tk .tw-guided>.tw-foot>button{white-space:nowrap;display:block}
+.tk .tk-transfer{margin:0 0 14px}
+.tk-track,.tk-fill{display:block}
+.tk .tk-coach-workspace>summary{padding:16px 18px;align-items:baseline;flex-wrap:wrap}
+.tk .tk-coach-workspace>summary span{font-size:13px}
+.tk :is(.tk-stat-grid>div,.tk-chip,.tk-plan-fact,.tk-records>div,.tk-adaptation,.tk-reading,.tk-health-item){border-radius:12px}
+.tk .tk-chip{font-size:13px}
+.tk .tk-stat-grid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.tk .tk-ex .tk-edit-action{background:var(--card);color:var(--link);border:1px solid var(--accent-line);box-shadow:none}
+@media(max-width:680px){
+  .tk .tk-presc{grid-template-columns:repeat(4,auto);gap:6px}
+  .tk .tk-presc>div{padding:8px}
+  .tk .tk-presc dt{overflow:hidden;text-overflow:ellipsis;font-size:12px;white-space:nowrap;margin-bottom:2px}
+  .tk .tk-presc dd{font-size:17px;white-space:nowrap}
+  .tk .tk-ex{padding:14px}
+  .tk .tk-ex .tk-idx{float:left;width:32px;height:32px;min-width:32px;margin:0 10px 6px 0}
+  .tk .tk-ex .tk-exname{font-size:18px;margin-bottom:10px;min-height:32px;padding-top:3px}
+}

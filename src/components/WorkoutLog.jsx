@@ -32,7 +32,7 @@ function Stepper({ label, value, onChange, step, max, decimals = 0, kind }) {
   };
   return <div className={'tw-step ' + kind}><span className="tw-step-label">{label}</span><div>
     <button type="button" aria-label={label + ', менше'} onClick={() => move(-1)}>−</button>
-    <input type="text" inputMode={decimals ? 'decimal' : 'numeric'} aria-label={label} value={value} maxLength="7"
+    <input type="text" inputMode={decimals ? 'decimal' : 'numeric'} aria-label={label} value={value} maxLength="7" placeholder="?"
       onFocus={(e) => e.target.select()} onChange={(e) => onChange(e.target.value)} />
     <button type="button" aria-label={label + ', більше'} onClick={() => move(1)}>+</button>
   </div></div>;
@@ -143,8 +143,8 @@ export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, 
       if (index === current) return <li key={index} ref={active}><SetEditor key={`${row.id}:${index}:${edit}`} row={row} index={index} editing={edit != null}
         start={edit != null && isLogged(set) ? set : { ...suggestSet({ ...row, index, sets, previous: last?.sets }), ...(set || {}) }}
         onSave={save} onCancel={() => setEdit(null)} onClear={clear} /></li>;
-      if (isLogged(set)) return <li key={index}><button type="button" className="tw-set" aria-label={`Виправити підхід ${index + 1}`} onClick={() => setEdit(index)}>
-        <span className="tw-set-number">{index + 1}</span><SetValues set={set} item={item} /><Reserve value={set.rir} /></button></li>;
+      if (isLogged(set)) return <li key={index}><button type="button" className="tw-set" onClick={() => setEdit(index)}>
+        <span className="tw-sr">Виправити підхід </span><span className="tw-set-number">{index + 1}</span><SetValues set={set} item={item} /><Reserve value={set.rir} /></button></li>;
       return <li key={index}><div className="tw-set is-planned"><span className="tw-set-number">{index + 1}</span>
         <SetValues set={suggestSet({ ...row, index, sets, previous: last?.sets })} item={item} /><span className="tw-plan-word">за планом</span></div></li>;
     })}</ol>

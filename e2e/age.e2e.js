@@ -13,6 +13,7 @@ test('нова анкета не підставляє вік і не склад�
   await page.locator('#tk-age').fill('13');
   await expect(page.getByRole('button', { name: 'Перевір вік' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Готовність', exact: true })).toBeDisabled();
+  await page.locator('#tk-age').fill('');
   await completeForm(page);
   await page.getByRole('button', { name: 'Людина', exact: true }).click();
   await page.locator('#tk-age').fill('');

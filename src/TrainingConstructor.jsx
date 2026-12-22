@@ -183,9 +183,9 @@ function ExRow({ item, unavailable, personal, idx, week, plan, heavy, tech, onSw
         </div>
         <dl className="tk-presc">
           <div><dt>Підходи</dt><dd>{sets}</dd></div>
-          <div className="is-reps"><dt>{item.ex.u === 'time' ? 'Тривалість' : 'Повторення'}</dt><dd>{repsFor(item, p.goal, week, heavy, plan)}</dd></div>
-          {item.ex.u !== 'time' && <div className="is-rir"><dt>Запас · RIR</dt><dd>{rirFor(item, week, plan)}</dd></div>}
-          <div><dt>Відпочинок</dt><dd>{restFor(item, plan, heavy)}</dd></div>
+          <div className="is-reps"><dt>{item.ex.u === 'time' ? 'Тривалість' : 'Повтори'}</dt><dd>{repsFor(item, p.goal, week, heavy, plan)}</dd></div>
+          {item.ex.u !== 'time' && <div className="is-rir"><dt>Запас</dt><dd>{rirFor(item, week, plan)}</dd></div>}
+          <div><dt>Пауза</dt><dd>{restFor(item, plan, heavy)}</dd></div>
         </dl>
         <div className="tk-presc-note">{item.ex.u === 'time' ? 'Утримання' : <>Темп <strong>{tempo}</strong></>}{uniLabel(item.ex) ? ' · ' + uniLabel(item.ex) + (item.ex.alternating ? ' · пауза після обох сторін' : '') : ''}</div>
         {isLoadable(item.ex) && !!plannedLoad && <div className="tk-planned-load"><span>Планова вага</span><strong>{plannedLoad} {loadUnit}</strong></div>}
@@ -407,7 +407,8 @@ function WorkBar({ title, note, backLabel, onBack, theme, onToggle }) {
     {onBack && <button type="button" className="tw-icon" aria-label={backLabel} onClick={onBack}>
       <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg></button>}
     <p className="tw-bar-title"><b>{title}</b><small>{note}</small></p>
-    <button type="button" className="tk-theme tw-icon" aria-pressed={dark} aria-label="Темна тема" onClick={onToggle}>{dark ? '☀' : '◐'}</button>
+    <button type="button" className="tk-theme tw-icon" aria-pressed={dark} aria-label="Темна тема" onClick={onToggle}>
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={dark ? 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5' : 'M20 14.5A8.5 8.5 0 019.5 4 8.5 8.5 0 1020 14.5z'} /></svg></button>
   </header>;
 }
 
@@ -451,6 +452,9 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   const importRef = useRef(null);
   const initialLoadRef = useRef(false);
   const storageErrorRef = useRef(false);
+  // Адресу з # прибираємо лише після збереження: перезавантаження не має губити програму чи звіт.
+  const linkRef = useRef(false);
+  const dropLink = () => { linkRef.current = false; history.replaceState(null, '', location.pathname + location.search); };
   const live = useMemo(() => ({
     personal, profile, anchors, swaps, journal, history: sessionHistory, coachEdits, revisions: programRevisions,
     clientName, coachRef, autoAdjust, pendingAdaptation, built: !!plan, screeningRequired, ageConfirmed,
@@ -593,7 +597,6 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
         const workspace = openWorkspace(saved);
         const list = workspace.clients;
         const hash = location.hash;
-        if (hash.startsWith(SHARE_PREFIX) || hash.startsWith(REPORT_PREFIX)) history.replaceState(null, '', location.pathname + location.search);
         if (workspace.live?.profile) applyState(workspace.live);
         setClients(list);
         setClientId(workspace.clientId);
@@ -605,11 +608,12 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           catch { showToast('Не вдалося відкрити програму з посилання', 'bad'); }
           if (shared && (!list.length || window.confirm('Відкрити програму з посилання? Твої програми й журнали на цьому пристрої залишаться.'))) {
             openShared(shared, list);
+            linkRef.current = true;
             showToast('Посилання отримано - заверши власний скринінг перед відкриттям плану');
-          }
+          } else dropLink();
         } else if (hash.startsWith(REPORT_PREFIX)) {
           try { setInbox(decodeReport(hash.slice(REPORT_PREFIX.length))); }
-          catch { showToast('Не вдалося прочитати звіт із посилання', 'bad'); }
+          catch { dropLink(); showToast('Не вдалося прочитати звіт із посилання', 'bad'); }
         }
         setLoaded(true);
       } catch {
@@ -625,9 +629,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   useEffect(() => {
     const read = () => {
       if (!location.hash.startsWith(REPORT_PREFIX)) return;
-      const encoded = location.hash.slice(REPORT_PREFIX.length);
-      history.replaceState(null, '', location.pathname + location.search);
-      try { setInbox(decodeReport(encoded)); window.scrollTo(0, 0); }
+      try { setInbox(decodeReport(location.hash.slice(REPORT_PREFIX.length))); window.scrollTo(0, 0); }
       catch { setToast({ message: 'Не вдалося прочитати звіт із посилання', type: 'bad' }); }
     };
     window.addEventListener('hashchange', read);
@@ -639,6 +641,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
       try {
         await storage.set(STATE_KEY, JSON.stringify({ ...packState(live), clientId, clients: allClients }));
         storageErrorRef.current = false;
+        if (linkRef.current) dropLink();
       } catch (e) {
         if (!storageErrorRef.current) showToast('Не вдалося зберегти дані на пристрої. Експортуй резервну копію та перевір вільне місце браузера.', 'bad');
         storageErrorRef.current = true;
@@ -808,6 +811,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     try {
       const result = applyReport(client.state, inbox, { view: programView(client.state), replace });
       setInbox(null);
+      linkRef.current = true;
       openPerson(allClients.map((item) => (item.id === id ? { ...item, savedAt: new Date().toISOString(), state: result.state } : item)), id, result.state,
         result.added || result.updated ? `Звіт додано: ${client.name}` : result.skipped ? 'Звіт не додано: твій запис залишився' : 'Цей звіт уже є в журналі');
       setTab('progress');
@@ -894,7 +898,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   if (inbox) return (
     <div className="tk" data-theme={theme}><style>{CSS}</style>
       <Header theme={theme} onToggle={onThemeToggle} /><Toast toast={toast} />
-      <main className="tk-main"><ReportInbox report={inbox} clients={allClients} onAccept={acceptReport} onClose={() => { setInbox(null); toTop(); }} /></main>
+      <main className="tk-main"><ReportInbox report={inbox} clients={allClients} onAccept={acceptReport} onClose={() => { setInbox(null); dropLink(); toTop(); }} /></main>
     </div>
   );
   if (screen === 'clients') return (
@@ -1018,7 +1022,9 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   };
   const startLog = (kind) => { setStartAt(Math.max(0, progress.next)); setMode(kind); toTop(); };
   // Виправлення завершеної сесії не губляться, навіть якщо вийти без кнопки.
-  const closeLog = () => { if (saved && !completeSession()) return; setMode(null); toTop(); };
+  const savedChanged = () => JSON.stringify(sessionExercises({ items: view.days[day].items, journal, week: wk, day })) !== JSON.stringify(saved.exercises)
+    || ['readiness', 'sessionRpe', 'note'].some((field) => (sessionLog[field] ?? '') !== (saved[field] ?? ''));
+  const closeLog = () => { if (saved && savedChanged() && !completeSession()) return; setMode(null); toTop(); };
   const finishLog = () => { if (!completeSession()) return; setMode(null); setTab('today'); toTop(); };
   const name = clientName.trim() || (personal ? 'Моя програма' : 'Без імені');
   const first = view.days[day].items[0];

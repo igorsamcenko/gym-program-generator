@@ -161,9 +161,11 @@ const STEPS = ['Людина', 'Розклад', 'Ціль', 'Готовніст
 
 export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confirmAge, clientName = '', onClientName = () => {} }) {
   const [step, setStep] = useState(0);
+  const [seen, setSeen] = useState(0);
   const title = useRef(null);
   const goStep = (next) => {
     setStep(next);
+    setSeen((current) => Math.max(current, next));
     requestAnimationFrame(() => { title.current?.scrollIntoView({ block: 'start' }); title.current?.focus({ preventScroll: true }); });
   };
   const [screen, setScreen] = useState({ activity: '', symptoms: '', condition: '', intensity: '', supervision: false });
@@ -227,7 +229,7 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
     <div className="tk-card tk-card-dense tw-wizard">
       <div className="tk-eyebrow">{personal ? 'Мої параметри' : 'Параметри клієнта'} · крок {step + 1} з 4</div>
       <ol className="tw-steps-nav">{STEPS.map((name, index) => <li key={name}>
-        <button type="button" aria-current={index === step ? 'step' : undefined} className={blockers.slice(0, index + 1).some(Boolean) ? '' : 'is-done'}
+        <button type="button" aria-current={index === step ? 'step' : undefined} className={index > seen || blockers[index] ? '' : 'is-done'}
           disabled={index > step && blockers.slice(0, index).some(Boolean)} onClick={() => goStep(index)}>{name}</button></li>)}</ol>
       <h2 className="tk-h" ref={title} tabIndex={-1}>{STEPS[step]}</h2>
 
@@ -374,7 +376,7 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
       <div className="tk-field">
         <HelpLabel label="Короткий скринінг перед тренуванням">Відповіді не зберігаються і не потрапляють у посилання. Це не діагностика, а запобіжник перед автоматичною програмою.</HelpLabel>
         <div className="tk-hint">Автоматичний режим не охоплює вагітність і післяпологовий період, реабілітацію, остеопороз та індивідуальне ведення відомих захворювань, включно з контрольованою гіпертензією.</div>
-        <span className="tk-lbl">Чи тренувався регулярно протягом останніх місяців?</span>
+        <span className="tk-lbl" style={{ marginTop: 14 }}>Чи тренувався регулярно протягом останніх місяців?</span>
         <OptRow ariaLabel="Регулярна активність" options={[['yes', 'Так'], ['no', 'Ні']]} value={screen.activity} onChange={(activity) => setScreen((s) => ({ ...s, activity }))} />
         <span className="tk-lbl" style={{ marginTop: 10 }}>Є біль у грудях, запаморочення, непритомність або незвична задишка?</span>
         <OptRow ariaLabel="Симптоми" options={[['no', 'Ні'], ['yes', 'Так']]} value={screen.symptoms} onChange={(symptoms) => setScreen((s) => ({ ...s, symptoms }))} />
