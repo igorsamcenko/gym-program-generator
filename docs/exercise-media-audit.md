@@ -67,4 +67,6 @@
 
 Ролика не мають статичні вправи (планка, бічна планка, стільчик біля стіни) і сім вправ, для яких є лише схематичний малюнок: `band_row_chair`, `band_leg_ext`, `crunch`, `ab_wheel`, `dips`, `bottle_lat_raise`, `chinup`.
 
-Помітний зсув між позами через різницю в самих малюнках: `vgrip-pulldown` (різні ракурси), `hip-thrust`, `cable-lat-raise`, `db-seated-calf`, `band-fly`, `cable-fly`, `pike-pushup`.
+Ще вісім вправ чекають на нове фото, бо положення тіла в двох позах не збігаються й рух виходить неприродним: `db_pullover`, `vgrip_pulldown`, `band_straight_arm`, `straight_arm`, `slider_curl`, `bw_rear_raise`, `db_skull`, `db_seated_calf`.
+
+Помітний зсув між позами через різницю в самих малюнках: `hip-thrust`, `cable-lat-raise`, `band-fly`, `cable-fly`, `pike-pushup`.
