@@ -200,3 +200,11 @@ body{margin:0}
   .tk .tk-ex .tk-idx{float:left;width:32px;height:32px;min-width:32px;margin:0 10px 6px 0}
   .tk .tk-ex .tk-exname{font-size:18px;margin-bottom:10px;min-height:32px;padding-top:3px}
 }
+.tk .tk-previous{gap:6px 8px;padding:10px 12px}
+.tk .tk-previous span span{background:none;padding:0}
+.tk .tk-previous small{display:none}
+.tk .tk-previous .tw-values{gap:4px}
+.tk .tk-previous .tw-rir{background:var(--rsb);padding:2px 6px}
+@media(max-width:400px){.tk .tw-guided>.tw-foot{margin-inline:-8px;padding-inline:8px}}
+@media(max-width:350px){.tw-set{gap:8px;padding-inline:10px}.tw-set .tw-values{font-size:16px;gap:6px}.tw-set .tw-rir{font-size:13px;padding:4px 6px}}
+.tw-guided .tw-stage img{aspect-ratio:26/9}

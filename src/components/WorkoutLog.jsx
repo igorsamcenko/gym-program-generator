@@ -20,7 +20,7 @@ const Reserve = ({ value }) => (value == null ? null : <span className="tw-rir">
 
 export function PreviousSets({ previous, item }) {
   if (!previous) return null;
-  return <div className="tk-previous"><b>Минуле тренування · {new Date(previous.at).toLocaleDateString('uk-UA')}</b>
+  return <div className="tk-previous"><b>Минуле тренування · {new Date(previous.at).toLocaleDateString('uk-UA')}{previous.sets.some((set) => set.weight > 0) ? ', ' + unit(item) : ''}</b>
     {previous.sets.map((set, index) => <span key={index}><SetValues set={set} item={item} /> <Reserve value={set.rir} /></span>)}
   </div>;
 }
