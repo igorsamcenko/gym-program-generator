@@ -1,0 +1,4 @@
+.tk-motion{margin:auto;max-width:360px;background:#000}
+.tk-motion video{display:block;width:100%;height:auto;aspect-ratio:3/4}
+.tk-motion p{padding:24px 16px;text-align:center}
+.tk-photo-dialog .tk-motion{max-width:min(100%,calc((96dvh - 180px)*.75))}
