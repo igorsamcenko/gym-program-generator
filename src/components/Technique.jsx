@@ -3,6 +3,8 @@ import { EX } from '../data/exercises.js';
 import { MUSCLE, REGION, HOME_EQUIPMENT_LABEL, uniLabel } from '../data/labels.js';
 import { isExerciseAllowed } from '../engine.js';
 import { POSITIONS } from '../data/positions.js';
+import { motionFor } from '../data/motion.js';
+import { Motion } from './Motion.jsx';
 
 const equipment = {
   ...HOME_EQUIPMENT_LABEL, abWheel: 'Ролик для преса', bodyweight: 'Власна вага', machine: 'Тренажер', cable: 'Блок',
@@ -14,8 +16,11 @@ function Frames({ media, name, labels, enlarged, initialFrame = 0, onExpand }) {
   const single = media.src.endsWith('/side-plank.webp');
   const [frame, setFrame] = useState(single ? 2 : initialFrame);
   const [failed, setFailed] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const motion = motionFor(media.src);
   const alt = labels ? name + '. ' + (frame ? labels[frame - 1] : labels.join('. ')) : media.alt;
   if (failed) return <p role="status">Ілюстрація недоступна. <button className="tk-opt" onClick={() => setFailed(false)}>Спробувати ще</button></p>;
+  if (moving) return <figure className="tk-frames"><Motion src={motion} name={name} onClose={() => setMoving(false)} /></figure>;
   return (
     <figure className="tk-frames">
       <div className="tk-frame-window" data-frame={frame} data-hold={single}>
@@ -27,6 +32,7 @@ function Frames({ media, name, labels, enlarged, initialFrame = 0, onExpand }) {
       <div className="tk-frame-controls">
         {labels && !single && ['Обидва', 'Кадр 1', 'Кадр 2'].map((label, index) =>
           <button type="button" key={label} aria-pressed={index === frame} onClick={() => setFrame(index)}>{label}</button>)}
+        {motion && <button type="button" onClick={() => setMoving(true)}>Рух</button>}
         {!enlarged && <button type="button" aria-label="Збільшити ілюстрацію" onClick={() => onExpand(frame)}>Збільшити</button>}
       </div>
       {media.caption && <p className="tk-hint">{media.caption}</p>}
