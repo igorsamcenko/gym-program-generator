@@ -86,6 +86,7 @@
 .tw-stage dd{margin:0;font-size:20px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
 .tw-stage .is-reps{color:#9cc4ff}
 .tw-stage .is-rir{color:#ffc68c}
+@media(min-width:681px){.tw-hero .tw-stage{display:flex;flex-direction:row-reverse;align-items:center}.tw-hero .tw-stage img{width:50%;height:170px;aspect-ratio:auto}.tw-hero .tw-stage-copy{flex:1;padding:16px 24px}}
 .tw-brief{margin:0;padding:0;list-style:none}
 .tw-brief li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
 .tw-brief li:last-child{border:0}

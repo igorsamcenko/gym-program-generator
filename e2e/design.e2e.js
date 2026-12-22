@@ -92,3 +92,13 @@ for (const theme of ['dark', 'light']) {
   });
 }
 
+
+test('wide screen shows the start button without scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./');
+  await createProgram(page);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const start = await page.getByRole('button', { name: 'Почати тренування', exact: true }).boundingBox();
+  const tabs = await page.getByRole('navigation', { name: 'Розділи', exact: true }).boundingBox();
+  expect(start.y + start.height).toBeLessThanOrEqual(tabs.y);
+});
