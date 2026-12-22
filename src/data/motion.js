@@ -1,13 +1,13 @@
 // Малюнки з public/exercise-media, для яких є ролик у public/exercise-motion.
 // Ролик показує дві справжні пози з малюнка: миттєва зміна, стрілка напрямку, підсвічений м’яз.
 // Без ролика: статичні вправи (планка, бічна планка, присід біля стіни)
-// сім вправ без фото реалістичної моделі і вісім, де пози на малюнку не збігаються.
+// п’ять вправ без фото реалістичної моделі і вісім, де пози на малюнку не збігаються.
 const names = new Set(`
-  band-abduct-seated band-curl band-face-pull band-fly band-gm band-ham-curl band-lat-raise band-ohp
+  band-abduct-seated band-curl band-face-pull band-fly band-gm band-ham-curl band-lat-raise band-leg-ext-chair band-ohp
   band-overhead-ext band-pulldown band-pushdown band-row band-squat bb-bench bb-curl bb-incline bb-row
   bb-squat bulgarian bw-calf bw-skull bw-sl-rdl bw-squat cable-crunch cable-face-pull cable-fly cable-kickback
   cable-lat-raise cable-pushdown cable-row chest-row close-pushup db-bench db-calf db-hammer db-hip-thrust
-  db-incline db-lat-raise db-lunge db-ohp db-overhead-ext db-rear-fly db-row-v2 dead-bug-v2 deadlift-v2
+  db-incline db-lat-raise db-lunge db-ohp db-overhead-ext db-rear-fly db-row-v2 dead-bug-v2 deadlift-v2 dips
   decline-pushup elevated-pike ext-rotation ez-curl front-squat glute-bridge glute-machine goblet hack-squat
   hammer-row hanging-leg hip-thrust hyperext incline-db-curl incline-fly-v2 incline-machine incline-pushup
   inverted-row kickback lat-pulldown leg-curl leg-ext leg-press-calf-v4 leg-press-v2 low-high-fly

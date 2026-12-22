@@ -5,7 +5,7 @@ import { motionFor } from '../data/motion.js';
 
 const STATIC = ['plank', 'side_plank', 'wall_sit'];
 // Поки є лише схематичний малюнок: ролик зʼявиться разом із фото.
-const NO_PHOTO = ['ab_wheel', 'band_leg_ext', 'band_row_chair', 'bottle_lat_raise', 'chinup', 'crunch', 'dips'];
+const NO_PHOTO = ['ab_wheel', 'band_row_chair', 'bottle_lat_raise', 'chinup', 'crunch'];
 // Дві пози на малюнку не збігаються, тому рух неприродний: потрібне нове фото.
 const MISMATCHED = ['band_straight_arm', 'bw_rear_raise', 'db_pullover', 'db_seated_calf', 'db_skull', 'slider_curl', 'straight_arm', 'vgrip_pulldown'];
 
