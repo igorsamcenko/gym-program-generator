@@ -113,14 +113,18 @@ export type ClientProfile = {
 
 export function sanitizeClientProfiles(value: unknown): ClientProfile[] {
   if (!Array.isArray(value)) return [];
-  return value.slice(-20).flatMap((raw): ClientProfile[] => {
+  const used = new Set<string>();
+  return value.flatMap((raw): ClientProfile[] => {
     if (!raw || typeof raw !== 'object') return [];
     const item = raw as Record<string, unknown>;
     if (!item.state || typeof item.state !== 'object' || !(item.state as Record<string, unknown>).profile) return [];
     const name = typeof item.name === 'string' ? item.name.trim().slice(0, 120) : '';
     if (!name) return [];
+    const own = typeof item.id === 'string' ? item.id.slice(0, 100) : '';
+    const id = own && !used.has(own) ? own : 'client-' + Math.random().toString(36).slice(2);
+    used.add(id);
     return [{
-      id: typeof item.id === 'string' ? item.id.slice(0, 100) : 'client-' + Math.random().toString(36).slice(2),
+      id,
       name,
       savedAt: typeof item.savedAt === 'string' ? item.savedAt : new Date(0).toISOString(),
       state: item.state as Record<string, unknown>,

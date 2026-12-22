@@ -1,11 +1,18 @@
 import PlanReview from './components/PlanReview.jsx';
 import SharePanel from './components/SharePanel.jsx';
 import { downloadProgramXlsx, programTextLines } from './exportProgram.js';
-import { anchorsFromSession, sessionExercises, sessionSnapshot } from './journalSession.js';
+import { anchorsAfterEdit, anchorsFromSession, sessionExercises, sessionSnapshot } from './journalSession.js';
+import { archiveJournal, hasSessionLogs, mergeBackup, newClientId, openWorkspace, packState, programView, syncClient } from './clientStore.js';
+import { REPORT_PREFIX, applyReport, decodeReport, encodeReport, makeReport } from './clientReport.js';
+import { nextSession, previousSets, recentlyActive, sessionPrescription, sessionProgress, startWeightItems } from './sessionFlow.js';
 import Wizard, { ageNote } from './components/Questionnaire.jsx';
 import { reviewPlan } from './planReview.js';
 import { POSITIONS } from './data/positions.js';
 import './guide.css';
+import Clients from './components/Clients.jsx';
+import StartWeights from './components/StartWeights.jsx';
+import { ReportInbox, ReportPanel } from './components/Report.jsx';
+import { GuidedLog, ListLog, Scale, SessionSummary } from './components/WorkoutLog.jsx';
 import { useState, useMemo, useEffect, useRef, Component } from "react";
 import { TechniqueImage, Technique, ExerciseLibrary } from './components/Technique.jsx';
 import { NutritionImport } from './components/NutritionImport.jsx';
@@ -15,7 +22,7 @@ import HealthPlanPanel from './components/HealthPlanPanel.jsx';
 import ProgressDashboard from './components/ProgressDashboard.jsx';
 import { healthWeekKey } from './healthPlan.ts';
 import { completedSetCount, sanitizeHistory } from './journalAnalytics.ts';
-import { applyCoachEdits, prescriptionKey, sanitizeClientProfiles, sanitizeCoachEdits } from './coachTools.ts';
+import { applyCoachEdits, prescriptionKey, sanitizeCoachEdits } from './coachTools.ts';
 import { trainingAdaptation } from './trainingAdaptation.ts';
 import { CSS } from './styles.js';
 import { downloadJson, storage } from './persistence.js';
@@ -25,14 +32,13 @@ import {
 } from './data/labels.js';
 import {
   SEX, FOCUS, CUSTOM_FOCUS, AVOID, GOAL_GUIDANCE, loadFor, loadStepFor, estimated1RM, e1rmConfidence, isLoadable, PROGRESSION, canSwap,
-  buildPlan, isHeavy, setsFor, rirFor, repsFor, tempoFor, restFor, progressionSuggestion, targetFor,
+  buildPlan, isHeavy, setsFor, rirFor, repsFor, tempoFor, restFor, targetFor,
   weeklyVolume, sessionMinutes, scheduleWarnings, frequency, techMarks, warmup, warmupMinutes, applySwapsToPlan,
   sanitizeProfile,
 } from './engine.js';
 import {
-  APP_STATE_VERSION, SHARE_PREFIX, START_PROFILE, assignPendingAdaptation, cancelPendingAdaptation, cleanAnchors, cleanJournal, cleanPendingAdaptation, cleanRevisions, decodeSharePayload,
-  diffProgramSnapshots, encodeSharePayload, hasSavedWork, hydrateSwaps, journalKey, makeBackupPayload, makeProgramSnapshot, makeSharePayload,
-  serializeSwaps,
+  SHARE_PREFIX, START_PROFILE, assignPendingAdaptation, cancelPendingAdaptation, cleanAnchors, cleanJournal, cleanPendingAdaptation, cleanRevisions, decodeSharePayload,
+  diffProgramSnapshots, encodeSharePayload, hydrateSwaps, journalKey, makeBackupPayload, makeProgramSnapshot, makeSharePayload,
 } from './appState.js';
 
 const STATE_KEY = 'tk-state';
@@ -146,7 +152,7 @@ function CoachTextField({ label, value, placeholder, onCommit, pattern, hint }) 
     }} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }} /></label>;
 }
 
-function ExRow({ item, unavailable, previous, personal, idx, week, plan, heavy, tech, onSwap, onCoachEdit, onRemoveCustom, anchors, onAnchor, log, onLog, showJournal }) {
+function ExRow({ item, unavailable, personal, idx, week, plan, heavy, tech, onSwap, onCoachEdit, onRemoveCustom, anchors, onAnchor }) {
   const [open, setOpen] = useState(false);
   const [swap, setSwap] = useState(false);
   const [why, setWhy] = useState(false);
@@ -164,13 +170,6 @@ function ExRow({ item, unavailable, previous, personal, idx, week, plan, heavy, 
   const e1rmQuality = typeof rawAnchor === 'object' && rawAnchor ? e1rmConfidence(rawAnchor) : null;
   const loadUnit = item.ex.eq === 'dumbbell' ? 'кг на одну гантель' : 'кг';
   const plannedLoad = loadFor(item, week, heavy, anchors, plan);
-  const progression = progressionSuggestion(log, item, week, plan, heavy);
-  const setLog = (index, field, value) => {
-    const next = Array.from({ length: sets }, (_, i) => ({ ...((log.sets || [])[i] || {}) }));
-    if (value === '') delete next[index][field];
-    else next[index][field] = value;
-    onLog('sets', next);
-  };
 
   return (
     <div className="tk-ex">
@@ -184,9 +183,9 @@ function ExRow({ item, unavailable, previous, personal, idx, week, plan, heavy, 
         </div>
         <dl className="tk-presc">
           <div><dt>Підходи</dt><dd>{sets}</dd></div>
-          <div><dt>{item.ex.u === 'time' ? 'Тривалість' : 'Повторення'}</dt><dd>{repsFor(item, p.goal, week, heavy, plan)}</dd></div>
-          {item.ex.u !== 'time' && <div><dt>RIR · у запасі</dt><dd>{rirFor(item, week, plan)}</dd></div>}
-          <div><dt>Відпочинок</dt><dd>{restFor(item, plan, heavy)}</dd></div>
+          <div className="is-reps"><dt>{item.ex.u === 'time' ? 'Тривалість' : 'Повтори'}</dt><dd>{repsFor(item, p.goal, week, heavy, plan)}</dd></div>
+          {item.ex.u !== 'time' && <div className="is-rir"><dt>Запас</dt><dd>{rirFor(item, week, plan)}</dd></div>}
+          <div><dt>Пауза</dt><dd>{restFor(item, plan, heavy)}</dd></div>
         </dl>
         <div className="tk-presc-note">{item.ex.u === 'time' ? 'Утримання' : <>Темп <strong>{tempo}</strong></>}{uniLabel(item.ex) ? ' · ' + uniLabel(item.ex) + (item.ex.alternating ? ' · пауза після обох сторін' : '') : ''}</div>
         {isLoadable(item.ex) && !!plannedLoad && <div className="tk-planned-load"><span>Планова вага</span><strong>{plannedLoad} {loadUnit}</strong></div>}
@@ -254,35 +253,6 @@ function ExRow({ item, unavailable, previous, personal, idx, week, plan, heavy, 
             <img src={import.meta.env.BASE_URL + a.media.src} loading="lazy" width="84" height="56" alt="" />{a.n}
           </button>
         ))}</div>}
-        {showJournal && (
-          <>
-            {previous && <div className="tk-previous">
-              <b>Минуле тренування · {previous.date}</b>
-              {previous.sets.map((s, i) => <span key={i}>{s.weight > 0 ? s.weight + (item.ex.eq === 'dumbbell' ? ' кг/гантель × ' : ' кг × ') : ''}{s.reps}{item.ex.u === 'time' ? ' с' : ' повт.'}{s.rir != null ? ' · RIR ' + s.rir : ''}</span>)}
-            </div>}
-            <div className={'tk-log tk-exercise-log' + (log.done ? ' is-done' : '')}>
-              <div className="tk-logheading"><strong>Журнал підходів</strong><label className="tk-logdone">
-                <input type="checkbox" checked={!!log.done} onChange={(e) => onLog('done', e.target.checked)} />
-                Вправу виконано
-              </label></div>
-              {Array.from({ length: sets }, (_, setIndex) => (
-                <div key={setIndex} className={'tk-set-row' + (isLoadable(item.ex) ? '' : ' tk-set-bodyweight')} role="group" aria-label={'Підхід ' + (setIndex + 1)}>
-                  <b className="tk-set-number"><span>Підхід</span> {setIndex + 1}</b>
-                  {isLoadable(item.ex) && <label className="tk-logfield">{item.ex.eq === 'dumbbell' ? 'кг/гантель' : 'кг'}<input type="number" min="0" step="0.1" value={log.sets?.[setIndex]?.weight ?? ''} onChange={(e) => setLog(setIndex, 'weight', e.target.value)} /></label>}
-                  <label className="tk-logfield">{item.ex.u === 'time' ? 'сек' : 'повт.'}<input type="number" min="0" step="1" value={log.sets?.[setIndex]?.reps ?? ''} onChange={(e) => setLog(setIndex, 'reps', e.target.value)} /></label>
-                  {item.ex.u !== 'time' && <label className="tk-logfield">RIR<input type="number" min="0" max="10" step="1" value={log.sets?.[setIndex]?.rir ?? ''} onChange={(e) => setLog(setIndex, 'rir', e.target.value)} /></label>}
-                </div>
-              ))}
-              <div className="tk-log-notes"><label className="tk-logfield">Біль 0–10
-                <input type="number" min="0" max="10" step="1" value={log.pain ?? ''} onChange={(e) => onLog('pain', e.target.value)} />
-              </label>
-              <label className="tk-logfield tk-note-field">Нотатка
-                <input type="text" maxLength="1000" value={log.note ?? ''} onChange={(e) => onLog('note', e.target.value)} />
-              </label></div>
-            </div>
-            {progression && <div className="tk-hint" style={{ marginTop: 7 }}><b>Наступний крок:</b> {progression}</div>}
-          </>
-        )}
       </div>
     </div>
   );
@@ -336,38 +306,14 @@ function VolumePanel({ plan, week }) {
   );
 }
 
-function CoachWorkspacePanel({
-  days, clientName, onClientName, revisions, onSaveRevision, onRestoreRevision, currentSnapshot,
-  autoAdjust, onAutoAdjust, adaptation, onAddCustom, clients, onSaveClient, onLoadClient, onDeleteClient,
-}) {
+function CoachTools({ days, revisions, onSaveRevision, onRestoreRevision, currentSnapshot, onAddCustom }) {
   const [draft, setDraft] = useState({ day: 0, name: '', muscle: 'back', type: 'comp', sets: 3, reps: '8–12', rir: 2, tempo: '2-0-2', rest: '90 с' });
   const [revisionNote, setRevisionNote] = useState('');
   const change = (field, value) => setDraft((current) => ({ ...current, [field]: value }));
   return (
     <details className="tk-card tk-coach-workspace">
-      <summary><b>Робоче місце тренера</b><span>клієнти · власні вправи · версії програми</span></summary>
+      <summary><b>Інструменти тренера</b><span>власні вправи · версії програми</span></summary>
       <div className="tk-coach-body">
-        <label className="tk-wide-label">Ім’я або код клієнта
-          <input type="text" maxLength="120" value={clientName} onChange={(e) => onClientName(e.target.value)} placeholder="Наприклад: Клієнт А" />
-        </label>
-        <p className="tk-hint">Профілі зберігаються лише в цьому браузері. Для приватності використовуй код клієнта; резервна копія переносить профілі на інший пристрій.</p>
-        <div className="tk-client-actions">
-          <button type="button" className="tk-mini" disabled={!clientName.trim()} onClick={onSaveClient}>Зберегти профіль клієнта</button>
-          {clients.map((client) => (
-            <span className="tk-client" key={client.id}>
-              <button type="button" className="tk-mini" onClick={() => onLoadClient(client.id)}>{client.name}</button>
-              <button type="button" className="tk-mini tk-danger" aria-label={'Видалити профіль ' + client.name} onClick={() => onDeleteClient(client.id)}>×</button>
-            </span>
-          ))}
-        </div>
-        <details className="tk-coach-section"><summary>Корекція навантаження за журналом</summary>
-        <label className="tk-check">
-          <input type="checkbox" checked={autoAdjust} onChange={(e) => onAutoAdjust(e.target.checked)} />
-          <span><b>Автоматично коригувати наступну сесію за журналом.</b> Низька готовність, session-RPE 9–10 або біль ≥4/10 зменшують підходи й планову вагу.</span>
-        </label>
-        <div className={'tk-adaptation ' + adaptation.level}><b>Поточне рішення:</b> {adaptation.message}</div>
-        </details>
-
         <details className="tk-coach-section"><summary>Додати власну вправу</summary>
         <div className="tk-coach-editor">
           <label>День<select value={draft.day} onChange={(e) => change('day', Number(e.target.value))}>{days.map((day, index) => <option value={index} key={index}>{index + 1}. {day.name}</option>)}</select></label>
@@ -405,6 +351,20 @@ function CoachWorkspacePanel({
     </details>
   );
 }
+// Збій однієї програми не має коштувати всіх клієнтів: людина лишається у списку,
+// а відкритою стає порожня анкета.
+async function closeBroken() {
+  try {
+    const record = await storage.get(STATE_KEY);
+    const { clients } = openWorkspace(record ? JSON.parse(record.value) : null);
+    await storage.set(STATE_KEY, JSON.stringify({ ...packState(blankState()), clientId: newClientId(), clients }));
+  } catch (e) {}
+  location.reload();
+}
+async function saveRaw() {
+  try { downloadJson('gym-program-data.json', JSON.parse((await storage.get(STATE_KEY)).value)); } catch (e) {}
+}
+
 class ErrorBoundary extends Component {
   constructor(props) { super(props); this.state = { error: null }; }
   static getDerivedStateFromError(error) { return { error }; }
@@ -419,9 +379,12 @@ class ErrorBoundary extends Component {
               <b>Щось пішло не так</b>
               Сталася непередбачена помилка. Найімовірніша причина — застарілі дані в збереженому профілі.
             </div>
-            <button className="tk-cta" onClick={async () => { try { await storage.delete('tk-state'); } catch (e) {} location.reload(); }}>
-              Скинути збережені дані й почати заново
-            </button>
+            <button type="button" className="tk-cta" onClick={closeBroken}>Повернутися до списку, дані залишаться</button>
+            <button type="button" className="tw-second" onClick={saveRaw}>Зберегти файл із даними</button>
+            <button type="button" className="tk-mini tk-danger" onClick={async () => {
+              if (!window.confirm('Видалити всіх клієнтів, програми та журнали з цього пристрою?')) return;
+              try { await storage.delete(STATE_KEY); } catch (e) {} location.reload();
+            }}>Скинути збережені дані й почати заново</button>
           </div>
         </div>
       );
@@ -430,18 +393,38 @@ class ErrorBoundary extends Component {
   }
 }
 
+const blankState = (personal = false) => ({ profile: START_PROFILE, built: false, ageConfirmed: false, personal });
+const TABS = [
+  ['today', 'Сьогодні', 'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4'],
+  ['program', 'Програма', 'M4 6h16M4 12h16M4 18h10'],
+  ['progress', 'Прогрес', 'M4 20V11M10 20V5M16 20v-7M21 20H3'],
+  ['profile', 'Профіль', 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6'],
+];
+
+function WorkBar({ title, note, backLabel, onBack, theme, onToggle }) {
+  const dark = theme === 'dark';
+  return <header className="tw-bar">
+    {onBack && <button type="button" className="tw-icon" aria-label={backLabel} onClick={onBack}>
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg></button>}
+    <p className="tw-bar-title"><b>{title}</b><small>{note}</small></p>
+    <button type="button" className="tk-theme tw-icon" aria-pressed={dark} aria-label="Темна тема" onClick={onToggle}>
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={dark ? 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5' : 'M20 14.5A8.5 8.5 0 019.5 4 8.5 8.5 0 1020 14.5z'} /></svg></button>
+  </header>;
+}
+
 function TrainingConstructorInner({ theme, onThemeToggle }) {
   const [profile, setProfile] = useState(START_PROFILE);
   const [personal, setPersonal] = useState(false);
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [anchors, setAnchors] = useState({});
   const [journal, setJournal] = useState({});
-  const [showJournal, setShowJournal] = useState(false);
   const [sessionHistory, setSessionHistory] = useState([]);
   const [coachEdits, setCoachEdits] = useState({ prescriptions: {}, customExercises: [] });
   const [programRevisions, setProgramRevisions] = useState([]);
   const [clientName, setClientName] = useState('');
+  const [coachRef, setCoachRef] = useState('');
   const [clients, setClients] = useState([]);
+  const [clientId, setClientId] = useState('');
   const [autoAdjust, setAutoAdjust] = useState(true);
   const [pendingAdaptation, setPendingAdaptation] = useState(null);
   const [screeningRequired, setScreeningRequired] = useState(false);
@@ -454,60 +437,131 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   const [swaps, setSwaps] = useState({});
   const [buildErr, setBuildErr] = useState(null);
   const [toast, setToast] = useState(null);
+  // Екрани: список людей або одна людина; вкладка; запис тренування.
+  const [screen, setScreen] = useState('work');
+  const [tab, setTab] = useState('today');
+  const [mode, setMode] = useState(null);
+  const [startAt, setStartAt] = useState(0);
+  const [weightsOpen, setWeightsOpen] = useState(false);
+  const [beforeEdit, setBeforeEdit] = useState(null);
+  const [inbox, setInbox] = useState(null);
+  const [reportId, setReportId] = useState(null);
+  const [exporting, setExporting] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const toastTimer = useRef(null);
   const importRef = useRef(null);
   const initialLoadRef = useRef(false);
   const storageErrorRef = useRef(false);
+  // Адресу з # прибираємо лише після збереження: перезавантаження не має губити програму чи звіт.
+  const linkRef = useRef(false);
+  const dropLink = () => { linkRef.current = false; history.replaceState(null, '', location.pathname + location.search); };
+  const live = useMemo(() => ({
+    personal, profile, anchors, swaps, journal, history: sessionHistory, coachEdits, revisions: programRevisions,
+    clientName, coachRef, autoAdjust, pendingAdaptation, built: !!plan, screeningRequired, ageConfirmed,
+  }), [personal, profile, anchors, swaps, journal, sessionHistory, coachEdits, programRevisions, clientName, coachRef, autoAdjust, pendingAdaptation, plan, screeningRequired, ageConfirmed]);
+  // Список завжди містить відкриту людину в її поточному стані.
+  const allClients = useMemo(() => syncClient(clients, clientId, live), [clients, clientId, live]);
   const set = (patch) => setProfile((s) => ({ ...s, ...patch }));
   const showToast = (message, type = 'ok') => {
     setToast({ message, type });
     if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 3600);
+    toastTimer.current = setTimeout(() => setToast(null), 4200);
   };
-  const applyPortableState = (raw, includeJournal = true, requireScreening = false) => {
-    if (!raw || typeof raw !== 'object' || !raw.profile) throw new Error('Файл не містить профілю програми');
+  const toTop = () => requestAnimationFrame(() => window.scrollTo(0, 0));
+  const openTab = (name) => { setTab(name); setShareOpen(false); setReportId(null); toTop(); };
+
+  // Замінює лише відкриту людину. Список інших тут не змінюється ніколи.
+  const applyState = (raw) => {
+    if (!raw || typeof raw !== 'object' || !raw.profile) throw new Error('Запис не містить профілю програми');
     const safe = sanitizeProfile(raw.profile);
-    setPersonal(!includeJournal || raw.personal === true);
-    const needsScreening = requireScreening || raw.screeningRequired === true;
+    const needsScreening = raw.screeningRequired === true;
     const restoredPlan = needsScreening || raw.built === false ? null : buildPlan(safe);
+    const cleanedJournal = cleanJournal(raw.journal);
+    const place = restoredPlan ? nextSession(cleanedJournal, restoredPlan.weeks.length, restoredPlan.days.length) : { week: 0, day: 0 };
     setProfile(safe);
+    setPersonal(raw.personal === true);
     setAgeConfirmed(raw.ageConfirmed !== false);
     setAnchors(cleanAnchors(raw.anchors));
     setSwaps(hydrateSwaps(raw.swaps, EX));
-    setJournal(includeJournal ? cleanJournal(raw.journal) : {});
-    setSessionHistory(includeJournal ? sanitizeHistory(raw.history) : []);
+    setJournal(cleanedJournal);
+    setSessionHistory(sanitizeHistory(raw.history));
     setCoachEdits(sanitizeCoachEdits(raw.coachEdits));
-    setProgramRevisions(includeJournal ? cleanRevisions(raw.revisions) : []);
-    setClientName(includeJournal && typeof raw.clientName === 'string' ? raw.clientName.slice(0, 120) : '');
-    setClients(includeJournal ? sanitizeClientProfiles(raw.clients) : []);
-    setAutoAdjust(!includeJournal || raw.autoAdjust !== false);
-    setPendingAdaptation(includeJournal ? cleanPendingAdaptation(raw.pendingAdaptation) : null);
+    setProgramRevisions(cleanRevisions(raw.revisions));
+    setClientName(typeof raw.clientName === 'string' ? raw.clientName.slice(0, 120) : '');
+    setCoachRef(typeof raw.coachRef === 'string' ? raw.coachRef.slice(0, 100) : '');
+    setAutoAdjust(raw.autoAdjust !== false);
+    setPendingAdaptation(cleanPendingAdaptation(raw.pendingAdaptation));
     setScreeningRequired(needsScreening);
     setWizardVersion((current) => current + 1);
     setPlan(restoredPlan);
-    setWk(0);
-    setDay(0);
+    setWk(place.week);
+    setDay(place.day);
     setBuildErr(null);
+    setMode(null);
+    setWeightsOpen(false);
+    setBeforeEdit(null);
+    setReportId(null);
+    setShareOpen(false);
   };
-  const build = (p) => {
+  const openPerson = (list, id, state, message) => {
+    applyState(state);
+    setClients(list);
+    setClientId(id);
+    setScreen('work');
+    setTab('today');
+    toTop();
+    if (message) showToast(message);
+  };
+  const openClient = (id) => {
+    const client = allClients.find((item) => item.id === id);
+    if (!client) return;
+    try { openPerson(allClients, id, client.state); }
+    catch (e) { showToast('Не вдалося відкрити профіль: ' + (e.message || String(e)), 'bad'); }
+  };
+  const newClient = () => openPerson(allClients, newClientId(), blankState());
+  const showClients = () => { setClients(allClients); setMode(null); setScreen('clients'); toTop(); };
+  const deleteClient = () => {
+    if (!window.confirm(`Видалити «${clientName.trim() || 'цей профіль'}» разом із журналом та історією? Дію неможливо скасувати без резервної копії.`)) return;
+    const rest = allClients.filter((client) => client.id !== clientId);
+    openPerson(rest, newClientId(), blankState());
+    if (rest.length) setScreen('clients');
+    showToast('Профіль видалено');
+  };
+
+  const build = () => {
     try {
-      const prof = p || profile;
-      const nextPlan = buildPlan(prof);
+      const nextPlan = buildPlan(profile);
+      const firstBuild = !sessionHistory.length && !Object.keys(anchors).length && !screeningRequired;
+      const unchanged = beforeEdit && JSON.stringify(sanitizeProfile(beforeEdit.profile)) === JSON.stringify(sanitizeProfile(nextPlan.profile));
+      let nextJournal = journal;
+      if (!screeningRequired && !unchanged && hasSessionLogs(journal)
+        && window.confirm('Почати нову програму з першого тижня? Записані тренування перейдуть в історію, а журнал тижнів почнеться спочатку. «Скасувати» залишить записи на тих самих тижнях.')) {
+        // Старі записи належать попередній програмі, тож і читати їх треба за нею.
+        const previous = beforeEdit || { ...live, ...programRevisions.at(-1)?.snapshot, built: true };
+        const archived = archiveJournal({ ...previous, journal, history: sessionHistory });
+        nextJournal = archived.journal;
+        setJournal(archived.journal);
+        setSessionHistory(archived.history);
+      }
+      const place = nextSession(nextJournal, nextPlan.weeks.length, nextPlan.days.length);
+      const keepSwaps = screeningRequired || unchanged;
       setProfile(nextPlan.profile);
       setPlan(nextPlan);
       setScreeningRequired(false);
-      if (!screeningRequired) setPendingAdaptation(null);
+      if (!keepSwaps) { setPendingAdaptation(null); setSwaps({}); }
       const revisionAt = new Date().toISOString();
       setProgramRevisions((current) => [...current, {
         at: revisionAt,
         id: 'revision-' + revisionAt,
         summary: screeningRequired ? 'Імпортований план допущено після нового скринінгу' : 'Створено нову версію програми',
-        snapshot: makeProgramSnapshot({ profile: prof, anchors, swaps: screeningRequired ? swaps : {}, coachEdits }),
+        snapshot: makeProgramSnapshot({ profile, anchors, swaps: keepSwaps ? swaps : {}, coachEdits }),
       }].slice(-30));
-      if (!screeningRequired) setSwaps({});
-      setWk(0); setDay(0); setBuildErr(null);
+      setWk(place.week); setDay(place.day); setBuildErr(null); setBeforeEdit(null); setTab('today');
+      setWeightsOpen(firstBuild && startWeightItems(nextPlan).length > 0);
+      toTop();
     } catch (e) { setBuildErr(e.message || String(e)); }
   };
+  const editProfile = () => { setBeforeEdit(packState(live)); setPlan(null); setMode(null); setWizardVersion((current) => current + 1); toTop(); };
   const variant = () => {
     try {
       const prof = { ...profile, seed: (profile.seed || 0) + 1 };
@@ -521,6 +575,17 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     } catch (e) { setBuildErr(e.message || String(e)); }
   };
 
+  // Програма з посилання. Оновлення від того самого тренера продовжує той самий запис.
+  const openShared = (shared, list) => {
+    const ref = typeof shared.ref === 'string' ? shared.ref.slice(0, 100) : '';
+    const known = ref && list.find((client) => client.state.coachRef === ref);
+    const incoming = { profile: shared.profile, swaps: shared.swaps, coachEdits: shared.coachEdits, built: true, screeningRequired: true, ageConfirmed: shared.ageConfirmed !== false };
+    if (!known) return openPerson(list, newClientId(), { ...incoming, anchors: shared.anchors, personal: true, coachRef: ref });
+    const same = JSON.stringify([sanitizeProfile(known.state.profile), known.state.swaps]) === JSON.stringify([sanitizeProfile(shared.profile), shared.swaps || {}]);
+    const kept = same ? known.state : { ...known.state, ...archiveJournal(known.state), pendingAdaptation: null };
+    return openPerson(list, known.id, { ...kept, ...incoming, anchors: { ...cleanAnchors(shared.anchors), ...cleanAnchors(known.state.anchors) } });
+  };
+
   // збереження між сесіями
   useEffect(() => {
     if (initialLoadRef.current) return;
@@ -529,22 +594,27 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
       try {
         const record = await storage.get(STATE_KEY);
         const saved = record ? JSON.parse(record.value) : null;
-        if (location.hash.startsWith(SHARE_PREFIX)) {
+        const workspace = openWorkspace(saved);
+        const list = workspace.clients;
+        const hash = location.hash;
+        if (workspace.live?.profile) applyState(workspace.live);
+        setClients(list);
+        setClientId(workspace.clientId);
+        const only = list.length === 1 && list[0].id === workspace.clientId ? list[0].state : null;
+        setScreen(!list.length || (only && (only.personal || !only.built)) || recentlyActive(workspace.live) ? 'work' : 'clients');
+        if (hash.startsWith(SHARE_PREFIX)) {
           let shared;
-          try {
-            shared = decodeSharePayload(location.hash.slice(SHARE_PREFIX.length));
-          } catch {
-            showToast('Не вдалося відкрити програму з посилання', 'bad');
-          }
-          history.replaceState(null, '', location.pathname + location.search);
-          if (shared && (!hasSavedWork(saved) || window.confirm('Замінити локальну програму, журнал і збережені профілі програмою з посилання? Щоб спершу зберегти резервну копію, натисни «Скасувати».'))) {
-            applyPortableState(shared, false, true);
+          try { shared = decodeSharePayload(hash.slice(SHARE_PREFIX.length)); }
+          catch { showToast('Не вдалося відкрити програму з посилання', 'bad'); }
+          if (shared && (!list.length || window.confirm('Відкрити програму з посилання? Твої програми й журнали на цьому пристрої залишаться.'))) {
+            openShared(shared, list);
+            linkRef.current = true;
             showToast('Посилання отримано - заверши власний скринінг перед відкриттям плану');
-            setLoaded(true);
-            return;
-          }
+          } else dropLink();
+        } else if (hash.startsWith(REPORT_PREFIX)) {
+          try { setInbox(decodeReport(hash.slice(REPORT_PREFIX.length))); }
+          catch { dropLink(); showToast('Не вдалося прочитати звіт із посилання', 'bad'); }
         }
-        if (record) applyPortableState(saved, true);
         setLoaded(true);
       } catch {
         setLoadError(true);
@@ -553,59 +623,36 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     return () => {
       if (toastTimer.current) clearTimeout(toastTimer.current);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- одноразове читання сховища під час запуску
+  }, []);
+  // Звіт може відкритися у вже запущеному застосунку: змінюється лише частина адреси після #.
+  useEffect(() => {
+    const read = () => {
+      if (!location.hash.startsWith(REPORT_PREFIX)) return;
+      try { setInbox(decodeReport(location.hash.slice(REPORT_PREFIX.length))); window.scrollTo(0, 0); }
+      catch { setToast({ message: 'Не вдалося прочитати звіт із посилання', type: 'bad' }); }
+    };
+    window.addEventListener('hashchange', read);
+    return () => window.removeEventListener('hashchange', read);
   }, []);
   useEffect(() => {
     if (!loaded) return;
     (async () => {
       try {
-        await storage.set(STATE_KEY, JSON.stringify({
-          version: APP_STATE_VERSION,
-          personal, profile,
-          anchors: cleanAnchors(anchors),
-          swaps: serializeSwaps(swaps),
-          journal: cleanJournal(journal),
-          history: sanitizeHistory(sessionHistory),
-          coachEdits: sanitizeCoachEdits(coachEdits),
-          revisions: cleanRevisions(programRevisions),
-          clientName,
-          clients: sanitizeClientProfiles(clients),
-          autoAdjust,
-          pendingAdaptation: cleanPendingAdaptation(pendingAdaptation),
-          built: !!plan,
-          screeningRequired,
-          ageConfirmed,
-        }));
+        await storage.set(STATE_KEY, JSON.stringify({ ...packState(live), clientId, clients: allClients }));
         storageErrorRef.current = false;
+        if (linkRef.current) dropLink();
       } catch (e) {
         if (!storageErrorRef.current) showToast('Не вдалося зберегти дані на пристрої. Експортуй резервну копію та перевір вільне місце браузера.', 'bad');
         storageErrorRef.current = true;
       }
     })();
-  }, [personal, profile, anchors, swaps, journal, sessionHistory, coachEdits, programRevisions, clientName, clients, autoAdjust, pendingAdaptation, plan, loaded, screeningRequired, ageConfirmed]);
+  }, [live, clientId, allClients, loaded]);
   const reset = async () => {
-    if (!window.confirm('Скинути профіль, параметри програми, журнал та всі збережені профілі клієнтів? Перед цим можна зберегти резервну копію.')) return;
+    if (!window.confirm('Видалити всіх клієнтів, програми та журнали з цього пристрою? Перед цим можна зберегти резервну копію.')) return;
     try { await storage.delete(STATE_KEY); }
-    catch { showToast('Не вдалося скинути локальні дані', 'bad'); return; }
-    setProfile(START_PROFILE);
-    setAgeConfirmed(false);
-    setPersonal(false);
-    setAutoAdjust(true);
-    setWk(0);
-    setDay(0);
-    setShowJournal(false);
-    setBuildErr(null);
-    setWizardVersion((current) => current + 1);
-    setAnchors({});
-    setSwaps({});
-    setJournal({});
-    setSessionHistory([]);
-    setCoachEdits({ prescriptions: {}, customExercises: [] });
-    setProgramRevisions([]);
-    setClientName('');
-    setClients([]);
-    setPendingAdaptation(null);
-    setScreeningRequired(false);
-    setPlan(null);
+    catch { showToast('Не вдалося видалити локальні дані', 'bad'); return; }
+    openPerson([], newClientId(), blankState());
   };
   const updateAnchor = (id, field, raw) => {
     setAnchors((current) => {
@@ -671,34 +718,6 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     setCoachEdits(next);
     saveSnapshotRevision('Видалено власну вправу: ' + (exercise?.name || exerciseId), next);
   };
-  const saveClientProfile = () => {
-    const name = clientName.trim();
-    if (!name) return;
-    const state = makeBackupPayload({
-      profile, anchors, swaps, coachEdits, journal, history: sessionHistory,
-      revisions: programRevisions, clientName: name, autoAdjust, pendingAdaptation, built: !!plan,
-    });
-    setClients((current) => {
-      const existing = current.find((client) => client.name.toLocaleLowerCase('uk-UA') === name.toLocaleLowerCase('uk-UA'));
-      const saved = { id: existing?.id || 'client-' + Date.now().toString(36), name, savedAt: new Date().toISOString(), state };
-      return sanitizeClientProfiles([...current.filter((client) => client.id !== saved.id), saved]);
-    });
-    showToast('Профіль клієнта збережено');
-  };
-  const loadClientProfile = (id) => {
-    const client = clients.find((item) => item.id === id);
-    if (!client) return;
-    applyPortableState(client.state, true, false);
-    setClients(clients);
-    setClientName(client.name);
-    showToast('Профіль клієнта відкрито');
-  };
-  const deleteClientProfile = (id) => {
-    const client = clients.find((item) => item.id === id);
-    if (!client || !window.confirm('Видалити локальний профіль клієнта «' + client.name + '»?')) return;
-    setClients((current) => current.filter((item) => item.id !== id));
-    showToast('Профіль клієнта видалено');
-  };
   const saveRevision = (summary) => {
     saveSnapshotRevision(summary);
     showToast('Ревізію програми зі знімком збережено');
@@ -710,9 +729,10 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     setAnchors(cleanAnchors(revision.snapshot.anchors));
     setSwaps(hydrateSwaps(revision.snapshot.swaps, EX));
     setCoachEdits(sanitizeCoachEdits(revision.snapshot.coachEdits));
-    setPlan(buildPlan(safe));
-    setWk(0);
-    setDay(0);
+    const restored = buildPlan(safe);
+    setPlan(restored);
+    setWk((current) => Math.min(current, restored.weeks.length - 1));
+    setDay((current) => Math.min(current, restored.days.length - 1));
     setPendingAdaptation(null);
     showToast('Версію програми відновлено');
   };
@@ -721,7 +741,8 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     const removed = sessionHistory.find((session) => session.id === id);
     setSessionHistory((current) => current.filter((session) => session.id !== id));
     if (removed) {
-      updateLog(`session:${removed.week - 1}:${removed.day - 1}`, 'done', false);
+      const key = `session:${removed.week - 1}:${removed.day - 1}`;
+      if (journal[key] && (!journal[key].sessionId || journal[key].sessionId === id)) updateLog(key, 'done', false);
       setPendingAdaptation((current) => cancelPendingAdaptation(current, removed.id));
     }
     showToast('Помилковий запис видалено');
@@ -765,22 +786,41 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
       return next;
     });
   };
-  const shareProgram = async (include) => {
+  const sendLink = async (url, title, text, sent) => {
     try {
-      const payload = makeSharePayload({ profile, anchors, swaps, coachEdits }, include);
-      const url = location.href.split('#')[0] + SHARE_PREFIX + encodeSharePayload(payload);
-      if (navigator.share) await navigator.share({ title: 'Моя програма тренувань', text: 'Відкрий програму тренувань', url });
+      if (navigator.share) await navigator.share({ title, text, url });
       else await navigator.clipboard.writeText(url);
-      setShareOpen(false);
-      showToast(navigator.share ? 'Програму надіслано' : 'Посилання скопійовано');
+      showToast(navigator.share ? sent : 'Посилання скопійовано');
+      return true;
     } catch (e) {
       if (e?.name !== 'AbortError') showToast('Не вдалося створити посилання', 'bad');
+      return false;
     }
+  };
+  const shareProgram = async (include) => {
+    const payload = makeSharePayload({ profile, anchors, swaps, coachEdits, ref: personal ? '' : clientId }, include);
+    if (await sendLink(location.href.split('#')[0] + SHARE_PREFIX + encodeSharePayload(payload), 'Моя програма тренувань', 'Відкрий програму тренувань', 'Програму надіслано')) setShareOpen(false);
+  };
+  const sendReport = async (session, options) => {
+    const report = makeReport({ ref: coachRef, sessions: [session], journal, isLight: (item) => journal[`session:${item.week - 1}:${item.day - 1}`]?.light === true }, options);
+    if (await sendLink(location.href.split('#')[0] + REPORT_PREFIX + encodeReport(report), 'Звіт про тренування', 'Мій результат тренування', 'Звіт надіслано')) setReportId(null);
+  };
+  const acceptReport = (id, replace) => {
+    const client = allClients.find((item) => item.id === id);
+    if (!client) return;
+    try {
+      const result = applyReport(client.state, inbox, { view: programView(client.state), replace });
+      setInbox(null);
+      linkRef.current = true;
+      openPerson(allClients.map((item) => (item.id === id ? { ...item, savedAt: new Date().toISOString(), state: result.state } : item)), id, result.state,
+        result.added || result.updated ? `Звіт додано: ${client.name}` : result.skipped ? 'Звіт не додано: твій запис залишився' : 'Цей звіт уже є в журналі');
+      setTab('progress');
+    } catch (e) { showToast('Не вдалося додати звіт: ' + (e.message || String(e)), 'bad'); }
   };
   const exportBackup = () => {
     try {
       const stamp = new Date().toISOString().slice(0, 10);
-      downloadJson(`gym-program-backup-${stamp}.json`, makeBackupPayload({ profile, anchors, swaps, coachEdits, journal, history: sessionHistory, revisions: programRevisions, clientName, clients, autoAdjust, pendingAdaptation, built: !!plan }));
+      downloadJson(`gym-program-backup-${stamp}.json`, { ...makeBackupPayload({ ...live, clients: allClients }), ...packState(live), clientId });
       showToast('Резервну копію збережено');
     } catch (e) { showToast('Не вдалося створити резервну копію', 'bad'); }
   };
@@ -788,11 +828,21 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     const file = event.target.files?.[0];
     if (!file) return;
     try {
-      if (file.size > 15000000) throw new Error('Файл перевищує 15 МБ.');
+      if (file.size > 60000000) throw new Error('Файл перевищує 60 МБ.');
       const raw = JSON.parse(await file.text());
       if (!isTrainingBackup(raw)) throw new Error('Потрібен файл тренувань. Для раціону скористайся кнопкою «Взяти дані з раціону».');
-      applyPortableState(raw, true, true);
-      showToast('Копію відновлено — заверши новий скринінг перед тренуванням');
+      const result = mergeBackup(allClients, raw);
+      if (!result.clients.length || !(result.added + result.merged)) throw new Error('У файлі немає збережених програм.');
+      const target = result.clients.find((client) => client.id === result.openId);
+      if (target) {
+        const state = { ...target.state, screeningRequired: true };
+        openPerson(result.clients.map((client) => (client.id === target.id ? { ...client, state } : client)), target.id, state);
+        showToast(`Додано людей: ${result.added}, об’єднано: ${result.merged}. Заверши новий скринінг перед тренуванням`);
+      } else {
+        openPerson(result.clients, newClientId(), blankState());
+        setScreen('clients');
+        showToast(`Додано людей: ${result.added}, об’єднано: ${result.merged}`);
+      }
     } catch (e) {
       showToast('Не вдалося прочитати резервну копію: ' + (e.message || String(e)), 'bad');
     } finally {
@@ -821,8 +871,6 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     [profile, anchors, swaps, coachEdits],
   );
 
-  const [exporting, setExporting] = useState(false);
-  const [shareOpen, setShareOpen] = useState(false);
   const exportXlsx = async () => {
     setExporting(true);
     try {
@@ -830,6 +878,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     } catch (e) { showToast('Експорт не вдався: ' + e.message, 'bad'); }
     finally { setExporting(false); }
   };
+  const importInput = <input ref={importRef} className="tk-file" aria-label="Імпорт резервної копії" type="file" accept="application/json,.json" onChange={importBackup} />;
 
   if (loadError) return (
     <div className="tk" data-theme={theme}><style>{CSS}</style><Header theme={theme} onToggle={onThemeToggle} />
@@ -845,19 +894,36 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
       </div></div>
     </div>
   );
+  const others = clients.some((client) => client.id !== clientId);
+  if (inbox) return (
+    <div className="tk" data-theme={theme}><style>{CSS}</style>
+      <Header theme={theme} onToggle={onThemeToggle} /><Toast toast={toast} />
+      <main className="tk-main"><ReportInbox report={inbox} clients={allClients} onAccept={acceptReport} onClose={() => { setInbox(null); dropLink(); toTop(); }} /></main>
+    </div>
+  );
+  if (screen === 'clients') return (
+    <div className="tk" data-theme={theme}><style>{CSS}</style>
+      <Header theme={theme} onToggle={onThemeToggle} /><Toast toast={toast} />
+      <main className="tk-main">
+        <Clients clients={allClients} onOpen={openClient} onNew={newClient} onExport={exportBackup} onImport={() => importRef.current?.click()} onReset={reset} />
+        {importInput}
+      </main>
+    </div>
+  );
   if (!plan || !view) {
     return (
-      <div className="tk" data-theme={theme}><style>{CSS}</style>
+      <div className={'tk' + (loaded ? '' : ' is-loading')} data-theme={theme}><style>{CSS}</style>
         <Header theme={theme} onToggle={onThemeToggle} />
         <Toast toast={toast} />
-        <div className="tk-main">
+        <main className="tk-main">
+          {(others || beforeEdit) && <div className="tw-row">
+            {others && <button type="button" className="tk-mini" onClick={showClients}>← Усі клієнти</button>}
+            {beforeEdit && <button type="button" className="tk-mini" onClick={() => { try { applyState(beforeEdit); toTop(); } catch (e) { showToast(e.message, 'bad'); } }}>Скасувати зміни анкети</button>}
+          </div>}
           {buildErr && (
             <div className="tk-alert">
               <b>Не вдалося скласти програму</b>
-              {buildErr}. Найімовірніша причина — застарілий збережений профіль. Спробуй скинути дані й заповнити анкету заново.
-              <div style={{ marginTop: 10 }}>
-                <button className="tk-mini" style={{ paddingLeft: 0 }} onClick={reset}>Скинути збережені дані</button>
-              </div>
+              {buildErr}. Перевір анкету й спробуй ще раз.
             </div>
           )}
           {screeningRequired && (
@@ -866,37 +932,41 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
               Дані програми завантажено, але відповіді іншої людини не замінюють твій скринінг. Заповни анкету нижче; план відкриється лише після проходження перевірки.
             </div>
           )}
+          {!others && !screeningRequired && !beforeEdit && <>
           <section className="tk-card tk-entry">
-            <div className="tk-eyebrow">Харчування і тренування</div>
             <h1>Для кого складаємо програму?</h1>
             <div className="tk-roles" role="group" aria-label="Режим роботи">
               <button aria-pressed={personal} onClick={() => setPersonal(true)}><b>Для себе</b><span>Мій план, техніка та журнал</span></button>
-              <button aria-pressed={!personal} onClick={() => setPersonal(false)}><b>Для клієнта</b><span>Редактор плану та передача клієнту</span></button>
+              <button aria-pressed={!personal} onClick={() => setPersonal(false)}><b>Для клієнта</b><span>Список клієнтів, редактор і журнали</span></button>
             </div>
-            <p className="tk-hint">Анкета та журнал зберігаються автоматично в цьому браузері без шифрування. Зміна режиму не змінює людину.</p>
-            {!screeningRequired && loaded && <NutritionImport onApply={(patch) => {
-              set(patch);
-              if (patch.age != null) setAgeConfirmed(true);
-              setWizardVersion((current) => current + 1);
-              showToast('Дані перенесено. Перевір стаж, розклад і пройди скринінг.');
-            }} />}
+            <p className="tk-hint">Анкета та журнал зберігаються автоматично в цьому браузері без шифрування.</p>
           </section>
           <details className="tk-import tk-import-link">
             <summary><span aria-hidden="true">↺</span> Відновити дані з резервної копії</summary>
             <p className="tk-p">Обери збережену резервну копію, щоб відновити профілі та програми.</p>
             <button disabled={!loaded} className="tk-mini" style={{ paddingLeft: 0 }} onClick={() => importRef.current?.click()}>Імпортувати резервну копію</button>
-            <input ref={importRef} className="tk-file" aria-label="Імпорт резервної копії" type="file" accept="application/json,.json" onChange={importBackup} />
           </details>
+          </>}
+          {importInput}
+          {!screeningRequired && loaded && <NutritionImport onApply={(patch) => {
+            set(patch);
+            if (patch.age != null) setAgeConfirmed(true);
+            setWizardVersion((current) => current + 1);
+            showToast('Дані перенесено. Перевір стаж, розклад і пройди скринінг.');
+          }} />}
           <fieldset disabled={!loaded} style={{ display: 'contents' }}>
-            <Wizard personal={personal} key={wizardVersion} p={profile} set={set} onBuild={build} ageConfirmed={ageConfirmed} confirmAge={() => setAgeConfirmed(true)} />
+            <Wizard personal={personal} key={wizardVersion} p={profile} set={set} onBuild={build} ageConfirmed={ageConfirmed} confirmAge={() => setAgeConfirmed(true)}
+              clientName={clientName} onClientName={setClientName} />
           </fieldset>
-        </div>
+        </main>
       </div>
     );
   }
 
   const weeks = view.weeks;
   const week = weeks[Math.min(wk, weeks.length - 1)];
+  const sessionKey = `session:${wk}:${day}`;
+  const sessionLog = journal[sessionKey] || {};
   const appliesHere = autoAdjust && pendingAdaptation?.week === wk && pendingAdaptation?.day === day;
   const sessionPlan = appliesHere ? { ...view, adaptation: pendingAdaptation.decision } : view;
   const marks = techMarks(view.days[day], week, sessionPlan);
@@ -904,123 +974,191 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   const alerts = scheduleWarnings(view);
   const mins = sessionMinutes(view.days[day], week, sessionPlan, day);
   const dayLabelFor = (i) => (profile.weekdays.length === profile.days ? WEEKDAYS[profile.weekdays[i]] + ' · ' : (i + 1) + '. ');
+  const saved = sessionLog.done && (sessionHistory.find((session) => session.id === sessionLog.sessionId)
+    || (!sessionLog.sessionId && sessionHistory.findLast((session) => session.week === wk + 1 && session.day === day + 1))) || null;
+  const rows = sessionPrescription({ view: sessionPlan, weekIndex: wk, day, anchors });
+  const logs = Object.fromEntries(rows.map((row) => [row.id, journal[journalKey(wk, day, row.id)] || {}]));
+  const progress = sessionProgress({ view: sessionPlan, weekIndex: wk, day, journal });
+  const previous = previousSets(sessionHistory, saved?.id);
+  const logExercise = (id, field, value) => updateLog(journalKey(wk, day, id), field, value);
+  const logSession = (field, value) => updateLog(sessionKey, field, String(value));
 
   const copy = async () => {
     const out = programTextLines({ view, profile });
     try { await navigator.clipboard.writeText(out.join('\n')); showToast('План скопійовано'); }
     catch { showToast('Скопіювати не вдалося — спробуй резервну копію', 'bad'); }
   };
-  const dayDone = view.days[day].items.reduce((total, item) => total + (journal[journalKey(wk, day, item.ex.id)]?.done ? 1 : 0), 0);
   const unavailable = new Set([...plan.days[day].items, ...view.days[day].items].map((item) => item.ex.id));
-  const previous = new Map();
-  if (showJournal) {
-    for (const session of sessionHistory) {
-      if (session.week === wk + 1 && session.day === day + 1) continue;
-      for (const exercise of session.exercises) {
-        const sets = exercise.sets.filter((s) => s.reps > 0);
-        if (sets.length) previous.set(exercise.exerciseId, { sets, date: new Date(session.completedAt).toLocaleDateString('uk-UA') });
-      }
-    }
-  }
-  const sessionKey = `session:${wk}:${day}`;
-  const sessionLog = journal[sessionKey] || {};
+  // Перше збереження додає сесію в історію, повторне виправляє той самий запис.
   const completeSession = () => {
-    if (sessionLog.done) {
-      showToast('Цю сесію вже збережено. Видали помилковий запис в історії, якщо потрібно записати її заново.', 'bad');
-      return;
-    }
     const exercises = sessionExercises({ items: view.days[day].items, journal, week: wk, day });
     const completedSets = completedSetCount(exercises);
     if (!completedSets) {
       showToast('Заповни фактичні повтори хоча б одного підходу перед завершенням сесії', 'bad');
-      return;
+      return false;
     }
-    const snapshot = sessionSnapshot({
+    const draft = sessionSnapshot({
       exercises, completedSets, week: wk, day, dayName: view.days[day].name, goal: profile.goal, sessionLog,
-      plannedSets: view.days[day].items.reduce((sum, item, index) => sum + setsFor(item, week, sessionPlan, isHeavy(day, index, week, sessionPlan)), 0),
+      plannedSets: saved?.plannedSets ?? progress.planned, ...(saved ? { completedAt: saved.completedAt } : {}),
     });
-    setSessionHistory((current) => sanitizeHistory([...current, snapshot]));
-    setAnchors((current) => anchorsFromSession(current, exercises, !!(week.deload || appliesHere || profile.fatigue)));
-    const decision = trainingAdaptation([...sessionHistory, snapshot]);
-    if (autoAdjust && decision.level !== 'normal') {
-      setPendingAdaptation({ week: null, day: null, sourceId: snapshot.id, decision });
-    } else setPendingAdaptation(null);
-    updateLog(sessionKey, 'done', true);
-    showToast('Сесію додано до історії' + (decision.level !== 'normal' && autoAdjust ? '; корекція застосовується до наступної фактично розпочатої сесії' : ''));
+    const snapshot = saved ? { ...draft, id: saved.id } : draft;
+    const at = Date.parse(snapshot.completedAt);
+    const rest = sessionHistory.filter((session) => session.id !== snapshot.id);
+    const later = rest.some((session) => Date.parse(session.completedAt) > at);
+    const nextHistory = sanitizeHistory([...rest, snapshot].sort((a, b) => Date.parse(a.completedAt) - Date.parse(b.completedAt)));
+    const light = saved ? sessionLog.light === true : !!(week.deload || appliesHere || profile.fatigue);
+    setSessionHistory(nextHistory);
+    setAnchors((current) => (saved
+      ? anchorsAfterEdit(current, saved, later ? [] : exercises, rest.filter((session) => Date.parse(session.completedAt) < at), light)
+      : anchorsFromSession(current, exercises, light)));
+    const decision = trainingAdaptation(nextHistory);
+    if (!later) {
+      if (autoAdjust && decision.level !== 'normal') setPendingAdaptation({ week: null, day: null, sourceId: snapshot.id, decision });
+      else setPendingAdaptation(null);
+    }
+    setJournal((current) => ({ ...current, [sessionKey]: { ...(current[sessionKey] || {}), done: true, sessionId: snapshot.id, ...(light ? { light: true } : {}), updatedAt: new Date().toISOString() } }));
+    showToast(saved ? 'Зміни збережено' : 'Сесію додано до історії' + (!later && decision.level !== 'normal' && autoAdjust ? '; корекція застосовується до наступної фактично розпочатої сесії' : ''));
+    return true;
   };
+  const startLog = (kind) => { setStartAt(Math.max(0, progress.next)); setMode(kind); toTop(); };
+  // Виправлення завершеної сесії не губляться, навіть якщо вийти без кнопки.
+  const savedChanged = () => JSON.stringify(sessionExercises({ items: view.days[day].items, journal, week: wk, day })) !== JSON.stringify(saved.exercises)
+    || ['readiness', 'sessionRpe', 'note'].some((field) => (sessionLog[field] ?? '') !== (saved[field] ?? ''));
+  const closeLog = () => { if (saved && savedChanged() && !completeSession()) return; setMode(null); toTop(); };
+  const finishLog = () => { if (!completeSession()) return; setMode(null); setTab('today'); toTop(); };
+  const name = clientName.trim() || (personal ? 'Моя програма' : 'Без імені');
+  const first = view.days[day].items[0];
+  const reportSession = sessionHistory.find((session) => session.id === reportId);
+  const reviewNote = review.empty.length ? 'Неповна програма' : review.over.length ? 'Перевір тривалість' : (review.missing.length || !review.pull) ? 'Перевір навантаження' : 'Програма готова';
+
+  if (weightsOpen) return (
+    <div className="tk tk-program-view" data-theme={theme}><style>{CSS}</style>
+      <WorkBar title={name} note="Крок можна пропустити" backLabel="До програми" onBack={() => { setWeightsOpen(false); toTop(); }} theme={theme} onToggle={onThemeToggle} />
+      <Toast toast={toast} />
+      <main className="tk-main"><StartWeights view={view} anchors={anchors} onAnchor={updateAnchor} onClose={() => { setWeightsOpen(false); toTop(); }} /></main>
+    </div>
+  );
+  if (mode) return (
+    <div className="tk tk-program-view" data-theme={theme}><style>{CSS}</style>
+      <WorkBar title={name} note={`${view.days[day].name} · записано ${progress.logged} з ${progress.planned}`} backLabel="Вийти з журналу" onBack={closeLog} theme={theme} onToggle={onThemeToggle} />
+      <Toast toast={toast} />
+      <main className="tk-main tw-log">
+        {mode === 'guided' && <GuidedLog key={sessionKey} rows={rows} logs={logs} previous={previous} plan={sessionPlan} week={week} start={startAt}
+          onLog={logExercise} onFinishStep={() => { setMode('summary'); toTop(); }} />}
+        {mode === 'list' && <>
+          <h1 className="tw-title">{view.days[day].name}</h1>
+          <ListLog rows={rows} logs={logs} previous={previous} plan={sessionPlan} week={week} onLog={logExercise} /></>}
+        {(mode === 'list' || mode === 'summary') && <SessionSummary rows={rows} logs={logs} plan={sessionPlan} week={week} session={sessionLog} progress={progress} reopened={!!saved}
+          onSession={logSession} onFinish={finishLog} />}
+        {mode === 'summary' && <button type="button" className="tw-second" onClick={() => startLog('guided')}>Повернутися до вправ</button>}
+      </main>
+    </div>
+  );
+
+  const dayTabs = <div className="tk-days">
+    {view.days.map((d, i) => (
+      <button key={i} type="button" className="tk-day" aria-pressed={i === day} onClick={() => setDay(i)}>{journal[`session:${wk}:${i}`]?.done ? '✓ ' : ''}{dayLabelFor(i)}{d.name}</button>
+    ))}
+  </div>;
+  const dayAlerts = <>
+          {view.effectiveTimeCap === 120 && mins > 100 && (
+            <div className="tk-alert" style={{ marginTop: -4 }}>
+              <b>Довга сесія</b>{mins} хв. Межа 120 хв є аварійним запобіжником, а не цільовою тривалістю. Для більшості клієнтів доцільніше обрати 60–90 хв і прийняти явно показаний недобір другорядного обсягу.
+            </div>
+          )}
+          {view.days[day].timeCompromised && (
+            <div className="tk-alert" style={{ marginTop: 10 }}>
+              <b>Компроміс заради обраного часу</b>
+              Щоб суворо вкластися у {view.effectiveTimeCap} хв, конструктор після ізоляції скоротив частину базового обсягу або покриття груп. Перевір червоний список недобраного тижневого обсягу нижче; за потреби обери довшу сесію або більше тренувальних днів.
+            </div>
+          )}
+          {view.days[day].underfilled && (
+            <div className="tk-alert" style={{ marginTop: 10 }}>
+              <b>День не вдалося повністю наповнити</b>
+              Доступна кількість вправ: {view.days[day].items.length}. Це наслідок вибраного інвентарю та обмежень. Для домашніх тяг обери доступну резинку, гантель або закріплену низьку перекладину. Можна також обрати менше тренувальних днів.
+            </div>
+          )}
+    {!view.days[day].items.length && <p className="tk-alert">На цей день немає доступних вправ. Спробуй два або три заняття на все тіло, зберігши свої обмеження.</p>}
+  </>;
+  const adaptationNote = appliesHere && (
+    <div className={'tk-alert tk-adaptation ' + pendingAdaptation.decision.level}><b>Одноразова корекція цієї сесії</b>
+      Підходи ×{pendingAdaptation.decision.setFactor}; планова вага ×{pendingAdaptation.decision.loadFactor}. Решта плану й експорт не змінені.
+    </div>
+  );
 
   return (
     <div className="tk tk-program-view" data-theme={theme}>
       <style>{CSS}</style>
-      <Header theme={theme} onToggle={onThemeToggle} />
+      <WorkBar title={name} note={`Тиждень ${wk + 1} з ${weeks.length} · ${GOAL_LABEL[profile.goal]}`} backLabel="Усі клієнти"
+        onBack={personal && !others ? null : showClients} theme={theme} onToggle={onThemeToggle} />
       <Toast toast={toast} />
-      <div className="tk-main">
+      <main className="tk-main tw-tabbed">
+        {tab === 'today' && <>
+          <h1 className="tw-title">Сьогодні</h1>
+          <div className="tw-week" role="group" aria-label="Тиждень програми">
+            <button type="button" className="tw-icon" aria-label="Попередній тиждень" disabled={wk === 0} onClick={() => setWk(wk - 1)}>‹</button>
+            <span><b>Тиждень {wk + 1} з {weeks.length}</b><small>{week.tag}</small></span>
+            <button type="button" className="tw-icon" aria-label="Наступний тиждень" disabled={wk >= weeks.length - 1} onClick={() => setWk(wk + 1)}>›</button>
+          </div>
+          {dayTabs}
+          {reviewNote !== 'Програма готова' && <div className="tk-alert"><b>{reviewNote}</b><button type="button" className="tk-mini" onClick={() => openTab('program')}>Що саме перевірити</button></div>}
+          {adaptationNote}
+          {first && <section className="tk-card tw-hero" id="current-workout" aria-label="Тренування дня">
+            <div className="tw-stage">
+              {first.ex.media && <img src={import.meta.env.BASE_URL + first.ex.media.src} alt={'Перша вправа: ' + first.ex.n} width="1200" height="800" />}
+              <div className="tw-stage-copy"><h2>{view.days[day].name}</h2>
+                <p>{view.days[day].items.length} вправ, {progress.planned} підходів, близько {mins} хв</p></div>
+            </div>
+            <div className="tw-hero-body">
+              {saved ? <p className="tw-tip">Тренування записано. Його можна відкрити й виправити.</p> : <div>
+                <span className="tk-lbl">Готовність сьогодні</span>
+                <Scale label="Готовність до сесії" from={1} to={5} value={sessionLog.readiness} onChange={(value) => logSession('readiness', value)} />
+                <p className="tk-hint">1 погано відновився, 5 повний сил</p></div>}
+              <button type="button" className="tk-cta" onClick={() => startLog('guided')}>{saved ? 'Відкрити запис' : progress.logged ? `Продовжити, ${progress.logged} з ${progress.planned}` : 'Почати тренування'}</button>
+              <button type="button" className="tw-second" onClick={() => startLog('list')}>Внести списком</button>
+              {saved && personal && <button type="button" className="tw-second" onClick={() => setReportId(saved.id)}>Надіслати результат тренеру</button>}
+            </div>
+          </section>}
+          {reportSession && <ReportPanel session={reportSession} onSend={sendReport} onClose={() => setReportId(null)} />}
+          {dayAlerts}
+          {first && <>
+            <details className="tw-fold"><summary>Розминка<small>близько {roundDisplay(warmupMinutes(view, view.days[day]))} хв</small></summary>
+              <div className="tk-warm"><ul>{warm.map((item) => <WarmupItem key={item.id} item={item} />)}</ul></div></details>
+            <section className="tk-card" aria-label="Вправи дня"><ol className="tw-brief">{rows.map((row) => <li key={row.id}>
+              <span>{row.item.ex.n}</span><span className="tw-values">{row.sets} × <span className="tw-reps">{row.range}</span>{row.load ? <span className="tw-kg">{String(row.load).replace('.', ',')}<small>кг</small></span> : null}</span></li>)}</ol>
+              {!Object.keys(anchors).length && startWeightItems(view).length > 0 && <button type="button" className="tk-mini" onClick={() => { setWeightsOpen(true); toTop(); }}>Вказати стартові ваги</button>}</section>
+          </>}
+          {profile.goal === 'health' && <details className="tw-fold"><summary>План здоров’я на тиждень<small>аеробна активність, баланс, рухливість</small></summary>
+            <HealthPlanPanel showJournal profile={profile} weekIndex={wk} log={journal[healthWeekKey(wk)] || {}} onChange={(field, value) => updateLog(healthWeekKey(wk), field, value)} /></details>}
+        </>}
+
+        {tab === 'program' && <>
         <section className="tk-card tk-program-hero" aria-labelledby="program-title">
           <div className="tk-program-heading">
             <div>
-              <div className="tk-eyebrow tk-eyebrow-accent">{personal ? 'Мій план' : 'Простір інструктора'}</div>
-              <h2 className="tk-h tk-program-title" id="program-title">Тренувальна програма</h2>
-              <p className="tk-p tk-program-lead">{GOAL_LABEL[profile.goal]} · {profile.days} дн/тиж · {profile.timeCap || 120} хв. Обери день, перевір техніку й запиши результат.</p>
+              <h1 className="tk-h tk-program-title" id="program-title">Тренувальна програма</h1>
+              <p className="tk-p tk-program-lead">{GOAL_LABEL[profile.goal]} · {profile.days} дн/тиж · {profile.timeCap || 120} хв. Обери день, перевір вправи й за потреби заміни.</p>
             </div>
-            <span className="tk-program-status"><i aria-hidden="true" /> {review.empty.length ? 'Неповна програма' : review.over.length ? 'Перевір тривалість' : (review.missing.length || !review.pull) ? 'Перевір навантаження' : 'Програма готова'}</span>
-          </div>
-          <div className="tk-chips">
-            {clientName && <span className="tk-chip">Клієнт: {clientName}</span>}
-            <span className="tk-chip">{profile.age} р.</span>
-            {profile.sex !== 'x' && <span className="tk-chip">{SEX[profile.sex].label}</span>}
-            <span className="tk-chip">{profile.mode === 'custom' ? 'Власна розкладка' : profile.programStyle === 'auto' ? 'Формат: авто' : PROGRAM_STYLE_LABEL[profile.programStyle]}</span>
-            <span className="tk-chip">{LEVEL_LABEL[profile.level]}</span>
-            <span className="tk-chip">{profile.days} дн/тиж</span>
-            <span className="tk-chip">{PLACE_LABEL[profile.place]}</span>
-            {profile.place === 'home' && profile.homeEquipment.map((item) => <span className="tk-chip" key={'equipment-' + item}>{HOME_EQUIPMENT_LABEL[item]}</span>)}
-            <span className="tk-chip">{GOAL_LABEL[profile.goal]}</span>
-            <span className="tk-chip">{(FOCUS[profile.focus] || CUSTOM_FOCUS).label}</span>
-            <span className="tk-chip">{weeks.length} тижнів</span>
-            {profile.priority.map((m) => <span className="tk-chip" key={m}>↑ {MUSCLE[m]}</span>)}
-            {profile.avoid.map((key) => <span className="tk-chip" key={'avoid-' + key}>× {AVOID[key].label}</span>)}
+            <span className="tk-program-status"><i aria-hidden="true" /> {reviewNote}</span>
           </div>
           <div className="tk-actions" aria-label="Дії з програмою">
-            <button type="button" className="tk-action" onClick={() => setPersonal(!personal)}>{personal ? 'До редактора' : 'Перегляд для себе'}</button>
-            <a className="tk-action tk-action-primary tk-action-session" href="#current-workout"><span aria-hidden="true">↓</span> До тренування</a>
-            <button className="tk-action" title="Змінити параметри" onClick={() => setPlan(null)}><span aria-hidden="true">⚙</span> Налаштувати</button>
-            <button className="tk-action" disabled={review.empty.length > 0} onClick={copy}><span aria-hidden="true">▣</span> Копіювати</button>
-            <button className="tk-action" disabled={review.empty.length > 0} aria-expanded={shareOpen} onClick={() => setShareOpen(!shareOpen)}><LinkArrow /> Поділитися</button>
-            <button className="tk-action" aria-label="Експорт у Excel" onClick={exportXlsx} disabled={exporting || review.empty.length > 0}><span aria-hidden="true">↓</span> {exporting ? 'Готую файл…' : 'Excel'}</button>
-            <details className="tk-action-menu">
-              <summary className="tk-action"><span aria-hidden="true">•••</span> Ще</summary>
-              <div className="tk-action-menu-panel">
-                <button type="button" onClick={variant}>Створити інший варіант</button>
-                <button type="button" onClick={exportBackup}>Зберегти резервну копію</button>
-                <button type="button" onClick={() => importRef.current?.click()}>Імпортувати дані</button>
-                <button type="button" className="tk-danger" onClick={reset}>Скинути всі дані</button>
-              </div>
-            </details>
+            <button type="button" className="tk-action" disabled={review.empty.length > 0} aria-expanded={shareOpen} onClick={() => setShareOpen(!shareOpen)}><LinkArrow /> Поділитися</button>
+            <button type="button" className="tk-action" aria-label="Експорт у Excel" onClick={exportXlsx} disabled={exporting || review.empty.length > 0}><span aria-hidden="true">↓</span> {exporting ? 'Готую файл…' : 'Excel'}</button>
+            <button type="button" className="tk-action" disabled={review.empty.length > 0} onClick={copy}><span aria-hidden="true">▣</span> Копіювати</button>
+            <button type="button" className="tk-action" onClick={editProfile}><span aria-hidden="true">⚙</span> Налаштувати</button>
+            <button type="button" className="tk-action" onClick={variant}>Інший варіант</button>
+            {startWeightItems(view).length > 0 && <button type="button" className="tk-action" onClick={() => { setWeightsOpen(true); toTop(); }}>Стартові ваги</button>}
           </div>
-          <input ref={importRef} className="tk-file" aria-label="Імпорт резервної копії" type="file" accept="application/json,.json" onChange={importBackup} />
           {shareOpen && review.empty.length === 0 && <SharePanel state={{ profile, anchors, coachEdits }} onShare={shareProgram} onClose={() => setShareOpen(false)} />}
-          <p className="tk-hint">Посилання містить анкету, обмеження й правки тренера без шифрування. Робочі ваги та стать можна не передавати. Журнал залишається на пристрої.</p>
-          <details className="tk-plan-adjustments"><summary>Відновлення та навантаження{profile.fatigue ? ' · запобіжник увімкнено' : ''}</summary>
-          <label className="tk-check" style={{ marginTop: 12, marginBottom: 0 }}>
-            <input type="checkbox" checked={profile.fatigue} onChange={(e) => setFatigue(e.target.checked)} />
-            <span>Сон або енергія просіли другий тиждень поспіль — увімкнути запобіжник. Інтенсивні техніки знімаються, з ізоляції йде по одному підходу, база лишається недоторканою.</span>
-          </label></details>
         </section>
 
-        <PlanReview review={review} profile={profile} edit={() => { setPlan(null); window.scrollTo(0, 0); }} />
+        <PlanReview review={review} profile={profile} edit={editProfile} />
         {alerts.length > 0 && (
           <div className="tk-alert">
             <b>Відновлення між сесіями</b>
             {alerts.map((a, i) => <div key={i} style={{ marginBottom: i < alerts.length - 1 ? 6 : 0 }}>{a}</div>)}
           </div>
         )}
-
-        {appliesHere && (
-          <div className={'tk-alert tk-adaptation ' + pendingAdaptation.decision.level}><b>Одноразова корекція цієї сесії</b>
-            Підходи ×{pendingAdaptation.decision.setFactor}; планова вага ×{pendingAdaptation.decision.loadFactor}. Решта плану й експорт не змінені.
-          </div>
-        )}
-
-        <ExerciseLibrary profile={profile} />
         <div className="tk-card">
           <div className="tk-eyebrow">Тренувальний блок · висота стовпчика = обсяг тижня</div>
           <div className="tk-ramp">
@@ -1042,86 +1180,26 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           <p className="tk-p" style={{ marginBottom: 0 }}>{week.note}</p>
         </div>
 
-        <div className="tk-card tk-card-dense tk-current-workout" id="current-workout">
-          <div className="tk-days">
-            {view.days.map((d, i) => (
-              <button key={i} className="tk-day" aria-pressed={i === day} onClick={() => setDay(i)}>{dayLabelFor(i)}{d.name}</button>
-            ))}
-          </div>
+        <div className="tk-card tk-card-dense tk-current-workout">
+          {dayTabs}
           <div className="tk-meta">
             ~{mins} хв разом із розминкою (~{roundDisplay(warmupMinutes(view, view.days[day]))} хв) · {view.days[day].items.length} вправ
             {' · ' + (view.automaticTimeCap ? 'аварійна межа для старого профілю ' : 'обраний ліміт ') + view.effectiveTimeCap + ' хв'}
             {view.days[day].trimmed ? ' · обсяг скорочено за пріоритетами' : ''}
             {mins > view.effectiveTimeCap ? ' · після змін перевищено ліміт часу' : ''}
           </div>
-          {view.effectiveTimeCap === 120 && mins > 100 && (
-            <div className="tk-alert" style={{ marginTop: -4 }}>
-              <b>Довга сесія</b>{mins} хв. Межа 120 хв є аварійним запобіжником, а не цільовою тривалістю. Для більшості клієнтів доцільніше обрати 60–90 хв і прийняти явно показаний недобір другорядного обсягу.
-            </div>
-          )}
-          {view.days[day].timeCompromised && (
-            <div className="tk-alert" style={{ marginTop: 10 }}>
-              <b>Компроміс заради обраного часу</b>
-              Щоб суворо вкластися у {view.effectiveTimeCap} хв, конструктор після ізоляції скоротив частину базового обсягу або покриття груп. Перевір червоний список недобраного тижневого обсягу нижче; за потреби обери довшу сесію або більше тренувальних днів.
-            </div>
-          )}
-          {view.days[day].underfilled && (
-            <div className="tk-alert" style={{ marginTop: 10 }}>
-              <b>День не вдалося повністю наповнити</b>
-              Доступна кількість вправ: {view.days[day].items.length}. Це наслідок вибраного інвентарю та обмежень. Для домашніх тяг обери доступну резинку, гантель або закріплену низьку перекладину. Можна також обрати менше тренувальних днів.
-            </div>
-          )}
-          {!view.days[day].items.length && <p className="tk-alert">На цей день немає доступних вправ. Спробуй два або три заняття на все тіло, зберігши свої обмеження.</p>}
-          {view.days[day].items.length > 0 && <>
-          <div className="tk-warm">
-            <strong style={{ fontSize: 13 }}>Розминка</strong>
-            <ul>{warm.map((item) => <WarmupItem key={item.id} item={item} />)}</ul>
-          </div>
-          <div className="tk-journal-toggle">
-            <div><strong>{personal ? 'Мій журнал' : 'Журнал клієнта · за бажанням'}</strong><p>Записи ваг, повторень і самопочуття. Для складання та експорту програми вони не потрібні.</p></div>
-            <button type="button" className="tk-opt" aria-expanded={showJournal} onClick={() => setShowJournal((value) => !value)}>
-              {showJournal ? 'Сховати журнал' : 'Відкрити журнал'}
-            </button>
-          </div>
-
-          {showJournal && (
-            <>
-              <div className="tk-journal-progress">
-                <span><b>{dayDone}/{view.days[day].items.length}</b> вправ виконано</span>
-                <span>Журнал зберігається на пристрої</span>
-              </div>
-              <div className="tk-log tk-session-log">
-                <label className="tk-logfield">Готовність до сесії 1–5
-                  <input type="number" min="1" max="5" step="1" value={sessionLog.readiness ?? ''} onChange={(e) => updateLog(sessionKey, 'readiness', e.target.value)} />
-                </label>
-                <label className="tk-logfield">Session-RPE 0–10
-                  <input type="number" min="0" max="10" step="1" value={sessionLog.sessionRpe ?? ''} onChange={(e) => updateLog(sessionKey, 'sessionRpe', e.target.value)} />
-                </label>
-                <label className="tk-logfield tk-note-field">Нотатка тренера / про сесію
-                  <input type="text" maxLength="1000" value={sessionLog.note ?? ''} onChange={(e) => updateLog(sessionKey, 'note', e.target.value)} />
-                </label>
-              </div>
-            </>
-          )}
-          {view.days[day].items.map((it, i) => {
-            const key = journalKey(wk, day, it.ex.id);
-            return (
-              <ExRow key={day + ':' + it.ex.id} item={it} personal={personal}
-                previous={previous.get(it.ex.id)} unavailable={unavailable} idx={i} week={week} plan={sessionPlan}
-                heavy={isHeavy(day, i, week, view)} tech={marks.has(i)}
-                anchors={anchors} onAnchor={updateAnchor} showJournal={showJournal}
-                log={journal[key] || {}} onLog={(field, value) => updateLog(key, field, value)}
-                onCoachEdit={(field, value) => updateCoachPrescription(day, it.ex.id, field, value)}
-                onRemoveCustom={() => removeCustomExercise(it.ex.id)}
-                onSwap={(ex) => setSwaps((s) => ({ ...s, [day + ':' + plan.days[day].items[i].ex.id]: ex }))} />
-            );
-          })}
-          {showJournal && <button className="tk-cta" style={{ marginTop: 14 }} onClick={completeSession} disabled={!!sessionLog.done}>
-            {sessionLog.done ? 'Сесію вже збережено' : 'Завершити та зберегти сесію'}
-          </button>}
-          </>}
+          {adaptationNote}
+          {dayAlerts}
+          {view.days[day].items.map((it, i) => (
+            <ExRow key={day + ':' + it.ex.id} item={it} personal={personal}
+              unavailable={unavailable} idx={i} week={week} plan={sessionPlan}
+              heavy={isHeavy(day, i, week, view)} tech={marks.has(i)}
+              anchors={anchors} onAnchor={updateAnchor}
+              onCoachEdit={(field, value) => updateCoachPrescription(day, it.ex.id, field, value)}
+              onRemoveCustom={() => removeCustomExercise(it.ex.id)}
+              onSwap={(ex) => setSwaps((s) => ({ ...s, [day + ':' + plan.days[day].items[i].ex.id]: ex }))} />
+          ))}
         </div>
-
         {week.test && !appliesHere && !profile.fatigue && (
           <div className="tk-card">
             <div className="tk-eyebrow">Протокол тесту</div>
@@ -1133,26 +1211,12 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
         )}
 
         <VolumePanel plan={view} week={week} />
-
-        {profile.goal === 'health' && (
-          <HealthPlanPanel showJournal={showJournal} profile={profile} weekIndex={wk} log={journal[healthWeekKey(wk)] || {}} onChange={(field, value) => updateLog(healthWeekKey(wk), field, value)} />
-        )}
-
+        {!personal && <CoachTools days={view.days} revisions={programRevisions} onSaveRevision={saveRevision} onRestoreRevision={restoreRevision}
+          currentSnapshot={currentSnapshot} onAddCustom={addCustomExercise} />}
+        <ExerciseLibrary profile={profile} />
         <ReadingGuide />
-
-        {!personal && <CoachWorkspacePanel days={view.days} clientName={clientName} onClientName={setClientName}
-          revisions={programRevisions} onSaveRevision={saveRevision} onRestoreRevision={restoreRevision} currentSnapshot={currentSnapshot}
-          autoAdjust={autoAdjust} onAutoAdjust={(value) => { setAutoAdjust(value); if (!value) setPendingAdaptation(null); }}
-          adaptation={adaptation} onAddCustom={addCustomExercise} clients={clients}
-          onSaveClient={saveClientProfile} onLoadClient={loadClientProfile} onDeleteClient={deleteClientProfile} />}
-
-        {showJournal && (
-          <ProgressDashboard history={sessionHistory} onDelete={deleteSession}
-            plannedSets={view.days[day].items.reduce((sum, item, index) => sum + setsFor(item, week, sessionPlan, isHeavy(day, index, week, sessionPlan)), 0)} plannedSessionsPerWeek={profile.days} />
-        )}
-
-        <div className="tk-card tk-card-dense">
-          <div className="tk-eyebrow">Правила блоку</div>
+        <details className="tw-fold"><summary>Правила програми<small>запас, темп, застій, прогрес</small></summary>
+        <div>
           <div className="tk-rule"><b>RIR як практичний орієнтир</b>Базові рухи — {week.rb}, ізоляція — {week.ri}. Це шаблон керування втомою, а не доведена єдина оптимальна дистанція до відмови; техніка й відновлення мають вищий пріоритет.</div>
           <div className="tk-rule"><b>Одна змінна за раз</b>Шаблон змінює обсяг або близькість до відмови окремо, щоб легше оцінювати реакцію. Це практичне правило контролю, а не обов’язкова умова прогресу.</div>
           <div className="tk-rule"><b>Ціль — {GOAL_LABEL[profile.goal]}</b>{GOAL_GUIDANCE[profile.goal]}</div>
@@ -1164,9 +1228,68 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           {!view.flags.teen && week.tech && !week.deload && <div className="tk-rule"><b>Ліміт інтенсивних технік</b>Дроп-сети й часткові повтори в розтягнутій позиції — максимум 2 підходи на всю сесію, лише в ізоляції, ніколи в базових рухах. На делоад-тижнях прибрати повністю. Ці прийоми необов’язкові.</div>}
           {(view.flags.teen || profile.balance !== 'steady') && <div className="tk-rule"><b>Індивідуальний вибір вправ</b>{ageNote(profile)}</div>}
         </div>
+        </details>
+        </>}
 
+        {tab === 'progress' && <>
+          <h1 className="tw-title">Прогрес</h1>
+          {personal && sessionHistory.length > 0 && !reportSession && <button type="button" className="tw-second" onClick={() => setReportId(sessionHistory.at(-1).id)}>Надіслати останнє тренування тренеру</button>}
+          {reportSession && <ReportPanel session={reportSession} onSend={sendReport} onClose={() => setReportId(null)} />}
+          <ProgressDashboard history={sessionHistory} onDelete={deleteSession} plannedSets={progress.planned} plannedSessionsPerWeek={profile.days} />
+        </>}
+
+        {tab === 'profile' && <>
+          <h1 className="tw-title">Профіль</h1>
+          <section className="tk-card" aria-label="Анкета">
+            {!personal && <label className="tk-lbl">Ім’я або код клієнта
+              <input className="tw-input" type="text" maxLength="120" autoComplete="off" value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="Наприклад: Клієнт А" /></label>}
+          <div className="tk-chips">
+            <span className="tk-chip">{profile.age} р.</span>
+            {profile.sex !== 'x' && <span className="tk-chip">{SEX[profile.sex].label}</span>}
+            <span className="tk-chip">{profile.mode === 'custom' ? 'Власна розкладка' : profile.programStyle === 'auto' ? 'Формат: авто' : PROGRAM_STYLE_LABEL[profile.programStyle]}</span>
+            <span className="tk-chip">{LEVEL_LABEL[profile.level]}</span>
+            <span className="tk-chip">{profile.days} дн/тиж</span>
+            <span className="tk-chip">{PLACE_LABEL[profile.place]}</span>
+            {profile.place === 'home' && profile.homeEquipment.map((item) => <span className="tk-chip" key={'equipment-' + item}>{HOME_EQUIPMENT_LABEL[item]}</span>)}
+            <span className="tk-chip">{GOAL_LABEL[profile.goal]}</span>
+            <span className="tk-chip">{(FOCUS[profile.focus] || CUSTOM_FOCUS).label}</span>
+            <span className="tk-chip">{weeks.length} тижнів</span>
+            {profile.priority.map((m) => <span className="tk-chip" key={m}>↑ {MUSCLE[m]}</span>)}
+            {profile.avoid.map((key) => <span className="tk-chip" key={'avoid-' + key}>× {AVOID[key].label}</span>)}
+          </div>
+            <button type="button" className="tw-second" onClick={editProfile}>Змінити анкету</button>
+            {startWeightItems(view).length > 0 && <button type="button" className="tw-second" onClick={() => { setWeightsOpen(true); toTop(); }}>Змінити робочі ваги</button>}
+          </section>
+          <section className="tk-card" aria-label="Навантаження">
+            <h2 className="tk-h">Відновлення та навантаження</h2>
+            <label className="tk-check">
+              <input type="checkbox" checked={profile.fatigue} onChange={(e) => setFatigue(e.target.checked)} />
+              <span>Сон або енергія просіли другий тиждень поспіль — увімкнути запобіжник. Інтенсивні техніки знімаються, з ізоляції йде по одному підходу, база лишається недоторканою.</span>
+            </label>
+            <label className="tk-check">
+              <input type="checkbox" checked={autoAdjust} onChange={(e) => { setAutoAdjust(e.target.checked); if (!e.target.checked) setPendingAdaptation(null); }} />
+              <span><b>Коригувати наступну сесію за журналом.</b> Низька готовність, важкість 9–10 або біль від 4 з 10 зменшують підходи й планову вагу.</span>
+            </label>
+            <div className={'tk-adaptation ' + adaptation.level}><b>Поточне рішення:</b> {adaptation.message}</div>
+          </section>
+          <section className="tk-card" aria-label="Дані">
+            <h2 className="tk-h">Дані на цьому пристрої</h2>
+            <p className="tk-p">Усе зберігається саме, лише в цьому браузері й без шифрування. Копія переносить усіх людей на інший пристрій.</p>
+            <button type="button" className="tw-second" onClick={exportBackup}>Зберегти резервну копію</button>
+            <button type="button" className="tw-second" onClick={() => importRef.current?.click()}>Імпортувати дані</button>
+            {personal && <button type="button" className="tw-second" onClick={showClients}>Перейти до списку клієнтів</button>}
+            <button type="button" className="tk-mini" onClick={() => setPersonal(!personal)}>{personal ? 'Відкрити інструменти тренера для цієї програми' : 'Це моя власна програма'}</button>
+            <button type="button" className="tk-mini tk-danger" onClick={deleteClient}>Видалити {personal ? 'цю програму' : 'цього клієнта'}</button>
+          </section>
+          {importInput}
         <p className="tk-foot">Межі продукту: 14–70 років; автоматичні плани не призначені для вагітності чи післяпологового періоду, реабілітації, остеопорозу або відомих серцево-судинних, метаболічних чи ниркових станів, зокрема контрольованої гіпертензії. Це навчальний локальний прототип, не медична порада і не зашифрована комерційна CRM. Різкий біль, оніміння, біль у грудях, непритомність чи незвична задишка — привід зупинити тренування й звернутися по медичну допомогу.</p>
-      </div>
+          <div className="tk-credit" aria-label="Developed by Ihor Samchenko"><span>developed by</span><strong>Ihor Samchenko</strong></div>
+        </>}
+      </main>
+      <nav className="tw-nav" aria-label="Розділи">{TABS.map(([key, label, path]) => (
+        <button type="button" key={key} aria-current={tab === key ? 'page' : undefined} onClick={() => openTab(key)}>
+          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>{label}</button>
+      ))}</nav>
     </div>
   );
 }

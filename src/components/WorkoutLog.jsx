@@ -1,0 +1,225 @@
+// Запис тренування: по одній вправі на екран, а для тренера після заняття - списком.
+import { useEffect, useRef, useState } from 'react';
+import { Technique } from './Technique.jsx';
+import { isLoadable, progressionSuggestion, restFor, restSec, rirFor, setsFor, tempoFor } from '../engine.js';
+import { uniLabel } from '../data/labels.js';
+import { fillFromPlan, isLogged, loggedCount, parseNumber, showNumber, suggestSet, writeSet } from '../sessionFlow.js';
+
+const unit = (item) => (item.ex.eq === 'dumbbell' ? 'кг/гантель' : 'кг');
+const mediaUrl = (item) => (item.ex.media ? import.meta.env.BASE_URL + item.ex.media.src : null);
+
+// Вага темна, повтори сині, запас помаранчевий - однаково в усіх екранах.
+export function SetValues({ set, item }) {
+  const timed = item.ex.u === 'time';
+  return <span className="tw-values">
+    {set.weight > 0 && <span className="tw-kg">{showNumber(set.weight)}<small>{unit(item)}</small></span>}
+    <span className="tw-reps">{set.weight > 0 ? '× ' : ''}{set.reps}<small>{timed ? 'с' : 'повт.'}</small></span>
+  </span>;
+}
+const Reserve = ({ value }) => (value == null ? null : <span className="tw-rir">запас {value}{value === 5 ? '+' : ''}</span>);
+
+export function PreviousSets({ previous, item }) {
+  if (!previous) return null;
+  return <div className="tk-previous"><b>Минуле тренування · {new Date(previous.at).toLocaleDateString('uk-UA')}{previous.sets.some((set) => set.weight > 0) ? ', ' + unit(item) : ''}</b>
+    {previous.sets.map((set, index) => <span key={index}><SetValues set={set} item={item} /> <Reserve value={set.rir} /></span>)}
+  </div>;
+}
+
+function Stepper({ label, value, onChange, step, max, decimals = 0, kind }) {
+  const move = (sign) => {
+    const now = parseNumber(value, max, 2) ?? 0;
+    onChange(showNumber(Math.min(max, Math.max(0, Math.round((now + sign * step) * 100) / 100))));
+  };
+  return <div className={'tw-step ' + kind}><span className="tw-step-label">{label}</span><div>
+    <button type="button" aria-label={label + ', менше'} onClick={() => move(-1)}>−</button>
+    <input type="text" inputMode={decimals ? 'decimal' : 'numeric'} aria-label={label} value={value} maxLength="7" placeholder="?"
+      onFocus={(e) => e.target.select()} onChange={(e) => onChange(e.target.value)} />
+    <button type="button" aria-label={label + ', більше'} onClick={() => move(1)}>+</button>
+  </div></div>;
+}
+
+function SetEditor({ row, index, start, editing, onSave, onCancel, onClear }) {
+  const [weight, setWeight] = useState(showNumber(start.weight));
+  const [reps, setReps] = useState(showNumber(start.reps));
+  const [error, setError] = useState('');
+  const save = (rir) => {
+    const count = parseNumber(reps, 600), load = weight === '' ? null : parseNumber(weight, 1000, 2);
+    if (!(count > 0)) { setError(row.timed ? 'Впиши, скільки секунд тривав підхід.' : 'Впиши, скільки було повторів.'); return; }
+    if (weight !== '' && load == null) { setError('Перевір вагу: потрібне число.'); return; }
+    onSave({ ...(row.loadable && load != null ? { weight: load } : {}), reps: count, ...(rir == null ? {} : { rir }) });
+  };
+  return <section className="tw-active" aria-label={'Підхід ' + (index + 1)}>
+    <header><b>Підхід {index + 1}</b>{editing && <button type="button" className="tk-mini" onClick={onCancel}>Скасувати</button>}</header>
+    <div className={'tw-steps' + (row.loadable ? '' : ' is-single')}>
+      {row.loadable && <Stepper kind="is-kg" label={'Вага, ' + unit(row.item)} value={weight} onChange={setWeight} step={row.step} max={1000} decimals={2} />}
+      <Stepper kind="is-reps" label={row.timed ? 'Секунди' : 'Повтори'} value={reps} onChange={setReps} step={row.timed ? 5 : 1} max={600} />
+    </div>
+    {row.timed
+      ? <button type="button" className="tk-cta" onClick={() => save(null)}>Записати підхід</button>
+      : <div className="tw-reserve" role="group" aria-label="Повтори в запасі"><b>Скільки ще міг би зробити?</b>
+        <div>{[0, 1, 2, 3, 4, 5].map((value) => <button type="button" key={value} aria-pressed={editing && start.rir === value}
+          aria-label={`Запас ${value}${value === 5 ? ' або більше' : ''}, записати підхід`} onClick={() => save(value)}>{value}{value === 5 ? '+' : ''}</button>)}</div>
+        <small>Натиснеш число, і підхід записано. Щоб виправити, торкнись його рядка.</small></div>}
+    {error && <p className="tw-error" role="alert">{error}</p>}
+    {editing && <button type="button" className="tk-mini tk-danger" onClick={onClear}>Видалити цей підхід</button>}
+  </section>;
+}
+
+function RestTimer({ seconds }) {
+  const [until, setUntil] = useState(0);
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    if (!until) return undefined;
+    const id = setInterval(() => {
+      setNow(Date.now());
+      if (Date.now() >= until) { setUntil(0); navigator.vibrate?.(300); }
+    }, 250);
+    return () => clearInterval(id);
+  }, [until]);
+  const left = until ? Math.max(0, Math.ceil((until - now) / 1000)) : 0;
+  return <button type="button" className="tw-second" onClick={() => { const at = Date.now(); setNow(at); setUntil(until ? 0 : at + seconds * 1000); }}>
+    {until ? `Пауза ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}, стоп` : 'Таймер паузи'}
+  </button>;
+}
+
+const Scale = ({ from, to, value, onChange, label }) => <div className="tw-scale" role="group" aria-label={label}>
+  {Array.from({ length: to - from + 1 }, (_, i) => i + from).map((number) =>
+    <button type="button" key={number} aria-pressed={value === number} onClick={() => onChange(value === number ? '' : number)}>{number}</button>)}
+</div>;
+export { Scale };
+
+export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, onFinishStep }) {
+  const [at, setAt] = useState(start);
+  const [edit, setEdit] = useState(null);
+  const [technique, setTechnique] = useState(false);
+  const active = useRef(null), head = useRef(null);
+  const row = rows[at], { item, heavy } = row;
+  const log = logs[row.id] || {}, sets = log.sets || [];
+  const count = Math.max(row.sets, sets.length);
+  const open = Array.from({ length: row.sets }).findIndex((_, index) => !isLogged(sets[index]));
+  const current = edit ?? open;
+  const last = previous.get(row.id);
+  const hint = progressionSuggestion(log, item, week, plan, heavy);
+  const finished = open < 0;
+  const go = (index) => {
+    setEdit(null); setTechnique(false);
+    if (index >= rows.length) { onFinishStep(); return; }
+    setAt(index);
+    requestAnimationFrame(() => { window.scrollTo(0, 0); head.current?.focus({ preventScroll: true }); });
+  };
+  const save = (value) => {
+    const next = writeSet(sets, current, value, row.sets);
+    onLog(row.id, 'sets', next);
+    if (!log.done && Array.from({ length: row.sets }).every((_, index) => isLogged(next[index]))) onLog(row.id, 'done', true);
+    setEdit(null);
+    requestAnimationFrame(() => active.current?.scrollIntoView({ block: 'center' }));
+  };
+  const clear = () => {
+    onLog(row.id, 'sets', sets.map((set, index) => (index === current ? {} : set)));
+    if (log.done) onLog(row.id, 'done', false);
+    setEdit(null);
+  };
+  const image = mediaUrl(item);
+  return <div className="tw-guided">
+    <nav className="tw-dots" aria-label="Вправи тренування">{rows.map((other, index) => <button type="button" key={other.id}
+      aria-label={`${index + 1}. ${other.item.ex.n}`} aria-current={index === at ? 'step' : undefined}
+      className={loggedCount(logs[other.id]) >= other.sets ? 'is-done' : ''} onClick={() => go(index)}><i /></button>)}</nav>
+    <div className="tw-stage">
+      {image && <img src={image} alt={item.ex.media.alt || item.ex.n} width="1200" height="800" />}
+      <div className="tw-stage-copy">
+        <h2 ref={head} tabIndex={-1}>{item.ex.n}</h2>
+        <dl><div><dt>підходи</dt><dd>{row.sets}</dd></div>
+          <div><dt>{row.timed ? 'тривалість' : 'повтори'}</dt><dd className="is-reps">{row.range}</dd></div>
+          {!row.timed && <div><dt>запас</dt><dd className="is-rir">{rirFor(item, week, plan)}</dd></div>}
+          <div><dt>пауза</dt><dd>{restFor(item, plan, heavy)}</dd></div></dl>
+        <p>{[row.timed ? '' : 'Темп ' + tempoFor(item, week, heavy), uniLabel(item.ex), heavy ? 'важкий блок' : ''].filter(Boolean).join(' · ')}</p>
+      </div>
+    </div>
+    <PreviousSets previous={last} item={item} />
+    <button type="button" className="tk-mini tk-ex-action" aria-expanded={technique} onClick={() => setTechnique(!technique)}>{technique ? 'Згорнути техніку' : 'Техніка'}</button>
+    {technique && <Technique ex={item.ex} />}
+    <ol className="tw-sets">{Array.from({ length: count }, (_, index) => {
+      const set = sets[index];
+      if (index === current) return <li key={index} ref={active}><SetEditor key={`${row.id}:${index}:${edit}`} row={row} index={index} editing={edit != null}
+        start={edit != null && isLogged(set) ? set : { ...suggestSet({ ...row, index, sets, previous: last?.sets }), ...(set || {}) }}
+        onSave={save} onCancel={() => setEdit(null)} onClear={clear} /></li>;
+      if (isLogged(set)) return <li key={index}><button type="button" className="tw-set" onClick={() => setEdit(index)}>
+        <span className="tw-sr">Виправити підхід </span><span className="tw-set-number">{index + 1}</span><SetValues set={set} item={item} /><Reserve value={set.rir} /></button></li>;
+      return <li key={index}><div className="tw-set is-planned"><span className="tw-set-number">{index + 1}</span>
+        <SetValues set={suggestSet({ ...row, index, sets, previous: last?.sets })} item={item} /><span className="tw-plan-word">за планом</span></div></li>;
+    })}</ol>
+    {hint && finished && <p className={log.pain >= 4 ? 'tk-alert' : 'tw-tip'}><strong>Наступний крок:</strong> {hint}</p>}
+    <details className="tw-fold" open={log.pain > 0 || undefined}><summary>Біль або нотатка{log.pain != null ? ` · біль ${log.pain} з 10` : ''}</summary>
+      <div><span className="tk-lbl">Біль під час вправи</span>
+        <Scale label="Біль під час вправи" from={0} to={10} value={log.pain} onChange={(value) => onLog(row.id, 'pain', value)} />
+        <p className="tk-hint">0 немає, від 4 вага не підвищується. Різкий біль означає, що вправу треба зупинити.</p>
+        <label className="tk-lbl">Нотатка до вправи<input className="tw-input" type="text" maxLength="1000" value={log.note ?? ''} onChange={(e) => onLog(row.id, 'note', e.target.value)} /></label></div>
+    </details>
+    <div className="tw-foot"><RestTimer key={row.id} seconds={restSec(restFor(item, plan, heavy))} />
+      <button type="button" className={finished ? 'tk-cta' : 'tw-second'} onClick={() => go(at + 1)}>{at + 1 < rows.length ? 'Далі: ' + rows[at + 1].item.ex.n : 'До підсумку'}</button></div>
+  </div>;
+}
+
+function ListExercise({ row, index, log, previous, plan, week, onLog }) {
+  const { item, heavy } = row;
+  const sets = setsFor(item, week, plan, heavy);
+  const count = Math.max(sets, log.sets?.length || 0);
+  const progression = progressionSuggestion(log, item, week, plan, heavy);
+  const setLog = (at, field, value) => {
+    const next = Array.from({ length: count }, (_, i) => ({ ...(log.sets?.[i] || {}) }));
+    if (value === '') delete next[at][field]; else next[at][field] = value;
+    onLog('sets', next);
+  };
+  const missing = Array.from({ length: sets }).some((_, i) => !isLogged(log.sets?.[i]));
+  return <article className="tk-ex tw-list-ex">
+    <div className="tk-exbody">
+      <h3 className="tk-exname">{index + 1}. {item.ex.n}</h3>
+      <p className="tw-target">План: {sets} × <span className="tw-reps">{row.range}</span>{!row.timed && <> · <span className="tw-rir">запас {rirFor(item, week, plan)}</span></>}{row.load ? <> · <span className="tw-kg">{showNumber(row.load)} {unit(item)}</span></> : ''}</p>
+      <PreviousSets previous={previous} item={item} />
+      <div className={'tk-log tk-exercise-log' + (log.done ? ' is-done' : '')}>
+        <div className="tk-logheading"><button type="button" className="tk-mini" disabled={!missing} onClick={() => onLog('sets', fillFromPlan({ ...row, sets: log.sets, previous: previous?.sets, planned: sets }))}>Підставити вагу й повтори</button>
+          <label className="tk-logdone"><input type="checkbox" checked={!!log.done} onChange={(e) => onLog('done', e.target.checked)} /> Вправу виконано</label></div>
+        {Array.from({ length: count }, (_, at) => <div key={at} className={'tk-set-row' + (isLoadable(item.ex) ? '' : ' tk-set-bodyweight')} role="group" aria-label={'Підхід ' + (at + 1)}>
+          <b className="tk-set-number"><span>Підхід</span> {at + 1}</b>
+          {isLoadable(item.ex) && <label className="tk-logfield is-kg">{unit(item)}<input type="number" min="0" step="0.1" value={log.sets?.[at]?.weight ?? ''} onChange={(e) => setLog(at, 'weight', e.target.value)} /></label>}
+          <label className="tk-logfield is-reps">{row.timed ? 'сек' : 'повт.'}<input type="number" min="0" step="1" value={log.sets?.[at]?.reps ?? ''} onChange={(e) => setLog(at, 'reps', e.target.value)} /></label>
+          {!row.timed && <label className="tk-logfield is-rir">запас<input type="number" min="0" max="10" step="1" value={log.sets?.[at]?.rir ?? ''} onChange={(e) => setLog(at, 'rir', e.target.value)} /></label>}
+        </div>)}
+        <div className="tk-log-notes"><label className="tk-logfield">Біль 0–10
+          <input type="number" min="0" max="10" step="1" value={log.pain ?? ''} onChange={(e) => onLog('pain', e.target.value)} /></label>
+        <label className="tk-logfield tk-note-field">Нотатка
+          <input type="text" maxLength="1000" value={log.note ?? ''} onChange={(e) => onLog('note', e.target.value)} /></label></div>
+      </div>
+      {progression && <p className="tk-hint"><b>Наступний крок:</b> {progression}</p>}
+    </div>
+  </article>;
+}
+
+export function ListLog({ rows, logs, previous, plan, week, onLog }) {
+  const done = rows.filter((row) => logs[row.id]?.done).length;
+  return <>
+    <p className="tk-p">Кнопка «Підставити вагу й повтори» бере числа з плану й минулого разу. Запас упиши сам: від нього залежить порада щодо ваги.</p>
+    <div className="tk-journal-progress"><span><b>{done}/{rows.length}</b> вправ виконано</span><span>Зберігається саме</span></div>
+    {rows.map((row, index) => <ListExercise key={row.id} row={row} index={index} log={logs[row.id] || {}} previous={previous.get(row.id)} plan={plan} week={week} onLog={(field, value) => onLog(row.id, field, value)} />)}
+  </>;
+}
+
+export function SessionSummary({ rows, logs, plan, week, session, progress, reopened, onSession, onFinish }) {
+  return <section className="tk-card tw-summary" aria-labelledby="summary-title">
+    <h2 className="tk-h" id="summary-title">Підсумок тренування</h2>
+    <p className={progress.logged < progress.planned ? 'tk-alert' : 'tw-tip'}>{progress.logged < progress.planned
+      ? `Записано ${progress.logged} з ${progress.planned} підходів. Можна дописати або завершити так: виправити вийде й потім.`
+      : `Записано всі підходи: ${progress.logged}.`}</p>
+    <div className="tk-field"><span className="tk-lbl">Готовність до сесії</span>
+      <Scale label="Готовність до сесії" from={1} to={5} value={session.readiness} onChange={(value) => onSession('readiness', value)} />
+      <p className="tk-hint">1 погано відновився, 5 повний сил</p></div>
+    <div className="tk-field"><span className="tk-lbl">Наскільки важким було тренування</span>
+      <Scale label="Важкість тренування" from={0} to={10} value={session.sessionRpe} onChange={(value) => onSession('sessionRpe', value)} />
+      <p className="tk-hint">0 зовсім легко, 10 максимум</p></div>
+    <label className="tk-lbl">Нотатка про тренування<input className="tw-input" type="text" maxLength="1000" value={session.note ?? ''} onChange={(e) => onSession('note', e.target.value)} /></label>
+    {progress.logged > 0 && <details className="tw-fold"><summary>Що робити наступного разу</summary><ul className="tw-next">
+      {rows.map((row) => <li key={row.id}><b>{row.item.ex.n}</b><span>{progressionSuggestion(logs[row.id], row.item, week, plan, row.heavy) || 'Немає поради: підходи не дописано або вправа на час.'}</span></li>)}
+    </ul></details>}
+    <button type="button" className="tk-cta" onClick={onFinish}>{reopened ? 'Зберегти зміни' : 'Завершити та зберегти сесію'}</button>
+  </section>;
+}

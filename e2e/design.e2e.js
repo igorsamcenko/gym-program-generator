@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { createProgram, openTab } from './helpers.js';
 
 for (const theme of ['dark', 'light']) {
   test(theme + ': readable journal preserves individual sets and fits the viewport', async ({ page }, testInfo) => {
@@ -12,27 +13,14 @@ for (const theme of ['dark', 'light']) {
     await expect(page.getByRole('button', { name: 'Імпортувати резервну копію' })).toBeVisible();
     await page.locator('.tk-import summary').click();
     await page.screenshot({ path: testInfo.outputPath(theme + '-form.png'), fullPage: false });
-    await page.locator('#tk-age').fill('39');
-    await page.locator('#tk-age').press('Enter');
-    for (const [group, answer] of [
-      ['Регулярна активність', 'Так'], ['Симптоми', 'Ні'],
-      ['Відомі захворювання', 'Ні'], ['Запланована інтенсивність', 'Помірна'],
-      ['Тривалість сесії', '75 хв'],
-    ]) {
-      await page.getByRole('group', { name: group, exact: true }).getByRole('button', { name: answer, exact: true }).click();
-    }
-    await page.getByRole('button', { name: 'Скласти програму', exact: true }).click();
+    await createProgram(page);
+    await page.screenshot({ path: testInfo.outputPath(theme + '-today.png') });
+    await openTab(page, 'Програма');
     const exercise = page.locator('.tk-ex').first();
     await expect(page.getByRole('heading', { name: 'Тренувальна програма', exact: true })).toBeVisible();
-    await expect(page.getByLabel('Ім’я або код клієнта')).toBeHidden();
-    await page.getByText('Робоче місце тренера', { exact: true }).click();
-    await expect(page.getByLabel('Ім’я або код клієнта')).toBeVisible();
     await expect(page.getByText('Програма готова', { exact: true })).toBeVisible();
-    await page.locator('.tk-action-menu > summary').click();
-    await expect(page.getByRole('button', { name: 'Створити інший варіант', exact: true })).toBeVisible();
-    await page.locator('.tk-action-menu > summary').click();
+    await expect(page.getByRole('button', { name: 'Інший варіант', exact: true })).toBeVisible();
     await expect(exercise.locator('input:visible')).toHaveCount(0);
-    await expect(page.locator('.tk-session-log')).toBeHidden();
     await expect(page.getByRole('button', { name: 'Завершити та зберегти сесію', exact: true })).toBeHidden();
     await exercise.getByRole('button', { name: 'Редагувати призначення', exact: true }).click();
     await expect(exercise.getByLabel('Орієнтир ваги', { exact: true })).toBeHidden();
@@ -41,7 +29,11 @@ for (const theme of ['dark', 'light']) {
     await expect(exercise.locator('.tk-planned-load')).toBeVisible();
     await expect(exercise.locator('input:visible')).toHaveCount(0);
     await exercise.screenshot({ path: testInfo.outputPath(theme + '-instructor.png') });
-    await page.getByRole('button', { name: 'Відкрити журнал', exact: true }).click();
+    const openJournal = async () => {
+      await openTab(page, 'Сьогодні');
+      await page.getByRole('button', { name: 'Внести списком', exact: true }).click();
+    };
+    await openJournal();
     const rows = exercise.locator('.tk-set-row');
     await expect(rows.nth(1)).toBeVisible();
     const first = rows.nth(0).locator('input');
@@ -55,10 +47,11 @@ for (const theme of ['dark', 'light']) {
     await exercise.getByLabel('Нотатка', { exact: true }).fill('Контроль техніки');
     await exercise.getByLabel('Вправу виконано').check();
     await expect(page.locator('.tk-journal-progress')).toContainText('1/');
-    await page.getByRole('button', { name: 'Сховати журнал', exact: true }).click();
+    await page.getByRole('button', { name: 'Вийти з журналу', exact: true }).click();
     await expect(rows).toHaveCount(0);
+    await openTab(page, 'Програма');
     await expect(exercise.locator('.tk-planned-load')).toBeVisible();
-    await page.getByRole('button', { name: 'Відкрити журнал', exact: true }).click();
+    await openJournal();
     await expect(first.nth(0)).toHaveValue('32.5');
     await expect(exercise.getByLabel('Нотатка', { exact: true })).toHaveValue('Контроль техніки');
     await expect.poll(() => page.evaluate(async () => {
@@ -73,7 +66,7 @@ for (const theme of ['dark', 'light']) {
     })).toBe(true);
     await page.reload();
     await expect(page.locator('.tk-exercise-log')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Відкрити журнал', exact: true }).click();
+    await openJournal();
     await expect(first.nth(0)).toHaveValue('32.5');
     await expect(first.nth(2)).toHaveValue('0');
     await expect(second.nth(0)).toHaveValue('30');

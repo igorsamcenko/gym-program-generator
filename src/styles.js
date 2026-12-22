@@ -1,4 +1,5 @@
 import trainingCss from './training.css?inline';
+import workspaceCss from './workspace.css?inline';
 export const CSS = `
 .tk{--input:#F4F6F8;--input-line:#7D8994;--placeholder:#56626D;--ink:#14181A;--surf:#E9EDEA;--card:#FFF;--card-glass:rgba(255,255,255,.93);--card-dense:rgba(255,255,255,.96);--card-mobile:rgba(255,255,255,.96);--steel:#55615D;--line:#D3D9D5;--deep:#2E2A72;--link:#2E2A72;--dl:#2FA090;--hot:#B4402F;
  --bar:#14181A;--bar-glass:rgba(20,24,26,.72);--bar-mobile:rgba(20,24,26,.94);--bar-text:#EDF0EE;--bar-muted:#A4B1AC;--glass-line:rgba(255,255,255,.12);--alert:#FBEFEC;--alert-line:#E6C3B9;
@@ -473,4 +474,5 @@ export const CSS = `
 
 @media (prefers-reduced-motion:reduce){.tk-wk span{transition:none;}}
 ${trainingCss}
+${workspaceCss}
 `;
