@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { completeForm } from './helpers.js';
 
 test('Особиста анкета імпортує вибрані поля тільки після підтвердження', async ({ page }) => {
   await page.goto('./');
@@ -14,6 +15,8 @@ test('Особиста анкета імпортує вибрані поля т�
 test('Бічна планка має нерухому позу й збільшення', async ({ page }) => {
   await page.goto('./');
   await page.getByText('Для себе', { exact: true }).click();
+  await completeForm(page);
+  await page.getByRole('button', { name: 'Ціль', exact: true }).click();
   await page.locator('.tk-library summary').click();
   await page.getByLabel('Пошук вправи').fill('бічна планка');
   await page.locator('.tk-catalog button').click();
