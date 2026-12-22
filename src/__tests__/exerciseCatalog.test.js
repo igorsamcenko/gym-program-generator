@@ -8,7 +8,7 @@ const ADDED_IDS = [
   'decline_pushup', 'db_overhead_ext', 'band_overhead_ext', 'bw_skull',
   'bw_sl_rdl', 'db_hip_thrust', 'db_seated_calf', 'band_straight_arm',
   'incline_db_curl', 'bb_incline', 'pec_deck', 'machine_lat_raise',
-  'seated_leg_curl', 'standing_calf', 'preacher_curl', 'machine_pullover',
+  'seated_leg_curl', 'standing_calf', 'preacher_curl',
   't_bar_row', 'slider_rollout', 'pistol_box',
   'elevated_pike', 'trap_bar_deadlift',
 ];
@@ -64,8 +64,8 @@ describe('каталог додаткових вправ', () => {
       expect(isExerciseAllowed(byId(id), { ...home, homeEquipment: ['band', 'lowbar', 'pullupbar'] })).toBe(true);
     }
   });
-  it('містить 119 унікальних вправ і всі 21 новий запис', () => {
-    expect(EX).toHaveLength(119);
+  it('містить 121 унікальну вправу і всі 20 доданих раніше записів', () => {
+    expect(EX).toHaveLength(121);
     expect(new Set(EX.map((exercise) => exercise.id)).size).toBe(EX.length);
     ADDED_IDS.forEach((id) => expect(EX.some((exercise) => exercise.id === id), id).toBe(true));
     expect(EX.some((exercise) => exercise.id === 'sissy_squat')).toBe(false);
@@ -93,12 +93,10 @@ describe('каталог додаткових вправ', () => {
       .toBe('exercise-media/incline-fly-v2.webp');
     expect(EX.find((exercise) => exercise.id === 'db_row').media.src)
       .toBe('exercise-media/db-row-v2.webp');
-    expect(EX.find((exercise) => exercise.id === 'machine_pullover').media.src)
-      .toBe('exercise-media/machine-pullover-v2.webp');
     expect(EX.find((exercise) => exercise.id === 'dead_bug').media.src)
       .toBe('exercise-media/dead-bug-v2.webp');
-    expect(EX.find((exercise) => exercise.id === 'band_calf').media.src)
-      .toBe('exercise-media/band-calf-thigh.webp');
+    expect(EX.find((exercise) => exercise.id === 'band_leg_ext').media.src)
+      .toBe('exercise-media/band-leg-ext-chair.webp');
     expect(EX.find((exercise) => exercise.id === 'band_straight_arm').media.src)
       .toBe('exercise-media/band-straight-arm-v2.webp');
     expect(EX.find((exercise) => exercise.id === 'db_pullover').media.src)

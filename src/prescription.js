@@ -74,7 +74,7 @@ function loadFor(item, week, heavy, anchors, plan) {
   return e1rm == null ? null : roundToStep(e1rm * repMatchedPct * deloadFactor * adaptationFactor, step);
 }
 // вправи, для яких має сенс вести робочу вагу
-const isLoadable = (ex) => ['barbell', 'dumbbell', 'machine', 'cable', 'dipstation'].includes(ex.eq);
+const isLoadable = (ex) => !ex.noLoad && ['barbell', 'dumbbell', 'machine', 'cable', 'dipstation'].includes(ex.eq);
 
 const REPS = {
   strength: { comp: '3–6', iso: '8–12' },
