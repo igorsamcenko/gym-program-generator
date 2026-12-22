@@ -185,6 +185,20 @@ test('записи клієнта лишаються після перемика
   await expect(page.getByRole('heading', { name: '1 завершених тренувань' })).toBeVisible();
 });
 
+test('перший запуск порожній: без чужих людей, програм і записів', async ({ page }) => {
+  await expect(page.getByRole('heading', { name: 'Для кого складаємо програму?' })).toBeVisible();
+  await expect(page.locator('#tk-age')).toHaveValue('');
+  await expect(page.getByLabel('Ім’я або код клієнта')).toHaveValue('');
+  await expect(page.locator('.tw-client')).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Розділи', exact: true })).toHaveCount(0);
+  await expect.poll(async () => (await savedState(page))?.clients).toEqual([]);
+  expect(await savedState(page)).toMatchObject({ built: false, clientName: '', history: [], journal: {}, anchors: {} });
+  // Перша створена людина - єдина у списку.
+  await createProgram(page, { name: 'Мій перший клієнт' });
+  await page.getByRole('button', { name: 'Усі клієнти' }).click();
+  await expect(page.locator('.tw-client b')).toHaveText(['Мій перший клієнт']);
+});
+
 test('дані старого формату відкриваються без втрат', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL });
   try {
@@ -197,7 +211,7 @@ test('дані старого формату відкриваються без �
       clients: [{ id: 'a', name: 'Клієнт А', savedAt: '2026-12-01T11:00:00.000Z', state: person(30, 8) }, { id: 'b', name: 'Клієнт Б', savedAt: '2026-12-01T11:00:00.000Z', state: person(45, 10) }] });
     await page.addInitScript((value) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('tk-state', value); sessionStorage.setItem('seeded', '1'); } }, legacy);
     await page.goto('./');
-    await expect(page.locator('.tw-client')).toHaveCount(2);
+    await expect(page.locator('.tw-client b')).toHaveText(['Клієнт А', 'Клієнт Б']);
     for (const name of ['Клієнт А', 'Клієнт Б']) {
       await openClient(page, name);
       await openTab(page, 'Прогрес');
