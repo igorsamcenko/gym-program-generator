@@ -117,6 +117,20 @@ test('пояснює запас повторів одним дотиком і н
   await expect(page.getByRole('button', { name: 'Виправити підхід 1' })).toContainText('запас 2');
 });
 
+test('показує ціль запасу перед питанням і дає записати інше число', async ({ page }) => {
+  await createProgram(page);
+  await page.getByRole('button', { name: 'Почати тренування' }).click();
+  const target = Number(await page.locator('.tw-stage dd.is-rir').innerText());
+  await expect(page.locator('.tw-goal')).toContainText(`запас ${target}`);
+  await expect(page.locator('.tw-reserve button.is-goal')).toHaveCount(1);
+  await expect(page.locator('.tw-reserve button.is-goal')).toHaveAccessibleName(`Запас ${target}, записати підхід (ціль)`);
+  const goal = await page.locator('.tw-goal').boundingBox(), question = await page.locator('.tw-reserve').boundingBox();
+  expect(goal.y).toBeLessThan(question.y);
+  await page.getByRole('textbox', { name: /^Вага, / }).fill('20');
+  await page.getByRole('button', { name: 'Запас 0, записати підхід' }).click();
+  await expect(page.getByRole('button', { name: 'Виправити підхід 1' })).toContainText('запас 0');
+});
+
 test('прив’язує корекцію до фактично розпочатої сесії та скасовує з джерелом', async ({ page }) => {
   await createProgram(page);
   await pick(page, 'Готовність до сесії', '2');

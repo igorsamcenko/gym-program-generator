@@ -5,7 +5,7 @@ import { Technique } from './Technique.jsx';
 import ReserveHelp, { ReserveText } from './ReserveHelp.jsx';
 import { isLoadable, progressionSuggestion, restFor, restSec, rirFor, setsFor, tempoFor } from '../engine.js';
 import { uniLabel } from '../data/labels.js';
-import { fillFromPlan, isLogged, loggedCount, parseNumber, showNumber, suggestSet, writeSet } from '../sessionFlow.js';
+import { fillFromPlan, isLogged, loggedCount, parseNumber, reserveGoal, showNumber, suggestSet, writeSet } from '../sessionFlow.js';
 
 const unit = (item) => (item.ex.eq === 'dumbbell' ? 'кг/гантель' : 'кг');
 
@@ -39,7 +39,7 @@ function Stepper({ label, value, onChange, step, max, decimals = 0, kind }) {
   </div></div>;
 }
 
-function SetEditor({ row, index, start, editing, onSave, onCancel, onClear }) {
+function SetEditor({ row, target, index, start, editing, onSave, onCancel, onClear }) {
   const [weight, setWeight] = useState(showNumber(start.weight));
   const [reps, setReps] = useState(showNumber(start.reps));
   const [error, setError] = useState('');
@@ -51,6 +51,7 @@ function SetEditor({ row, index, start, editing, onSave, onCancel, onClear }) {
   };
   return <section className="tw-active" aria-label={'Підхід ' + (index + 1)}>
     <header><b>Підхід {index + 1}</b>{editing && <button type="button" className="tk-mini" onClick={onCancel}>Скасувати</button>}</header>
+    {!row.timed && <p className="tw-goal"><b>Ціль: повтори {row.range}, <span>запас {target}</span></b>{reserveGoal(target)}</p>}
     <div className={'tw-steps' + (row.loadable ? '' : ' is-single')}>
       {row.loadable && <Stepper kind="is-kg" label={'Вага, ' + unit(row.item)} value={weight} onChange={setWeight} step={row.step} max={1000} decimals={2} />}
       <Stepper kind="is-reps" label={row.timed ? 'Секунди' : 'Повтори'} value={reps} onChange={setReps} step={row.timed ? 5 : 1} max={600} />
@@ -59,8 +60,9 @@ function SetEditor({ row, index, start, editing, onSave, onCancel, onClear }) {
       ? <button type="button" className="tk-cta" onClick={() => save(null)}>Записати підхід</button>
       : <div className="tw-reserve" role="group" aria-label="Повтори в запасі"><ReserveHelp label="Скільки ще міг би зробити?" />
         <div>{[0, 1, 2, 3, 4, 5].map((value) => <button type="button" key={value} aria-pressed={editing && start.rir === value}
-          aria-label={`Запас ${value}${value === 5 ? ' або більше' : ''}, записати підхід`} onClick={() => save(value)}>{value}{value === 5 ? '+' : ''}</button>)}</div>
-        <small>Натиснеш число, і підхід записано. Щоб виправити, торкнись його рядка.</small></div>}
+          className={value === Math.min(target, 5) ? 'is-goal' : undefined}
+          aria-label={`Запас ${value}${value === 5 ? ' або більше' : ''}, записати підхід${value === Math.min(target, 5) ? ' (ціль)' : ''}`} onClick={() => save(value)}>{value}{value === 5 ? '+' : ''}{value === Math.min(target, 5) && <i>ціль</i>}</button>)}</div>
+        <small>Вийшло не за ціллю? Познач, як було насправді: від цього залежить порада на наступний раз. Натиснеш число, і підхід записано. Щоб виправити, торкнись його рядка.</small></div>}
     {error && <p className="tw-error" role="alert">{error}</p>}
     {editing && <button type="button" className="tk-mini tk-danger" onClick={onClear}>Видалити цей підхід</button>}
   </section>;
@@ -139,7 +141,7 @@ export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, 
     {technique && <Technique ex={item.ex} />}
     <ol className="tw-sets">{Array.from({ length: count }, (_, index) => {
       const set = sets[index];
-      if (index === current) return <li key={index} ref={active}><SetEditor key={`${row.id}:${index}:${edit}`} row={row} index={index} editing={edit != null}
+      if (index === current) return <li key={index} ref={active}><SetEditor key={`${row.id}:${index}:${edit}`} row={row} target={rirFor(item, week, plan)} index={index} editing={edit != null}
         start={edit != null && isLogged(set) ? set : { ...suggestSet({ ...row, index, sets, previous: last?.sets }), ...(set || {}) }}
         onSave={save} onCancel={() => setEdit(null)} onClear={clear} /></li>;
       if (isLogged(set)) return <li key={index}><button type="button" className="tw-set" onClick={() => setEdit(index)}>

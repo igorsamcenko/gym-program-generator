@@ -145,7 +145,12 @@ button.tw-set{cursor:pointer}
 .tw-reserve{display:grid;gap:8px}
 .tw-reserve>div{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 .tw-reserve button{font:inherit;font-size:21px;font-weight:800;min-height:58px;border:2px solid transparent;border-radius:12px;background:var(--rsb);color:var(--rs);cursor:pointer;padding:0}
-.tw-reserve button[aria-pressed="true"]{border-color:var(--rs)}
+.tw-reserve button.is-goal{border-color:var(--rs);line-height:1.1}
+.tw-reserve button i{display:block;font-size:12px;font-style:normal;font-weight:700}
+.tw-reserve button[aria-pressed="true"]{background:var(--rs);color:var(--card)}
+.tk .tw-goal{margin:0;font-size:15px;line-height:1.4;color:var(--ink)}
+.tw-goal b{display:block;font-size:16px}
+.tw-goal b span{color:var(--rs);white-space:nowrap}
 .tw-reserve small{font-size:14px;color:var(--steel)}
 .tk .tw-guided>.tw-foot{position:sticky;bottom:0;margin:0 -12px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);z-index:3}
 .tw-guided>.tw-foot>*{overflow:hidden;text-overflow:ellipsis}

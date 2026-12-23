@@ -1,11 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ReserveHelp from '../components/ReserveHelp.jsx';
-import { GOAL_GUIDANCE, PROGRESSION, buildPlan } from '../engine.js';
+import { GuidedLog } from '../components/WorkoutLog.jsx';
+import { GOAL_GUIDANCE, PROGRESSION, buildPlan, rirFor } from '../engine.js';
+import { reserveGoal, sessionPrescription } from '../sessionFlow.js';
 import { programTextLines } from '../exportProgram.js';
 
 const profile = (level, goal) => ({ age: 30, sex: 'm', level, goal, days: 3, place: 'gym', timeCap: 90, focus: 'balanced', priority: [], avoid: [], balance: 'steady' });
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('пояснення запасу повторів', () => {
   it('дає повну назву, приклад, нуль і спосіб прикинути', () => {
@@ -19,6 +23,31 @@ describe('пояснення запасу повторів', () => {
       plan.weeks.forEach((week) => expect(week.tag + ' ' + week.note).not.toContain('RIR'));
     }
     expect(Object.values({ ...GOAL_GUIDANCE, ...PROGRESSION }).join(' ')).not.toContain('RIR');
+  });
+
+  it('ціль на екрані запису збігається з планом у кожному тижні', () => {
+    vi.stubGlobal('window', {});
+    for (const level of ['beg', 'int', 'adv']) for (const goal of ['hyper', 'strength', 'fatloss', 'health']) {
+      const plan = buildPlan(profile(level, goal));
+      plan.weeks.forEach((week, weekIndex) => {
+        const rows = sessionPrescription({ view: plan, weekIndex, day: 0, anchors: {} });
+        rows.forEach((row, start) => {
+          const html = renderToStaticMarkup(createElement(GuidedLog, { rows, logs: {}, previous: new Map(), plan, week, start, onLog() {}, onFinishStep() {} }));
+          if (row.timed) { expect(html).not.toContain('tw-goal'); return; }
+          const target = rirFor(row.item, week, plan);
+          expect(html).toContain(`Ціль: повтори ${row.range}, <span>запас ${target}</span>`);
+          expect(html.match(/is-goal/g)).toHaveLength(1);
+          expect(html).toContain(`Запас ${target}, записати підхід (ціль)`);
+        });
+      });
+    }
+  });
+
+  it('ціль словами правильна для нуля, одного й кількох повторів', () => {
+    expect(reserveGoal(0)).toContain('вже не вийде');
+    expect(reserveGoal(1)).toContain('ще 1 повтор.');
+    expect(reserveGoal(3)).toContain('ще 3 повтори.');
+    expect(reserveGoal(5)).toContain('ще 5 повторів.');
   });
 
   it('текст для копіювання пояснює запас один раз на початку', () => {
