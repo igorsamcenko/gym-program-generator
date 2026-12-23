@@ -1,12 +1,12 @@
 // Запис тренування: по одній вправі на екран, а для тренера після заняття - списком.
 import { useEffect, useRef, useState } from 'react';
+import { ExerciseStage } from './ExerciseStage.jsx';
 import { Technique } from './Technique.jsx';
 import { isLoadable, progressionSuggestion, restFor, restSec, rirFor, setsFor, tempoFor } from '../engine.js';
 import { uniLabel } from '../data/labels.js';
 import { fillFromPlan, isLogged, loggedCount, parseNumber, showNumber, suggestSet, writeSet } from '../sessionFlow.js';
 
 const unit = (item) => (item.ex.eq === 'dumbbell' ? 'кг/гантель' : 'кг');
-const mediaUrl = (item) => (item.ex.media ? import.meta.env.BASE_URL + item.ex.media.src : null);
 
 // Вага темна, повтори сині, запас помаранчевий - однаково в усіх екранах.
 export function SetValues({ set, item }) {
@@ -119,22 +119,18 @@ export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, 
     if (log.done) onLog(row.id, 'done', false);
     setEdit(null);
   };
-  const image = mediaUrl(item);
   return <div className="tw-guided">
     <nav className="tw-dots" aria-label="Вправи тренування">{rows.map((other, index) => <button type="button" key={other.id}
       aria-label={`${index + 1}. ${other.item.ex.n}`} aria-current={index === at ? 'step' : undefined}
       className={loggedCount(logs[other.id]) >= other.sets ? 'is-done' : ''} onClick={() => go(index)}><i /></button>)}</nav>
-    <div className="tw-stage">
-      {image && <img src={image} alt={item.ex.media.alt || item.ex.n} width="1200" height="800" />}
-      <div className="tw-stage-copy">
-        <h2 ref={head} tabIndex={-1}>{item.ex.n}</h2>
-        <dl><div><dt>підходи</dt><dd>{row.sets}</dd></div>
-          <div><dt>{row.timed ? 'тривалість' : 'повтори'}</dt><dd className="is-reps">{row.range}</dd></div>
-          {!row.timed && <div><dt>запас</dt><dd className="is-rir">{rirFor(item, week, plan)}</dd></div>}
-          <div><dt>пауза</dt><dd>{restFor(item, plan, heavy)}</dd></div></dl>
-        <p>{[row.timed ? '' : 'Темп ' + tempoFor(item, week, heavy), uniLabel(item.ex), heavy ? 'важкий блок' : ''].filter(Boolean).join(' · ')}</p>
-      </div>
-    </div>
+    <ExerciseStage key={item.ex.id} media={item.ex.media} alt={item.ex.media?.alt || item.ex.n}>
+      <h2 ref={head} tabIndex={-1}>{item.ex.n}</h2>
+      <dl><div><dt>підходи</dt><dd>{row.sets}</dd></div>
+        <div><dt>{row.timed ? 'тривалість' : 'повтори'}</dt><dd className="is-reps">{row.range}</dd></div>
+        {!row.timed && <div><dt>запас</dt><dd className="is-rir">{rirFor(item, week, plan)}</dd></div>}
+        <div><dt>пауза</dt><dd>{restFor(item, plan, heavy)}</dd></div></dl>
+      <p>{[row.timed ? '' : 'Темп ' + tempoFor(item, week, heavy), uniLabel(item.ex), heavy ? 'важкий блок' : ''].filter(Boolean).join(' · ')}</p>
+    </ExerciseStage>
     <PreviousSets previous={last} item={item} />
     <button type="button" className="tk-mini tk-ex-action" aria-expanded={technique} onClick={() => setTechnique(!technique)}>{technique ? 'Згорнути техніку' : 'Техніка'}</button>
     {technique && <Technique ex={item.ex} />}

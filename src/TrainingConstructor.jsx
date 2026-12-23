@@ -14,6 +14,7 @@ import StartWeights from './components/StartWeights.jsx';
 import { ReportInbox, ReportPanel } from './components/Report.jsx';
 import { GuidedLog, ListLog, Scale, SessionSummary } from './components/WorkoutLog.jsx';
 import { useState, useMemo, useEffect, useRef, Component } from "react";
+import { ExerciseStage } from './components/ExerciseStage.jsx';
 import { TechniqueImage, Technique, ExerciseLibrary } from './components/Technique.jsx';
 import { NutritionImport } from './components/NutritionImport.jsx';
 import { isTrainingBackup } from './nutrition.js';
@@ -1104,11 +1105,10 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           {reviewNote !== 'Програма готова' && <div className="tk-alert"><b>{reviewNote}</b><button type="button" className="tk-mini" onClick={() => openTab('program')}>Що саме перевірити</button></div>}
           {adaptationNote}
           {first && <section className="tk-card tw-hero" id="current-workout" aria-label="Тренування дня">
-            <div className="tw-stage">
-              {first.ex.media && <img src={import.meta.env.BASE_URL + first.ex.media.src} alt={'Перша вправа: ' + first.ex.n} width="1200" height="800" />}
-              <div className="tw-stage-copy"><h2>{view.days[day].name}</h2>
-                <p>{view.days[day].items.length} вправ, {progress.planned} підходів, близько {mins} хв</p></div>
-            </div>
+            <ExerciseStage key={first.ex.id} media={first.ex.media} alt={'Перша вправа: ' + first.ex.n}>
+              <h2>{view.days[day].name}</h2>
+              <p>{view.days[day].items.length} вправ, {progress.planned} підходів, близько {mins} хв</p>
+            </ExerciseStage>
             <div className="tw-hero-body">
               {saved ? <p className="tw-tip">Тренування записано. Його можна відкрити й виправити.</p> : <div>
                 <span className="tk-lbl">Готовність сьогодні</span>

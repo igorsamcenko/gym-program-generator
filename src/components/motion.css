@@ -2,3 +2,14 @@
 .tk-motion video{display:block;width:100%;height:auto;aspect-ratio:3/4}
 .tk-motion p{padding:24px 16px;text-align:center}
 .tk-photo-dialog .tk-motion{max-width:min(100%,calc((96dvh - 180px)*.75))}
+.tw-stage.is-moving{display:flex;align-items:center}
+.tw-stage.is-moving .tw-stage-media{position:relative;flex:none;width:46%;max-width:200px;aspect-ratio:3/4;overflow:hidden;background:#000}
+.tk .tw-stage.is-moving img{width:200%;height:100%;max-width:none;aspect-ratio:auto;object-fit:contain;object-position:left}
+.tk .tw-stage-media button{position:absolute;inset:0;display:block;width:100%;height:100%;margin:0;padding:0;border:0;border-radius:0;background:none;cursor:pointer}
+.tk .tw-stage-media button:focus-visible{outline:3px solid #9cc4ff;outline-offset:-3px}
+.tw-stage-media video{display:block;width:100%;height:100%;background:#000;opacity:0}
+.tw-stage-media video.is-ready{opacity:1}
+.tw-stage.is-moving .tw-stage-copy{flex:1;min-width:0;padding:14px 14px 14px 10px}
+.tw-stage.is-moving h2{font-size:21px;overflow-wrap:break-word}
+.tw-stage.is-moving dl{display:grid;grid-template-columns:auto auto;justify-content:start;gap:8px 18px}
+@media(min-width:681px){.tw-stage.is-moving .tw-stage-media{width:200px}.tw-hero .tw-stage.is-moving .tw-stage-media{width:128px;margin-right:24px}.tw-stage.is-moving .tw-stage-copy{padding:16px 24px}}
