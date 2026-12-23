@@ -282,8 +282,8 @@ function VolumePanel({ plan, week }) {
             <div className="tk-volrow" key={k}>
               <span>{MUSCLE[k]}</span>
               <span className="tk-track"><span className={'tk-fill ' + cls} style={{ width: Math.min(100, (v / (hi * 1.25)) * 100) + '%' }} /></span>
-              <span className="tk-volnum"><b>{direct[k] || 0} прямих · {v} разом</b><small>Орієнтир у найважчий тиждень {lo}-{hi}</small></span>
-              {v > 0 && fr < 2 && <span className="tk-split" style={{ color: 'var(--hot)' }}>разів на тиждень: {fr}. Перевір, чи вдається якісно зробити всі підходи; з другим днем їх зручніше розподілити</span>}
+              <span className="tk-volnum"><b>{direct[k] || 0} {plural(direct[k] || 0, 'прямий', 'прямі', 'прямих')} · {v} разом</b><small>Орієнтир у найважчий тиждень {lo}-{hi}</small></span>
+              {v > 0 && fr < 2 && <span className="tk-split" style={{ color: 'var(--hot)' }}>{fr === 1 ? 'Ця група працює лише раз на тиждень' : 'Ця група працює рідше, ніж двічі на тиждень'}. Перевір, чи вдається якісно зробити всі підходи: якщо додати другий день, їх буде зручніше розподілити.</span>}
               {parts.length > 0 && <span className="tk-split">{parts.map(([rg, n]) => (REGION[rg].split(' · ')[1] || REGION[rg]) + ' ' + n).join(' · ')}</span>}
             </div>
           );
@@ -300,7 +300,7 @@ function VolumePanel({ plan, week }) {
       )}
       {Object.keys(plan.volumeBelowFloor || {}).length > 0 && (
         <p className="tk-hint" style={{ color: 'var(--hot)' }}>
-          Підходів менше, ніж радить орієнтир: {Object.entries(plan.volumeBelowFloor).map(([muscle, value]) => MUSCLE[muscle] + ' ' + value.value + '/' + value.lo).join(', ')}.
+          Підходів менше, ніж радить орієнтир: {Object.entries(plan.volumeBelowFloor).map(([muscle, value]) => MUSCLE[muscle] + ' ' + value.value + ' із ' + value.lo).join(', ')}.
           Причина в доступних вправах, розкладі або обмеженні часу.
         </p>
       )}
