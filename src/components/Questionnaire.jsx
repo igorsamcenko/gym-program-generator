@@ -278,6 +278,18 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
       </div>
 
       <div className="tk-field">
+        <HelpLabel label="Формат тренувань">Фулбоді навантажує основні групи в кожній сесії. Спліт розподіляє їх між окремими днями. Автоматичний режим обирає формат за кількістю тренувань. Групи на кожен день можна обрати й самостійно, нижче в «Розкладці днів».</HelpLabel>
+        <OptRow ariaLabel="Формат тренувань" options={[
+          ['auto', PROGRAM_STYLE_LABEL.auto],
+          ...(p.days <= 4 ? [['fullbody', PROGRAM_STYLE_LABEL.fullbody]] : []),
+          ...(p.days >= 3 ? [['split', PROGRAM_STYLE_LABEL.split]] : []),
+        ]} value={p.mode === 'custom' ? '' : p.programStyle} onChange={(programStyle) => set({ mode: 'auto', programStyle })} />
+        <div className="tk-hint">{p.mode === 'custom'
+          ? 'Зараз групи по днях налаштовано вручну. Обери формат, щоб повернутися до готової програми; твоя розкладка збережеться.'
+          : programStyleNote(p.programStyle, p.days)}</div>
+      </div>
+
+      <div className="tk-field">
         <span className="tk-lbl">Дні тижня <span style={{ fontWeight: 400, color: 'var(--steel)' }}>— обери рівно {p.days}</span></span>
         <div className="tk-wdays">
           {WEEKDAYS.map((w, i) => (
@@ -305,24 +317,12 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
         {p.place === 'home' && <HomeEquipmentPanel value={p.homeEquipment} onChange={(homeEquipment) => set({ homeEquipment, bar: homeEquipment.includes('pullupbar') })} />}
       </div>
 
-      <Rare title="Формат і розкладка днів" note={p.mode === 'custom' ? 'дні вручну' : PROGRAM_STYLE_LABEL[p.programStyle]} open={p.mode === 'custom' || p.programStyle !== 'auto'}>
+      <Rare title="Розкладка днів" note={p.mode === 'custom' ? 'дні вручну' : 'готова програма'} open={p.mode === 'custom'}>
       <div className="tk-field">
         <HelpLabel label="Як скласти програму">Готова програма сама розподілить групи по днях. У власній розкладці ти визначаєш групи кожного дня, а застосунок усе одно підбирає вправи, порядок і обсяг.</HelpLabel>
         <OptRow options={[['auto', 'Готова програма'], ['custom', 'Налаштувати дні вручну']]} value={p.mode} onChange={(v) => set({ mode: v })} />
         <div className="tk-hint">{p.mode === 'auto' ? 'Застосунок розподілить вправи й обсяг за вибраним форматом.' : 'Обери групи для кожного дня. Слоти всередині дня розподіляються за розміром групи, а порядок вправ і підспецифікації рахує той самий движок, що й у готових шаблонах.'}</div>
       </div>
-
-      {p.mode === 'auto' && (
-        <div className="tk-field">
-          <HelpLabel label="Формат тренувань">Фулбоді навантажує основні групи в кожній сесії. Спліт розподіляє їх між окремими днями. Автоматичний режим обирає формат за кількістю тренувань.</HelpLabel>
-          <OptRow options={[
-            ['auto', PROGRAM_STYLE_LABEL.auto],
-            ...(p.days <= 4 ? [['fullbody', PROGRAM_STYLE_LABEL.fullbody]] : []),
-            ...(p.days >= 3 ? [['split', PROGRAM_STYLE_LABEL.split]] : []),
-          ]} value={p.programStyle} onChange={(programStyle) => set({ programStyle })} />
-          <div className="tk-hint">{programStyleNote(p.programStyle, p.days)}</div>
-        </div>
-      )}
 
       {p.mode === 'custom' && (
         <div className="tk-field">
