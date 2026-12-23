@@ -37,7 +37,11 @@ describe('пояснення запасу повторів', () => {
           const target = rirFor(row.item, week, plan);
           expect(html).toContain(`Ціль: повтори ${row.range}, <span>запас ${target}</span>`);
           expect(html.match(/is-goal/g)).toHaveLength(1);
-          expect(html).toContain(`Запас ${target}, записати підхід (ціль)`);
+          // Видимий текст кнопки має входити в її назву для читача екрана (WCAG 2.5.3).
+          const [, label, text] = html.match(/class="is-goal" aria-label="([^"]+)">(.*?)<\/button>/);
+          expect(label).toContain(`Запас ${target}, записати підхід`);
+          expect(label).toContain(text.replace(/<[^>]+>/g, ''));
+          expect(text.replace(/<[^>]+>/g, '')).toBe(`${target} ціль`);
         });
       });
     }

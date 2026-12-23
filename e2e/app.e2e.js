@@ -123,7 +123,7 @@ test('показує ціль запасу перед питанням і дає
   const target = Number(await page.locator('.tw-stage dd.is-rir').innerText());
   await expect(page.locator('.tw-goal')).toContainText(`запас ${target}`);
   await expect(page.locator('.tw-reserve button.is-goal')).toHaveCount(1);
-  await expect(page.locator('.tw-reserve button.is-goal')).toHaveAccessibleName(`Запас ${target}, записати підхід (ціль)`);
+  await expect(page.locator('.tw-reserve button.is-goal')).toHaveAccessibleName(`Запас ${target}, записати підхід, ${target} ціль`);
   const goal = await page.locator('.tw-goal').boundingBox(), question = await page.locator('.tw-reserve').boundingBox();
   expect(goal.y).toBeLessThan(question.y);
   await page.getByRole('textbox', { name: /^Вага, / }).fill('20');

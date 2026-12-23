@@ -61,7 +61,7 @@ function SetEditor({ row, target, index, start, editing, onSave, onCancel, onCle
       : <div className="tw-reserve" role="group" aria-label="Повтори в запасі"><ReserveHelp label="Скільки ще міг би зробити?" />
         <div>{[0, 1, 2, 3, 4, 5].map((value) => <button type="button" key={value} aria-pressed={editing && start.rir === value}
           className={value === Math.min(target, 5) ? 'is-goal' : undefined}
-          aria-label={`Запас ${value}${value === 5 ? ' або більше' : ''}, записати підхід${value === Math.min(target, 5) ? ' (ціль)' : ''}`} onClick={() => save(value)}>{value}{value === 5 ? '+' : ''}{value === Math.min(target, 5) && <i>ціль</i>}</button>)}</div>
+          aria-label={`Запас ${value}${value === 5 ? ' або більше' : ''}, записати підхід${value === Math.min(target, 5) ? `, ${value}${value === 5 ? '+' : ''} ціль` : ''}`} onClick={() => save(value)}>{value}{value === 5 ? '+' : ''}{value === Math.min(target, 5) && <> <i>ціль</i></>}</button>)}</div>
         <small>Вийшло інакше? Познач, як було, і порада на наступний раз буде точнішою. Натиснеш число, і підхід записано. Щоб виправити, торкнись його рядка.</small></div>}
     {error && <p className="tw-error" role="alert">{error}</p>}
     {editing && <button type="button" className="tk-mini tk-danger" onClick={onClear}>Видалити цей підхід</button>}
