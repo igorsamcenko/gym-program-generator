@@ -90,7 +90,7 @@ function ReadingGuide() {
     ['Темп 3-0-2', 'Три секунди опускання, без паузи, дві секунди підйому. X означає швидкий контрольований підйом.'],
     ['База та ізоляція', 'Базова вправа навантажує кілька суглобів і груп м’язів, а ізоляційна здебільшого одну групу.'],
     ['Тижневий обсяг', 'Скільки робочих підходів група м’язів отримує за тиждень. Висота стовпчика показує кількість підходів, а не вагу.'],
-    ['Делоад / DL', 'Розвантажувальний тиждень (англійською deload). Вага менша й підходів менше, щоб відновитися.'],
+    ['Розвантаження (делоад)', 'Розвантажувальний тиждень (англійською deload). Вага менша й підходів менше, щоб відновитися.'],
     ['Важкий блок', 'Підходи на 3–6 повторів у вибраних базових вправах. Перевіряти максимум чи працювати до відмови тут не потрібно.'],
     ['SFR', 'Stimulus-to-Fatigue Ratio, співвідношення стимулу й втоми. Перевагу мають вправи, які добре навантажують м’яз і не втомлюють усе тіло понад міру.'],
     ['Відпочинок', 'Пауза між робочими підходами. Якщо дихання ще не відновилося або техніка погіршилася, відпочинь трохи довше.'],
@@ -195,7 +195,7 @@ function ExRow({ item, unavailable, personal, idx, week, plan, heavy, tech, onSw
           {REGION[item.ex.rg]}{item.ex.s && item.ex.s.length ? ' + ' + item.ex.s.map((x) => MUSCLE[x]).join(', ') : ''} · {item.ex.t === 'comp' ? 'базова' : 'ізоляція'}
           {tech && <span className="tk-badge tk-b-tech">за бажанням · дроп-сет в останньому підході</span>}
         </div>
-        {!personal && <button className="tk-mini tk-ex-action tk-edit-action" aria-expanded={edit} onClick={() => setEdit(!edit)}>{edit ? 'Закрити редактор' : 'Редагувати призначення'}</button>}
+        {!personal && <button className="tk-mini tk-ex-action tk-edit-action" aria-expanded={edit} onClick={() => setEdit(!edit)}>{edit ? 'Закрити редактор' : 'Змінити підходи й вагу'}</button>}
         <button className="tk-mini tk-ex-action tk-see" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Згорнути техніку' : 'Техніка'}</button>
         {alts.length > 0 && <button className="tk-mini tk-ex-action" aria-expanded={swap} onClick={() => setSwap(!swap)}>Замінити</button>}
         {!personal && item.ex.id.startsWith('custom-') && <button className="tk-mini tk-danger" onClick={onRemoveCustom}>Видалити власну вправу</button>}
@@ -856,7 +856,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     if (!autoAdjust) return { level: 'normal', message: 'Автоматичну корекцію вимкнено.' };
     if (!pendingAdaptation) return { level: 'normal', message: 'Наступне тренування буде за планом, без змін.' };
     const target = pendingAdaptation.week == null
-      ? 'Очікує першої фактично розпочатої незавершеної сесії'
+      ? 'Чекає на наступне тренування, яке ти почнеш'
       : `Тиждень ${pendingAdaptation.week + 1}, день ${pendingAdaptation.day + 1}`;
     return {
       ...pendingAdaptation.decision,
@@ -930,7 +930,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           )}
           {screeningRequired && (
             <div className="tk-alert">
-              <b>Імпортований план ще не допущено до виконання</b>
+              <b>Спершу дай відповіді на запитання про здоров’я</b>
               Програму завантажено, але чужі відповіді про здоров’я не замінюють твоїх. Заповни анкету нижче. План відкриється лише після цієї перевірки.
             </div>
           )}
@@ -996,7 +996,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     const exercises = sessionExercises({ items: view.days[day].items, journal, week: wk, day });
     const completedSets = completedSetCount(exercises);
     if (!completedSets) {
-      showToast('Заповни фактичні повтори хоча б одного підходу, щоб завершити тренування', 'bad');
+      showToast('Впиши повтори хоча б в одному підході, щоб завершити тренування', 'bad');
       return false;
     }
     const draft = sessionSnapshot({
@@ -1019,7 +1019,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
       else setPendingAdaptation(null);
     }
     setJournal((current) => ({ ...current, [sessionKey]: { ...(current[sessionKey] || {}), done: true, sessionId: snapshot.id, ...(light ? { light: true } : {}), updatedAt: new Date().toISOString() } }));
-    showToast(saved ? 'Зміни збережено' : 'Сесію додано до історії' + (!later && decision.level !== 'normal' && autoAdjust ? '. Наступне тренування буде легшим' : ''));
+    showToast(saved ? 'Зміни збережено' : 'Тренування додано до історії' + (!later && decision.level !== 'normal' && autoAdjust ? '. Наступне тренування буде легшим' : ''));
     return true;
   };
   const startLog = (kind) => { setStartAt(Math.max(0, progress.next)); setMode(kind); toTop(); };
@@ -1083,7 +1083,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     {!view.days[day].items.length && <p className="tk-alert">На цей день не знайшлося жодної вправи. Спробуй два або три тренування на все тіло, а свої обмеження залиш.</p>}
   </>;
   const adaptationNote = appliesHere && (
-    <div className={'tk-alert tk-adaptation ' + pendingAdaptation.decision.level}><b>Одноразова корекція цієї сесії</b>
+    <div className={'tk-alert tk-adaptation ' + pendingAdaptation.decision.level}><b>Це тренування полегшено</b>
       Підходів приблизно на {Math.round((1 - pendingAdaptation.decision.setFactor) * 100)} % менше, вага на {Math.round((1 - pendingAdaptation.decision.loadFactor) * 100)} % легша. Решта плану й файл програми не змінилися.
     </div>
   );
@@ -1113,7 +1113,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
             <div className="tw-hero-body">
               {saved ? <p className="tw-tip">Тренування записано. Його можна відкрити й виправити.</p> : <div>
                 <span className="tk-lbl">Готовність сьогодні</span>
-                <Scale label="Готовність до сесії" from={1} to={5} value={sessionLog.readiness} onChange={(value) => logSession('readiness', value)} />
+                <Scale label="Готовність до тренування" from={1} to={5} value={sessionLog.readiness} onChange={(value) => logSession('readiness', value)} />
                 <p className="tk-hint">1 — сильна втома, 5 — сил повно</p></div>}
               <button type="button" className="tk-cta" onClick={() => startLog('guided')}>{saved ? 'Відкрити запис' : progress.logged ? `Продовжити, ${progress.logged} з ${progress.planned}` : 'Почати тренування'}</button>
               <button type="button" className="tw-second" onClick={() => startLog('list')}>Внести списком</button>
@@ -1161,7 +1161,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           </div>
         )}
         <div className="tk-card">
-          <div className="tk-eyebrow">Тренувальний блок · висота стовпчика = обсяг тижня</div>
+          <div className="tk-eyebrow">Тренувальний блок · що вищий стовпчик, то більше підходів</div>
           <div className="tk-ramp">
             {weeks.map((w, i) => (
               <button key={i} className="tk-wk" aria-pressed={i === wk} onClick={() => setWk(i)} title={w.tag}>

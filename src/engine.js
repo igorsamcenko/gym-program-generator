@@ -477,7 +477,7 @@ function buildPlan(pRaw) {
       if (pool.length < before) why.push('потрібна опора: вправу, у якій важко тримати рівновагу, замінено на стійкішу');
     }
     if (!pool.length) { const fb = FALLBACK[pattern]; return fb && depth < 2 ? pick(fb + (wantType ? '!' + wantType : ''), usedDay, depth + 1) : { ex: null, why: [] }; }
-    if (wantRg) cut((e) => e.rg === wantRg, 'на цьому місці потрібна вправа на підспецифікацію «' + REGION[wantRg] + '»');
+    if (wantRg) cut((e) => e.rg === wantRg, 'на цьому місці потрібна вправа на ділянку «' + REGION[wantRg] + '»');
     if (wantType) cut((e) => e.t === wantType, null);
     // У залі домашні варіанти з резинкою чи без інвентарю лишаються лише тоді, коли жоден
     // тренажер, блок чи вільна вага не проходить за обмеженнями анкети.

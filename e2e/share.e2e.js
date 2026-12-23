@@ -12,7 +12,7 @@ test('перед поширенням показує вміст посиланн
   const panel = page.getByRole('region', { name: 'Що потрапить у посилання' });
   await expect(panel).toBeVisible();
   await expect(panel.getByText(/Завжди в посиланні/)).toBeVisible();
-  await expect(panel.getByText(/скринінгу та ім’я клієнта не передаються/)).toBeVisible();
+  await expect(panel.getByText(/про здоров’я та ім’я клієнта не передаються/)).toBeVisible();
   await panel.getByRole('button', { name: 'Скасувати' }).click();
   await expect(panel).toHaveCount(0);
 });

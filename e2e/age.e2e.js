@@ -26,7 +26,7 @@ test('нова анкета не підставляє вік і не склад�
 test('вік до 18 років вимагає підтвердити нагляд, а введений вік зберігається після перезавантаження', async ({ page }) => {
   await page.locator('#tk-age').fill('16');
   await next(page);
-  await pick(page, 'Тривалість сесії', '75 хв');
+  await pick(page, 'Тривалість тренування', '75 хв');
   await next(page);
   await next(page);
   await answerScreening(page);

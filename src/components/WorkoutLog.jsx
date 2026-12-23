@@ -184,7 +184,7 @@ function ListExercise({ row, index, log, previous, plan, week, onLog }) {
         {Array.from({ length: count }, (_, at) => <div key={at} className={'tk-set-row' + (isLoadable(item.ex) ? '' : ' tk-set-bodyweight')} role="group" aria-label={'Підхід ' + (at + 1)}>
           <b className="tk-set-number"><span>Підхід</span> {at + 1}</b>
           {isLoadable(item.ex) && <label className="tk-logfield is-kg">{weightLabel(item)}<input type="number" min="0" step="0.1" value={log.sets?.[at]?.weight ?? ''} onChange={(e) => setLog(at, 'weight', e.target.value)} /></label>}
-          <label className="tk-logfield is-reps">{row.timed ? 'Секунди' : 'Повт.'}<input type="number" min="0" step="1" value={log.sets?.[at]?.reps ?? ''} onChange={(e) => setLog(at, 'reps', e.target.value)} /></label>
+          <label className="tk-logfield is-reps">{row.timed ? 'Секунди' : 'Повтори'}<input type="number" min="0" step="1" value={log.sets?.[at]?.reps ?? ''} onChange={(e) => setLog(at, 'reps', e.target.value)} /></label>
           {!row.timed && <label className="tk-logfield is-rir">Запас<input type="number" min="0" max="10" step="1" value={log.sets?.[at]?.rir ?? ''} onChange={(e) => setLog(at, 'rir', e.target.value)} /></label>}
         </div>)}
         <div className="tk-log-notes"><label className="tk-logfield">Біль 0–10
@@ -214,7 +214,7 @@ export function SessionSummary({ rows, logs, plan, week, session, progress, reop
       ? `Записано ${progress.logged} з ${progress.planned} підходів. Можна дописати решту або завершити так, а виправити потім.`
       : `Записано всі підходи: ${progress.logged}.`}</p>
     <div className="tk-field"><span className="tk-lbl">Готовність до тренування</span>
-      <Scale label="Готовність до сесії" from={1} to={5} value={session.readiness} onChange={(value) => onSession('readiness', value)} />
+      <Scale label="Готовність до тренування" from={1} to={5} value={session.readiness} onChange={(value) => onSession('readiness', value)} />
       <p className="tk-hint">1 — сильна втома, 5 — сил повно</p></div>
     <div className="tk-field"><span className="tk-lbl">Наскільки важким було тренування</span>
       <Scale label="Важкість тренування" from={0} to={10} value={session.sessionRpe} onChange={(value) => onSession('sessionRpe', value)} />
@@ -223,6 +223,6 @@ export function SessionSummary({ rows, logs, plan, week, session, progress, reop
     {progress.logged > 0 && <details className="tw-fold"><summary>Що робити наступного разу</summary><ul className="tw-next">
       {rows.map((row) => <li key={row.id}><b>{row.item.ex.n}</b><span>{progressionSuggestion(logs[row.id], row.item, week, plan, row.heavy) || 'Поради немає: записано не всі підходи або це вправа на час.'}</span></li>)}
     </ul></details>}
-    <button type="button" className="tk-cta" onClick={onFinish}>{reopened ? 'Зберегти зміни' : 'Завершити та зберегти сесію'}</button>
+    <button type="button" className="tk-cta" onClick={onFinish}>{reopened ? 'Зберегти зміни' : 'Завершити й зберегти тренування'}</button>
   </section>;
 }

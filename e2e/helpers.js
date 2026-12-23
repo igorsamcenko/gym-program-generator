@@ -19,7 +19,7 @@ export async function completeForm(page, { age = '39', duration = '75 хв', goa
   if (name) await page.getByLabel('Ім’я або код клієнта').fill(name);
   if (await field.inputValue() === '') await field.fill(age);
   await next(page);
-  if (duration) await pick(page, 'Тривалість сесії', duration);
+  if (duration) await pick(page, 'Тривалість тренування', duration);
   await next(page);
   if (goal) await page.getByRole('button', { name: goal, exact: true }).click();
   await next(page);
@@ -38,8 +38,8 @@ export async function createProgram(page, options) {
 
 export async function finishByList(page, reps = '8') {
   await page.getByRole('button', { name: 'Внести списком' }).click();
-  await page.getByLabel('повт.').first().fill(reps);
-  await page.getByRole('button', { name: 'Завершити та зберегти сесію' }).click();
+  await page.getByLabel('Повтори', { exact: true }).first().fill(reps);
+  await page.getByRole('button', { name: 'Завершити й зберегти тренування' }).click();
 }
 
 export const savedState = (page) => page.evaluate(() => new Promise((resolve) => {

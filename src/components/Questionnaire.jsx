@@ -219,9 +219,9 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
   const ageReason = ageDraft.trim() ? 'Перевір вік' : 'Вкажи вік';
   const blockers = [
     validAge ? '' : ageReason,
-    !customReady ? 'Заповни всі дні розкладки' : !timeCapReady ? 'Обери тривалість сесії' : '',
+    !customReady ? 'Заповни всі дні розкладки' : !timeCapReady ? 'Обери тривалість тренування' : '',
     '',
-    !screenComplete ? 'Заповни опитування про здоров’я' : medicalBlock ? 'Спершу отримай індивідуальну оцінку' : !teenReady ? 'Підтвердь нагляд' : '',
+    !screenComplete ? 'Заповни опитування про здоров’я' : medicalBlock ? 'Спершу порадься з лікарем' : !teenReady ? 'Підтвердь нагляд' : '',
   ];
   const reason = blockers.find(Boolean) || '';
   const feasibility = useMemo(() => (p.place === 'home' ? homeFeasibility(p) : null), [p]);
@@ -305,7 +305,7 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
 
       <div className="tk-field">
         <HelpLabel label="Тривалість одного тренування" note="обов’язково">Сюди входять розминка, робочі підходи й відпочинок. Якщо часу бракує, програма спершу скорочує допоміжні вправи, а основні береже.</HelpLabel>
-        <OptRow ariaLabel="Тривалість сесії" options={[['45', '45 хв'], ['60', '60 хв'], ['75', '75 хв'], ['90', '90 хв'], ['120', '120 хв · максимум']]}
+        <OptRow ariaLabel="Тривалість тренування" options={[['45', '45 хв'], ['60', '60 хв'], ['75', '75 хв'], ['90', '90 хв'], ['120', '120 хв · максимум']]}
           value={p.timeCap == null ? '' : String(p.timeCap)} onChange={(v) => set({ timeCap: Number(v) })} />
         <div className="tk-hint">Більшості людей вистачає 60–90 хв. 120 хв — це крайня межа, а не рекомендація. Якщо часу мало, програма спершу прибирає ізоляційні підходи й другорядні вправи, а базові скорочує останніми.</div>
       </div>
@@ -381,12 +381,12 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
         <span className="tk-lbl" style={{ marginTop: 10 }}>Чи бувають у тебе біль у грудях, запаморочення, непритомність або незвична задишка?</span>
         <OptRow ariaLabel="Симптоми" options={[['no', 'Ні'], ['yes', 'Так']]} value={screen.symptoms} onChange={(symptoms) => setScreen((s) => ({ ...s, symptoms }))} />
         <span className="tk-lbl" style={{ marginTop: 10 }}>Чи є в тебе відоме захворювання серця й судин, нирок або обміну речовин?</span>
-        <OptRow ariaLabel="Відомі захворювання" options={[['no', 'Ні'], ['yes', 'Так'], ['unsure', 'Не впевнений']]} value={screen.condition} onChange={(condition) => setScreen((s) => ({ ...s, condition }))} />
+        <OptRow ariaLabel="Відомі захворювання" options={[['no', 'Ні'], ['yes', 'Так'], ['unsure', 'Не знаю']]} value={screen.condition} onChange={(condition) => setScreen((s) => ({ ...s, condition }))} />
         <span className="tk-lbl" style={{ marginTop: 10 }}>Наскільки інтенсивно плануєш тренуватися?</span>
         <OptRow ariaLabel="Запланована інтенсивність" options={[['moderate', 'Помірна'], ['vigorous', 'Висока']]} value={screen.intensity} onChange={(intensity) => setScreen((s) => ({ ...s, intensity }))} />
-        {!screenComplete && !medicalBlock && <div className="tk-screen-state tk-screen-pending">Заповни всі чотири відповіді — результат перевірки з’явиться після завершення.</div>}
+        {!screenComplete && !medicalBlock && <div className="tk-screen-state tk-screen-pending">Дай відповідь на всі чотири запитання, і тут з’явиться результат перевірки.</div>}
         {screenComplete && !medicalBlock && <div className="tk-screen-state tk-screen-ok"><span aria-hidden="true">✓</span> Перевірку завершено, можна складати програму.</div>}
-        {medicalBlock && <div className="tk-alert" style={{ marginTop: 10 }}><b>Потрібна індивідуальна оцінка</b>Якщо є симптоми, відоме захворювання або ти не знаєш точної відповіді, програма автоматично не складається. Порадься з лікарем, чи можна починати тренування і з якою інтенсивністю.</div>}
+        {medicalBlock && <div className="tk-alert" style={{ marginTop: 10 }}><b>Потрібна консультація лікаря</b>Якщо є симптоми, відоме захворювання або ти не знаєш точної відповіді, програма автоматично не складається. Порадься з лікарем, чи можна починати тренування і з якою інтенсивністю.</div>}
         {screen.activity === 'no' && screen.intensity === 'vigorous' && !medicalBlock && <div className="tk-hint">Після перерви почни з помірної інтенсивності й нарощуй її поступово.</div>}
       </div>
       {ageConfirmed && p.age < 18 && (

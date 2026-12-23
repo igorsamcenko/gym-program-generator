@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 test('попереджає про неповний домашній план до генерації та пропонує перевірені зміни', async ({ page }) => {
   await page.locator('#tk-age').fill('39');
   await next(page);
-  await pick(page, 'Тривалість сесії', '75 хв');
+  await pick(page, 'Тривалість тренування', '75 хв');
   await page.getByRole('button', { name: 'Вдома', exact: true }).click();
   await page.getByRole('button', { name: '6', exact: true }).click();
   await next(page);

@@ -21,8 +21,8 @@ for (const theme of ['dark', 'light']) {
     await expect(page.getByText('Програма готова', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Інший варіант', exact: true })).toBeVisible();
     await expect(exercise.locator('input:visible')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Завершити та зберегти сесію', exact: true })).toBeHidden();
-    await exercise.getByRole('button', { name: 'Редагувати призначення', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Завершити й зберегти тренування', exact: true })).toBeHidden();
+    await exercise.getByRole('button', { name: 'Змінити підходи й вагу', exact: true }).click();
     await expect(exercise.getByLabel('Орієнтир ваги', { exact: true })).toBeHidden();
     await exercise.getByLabel(/^Базова вага, кг/).fill('40');
     await exercise.getByRole('button', { name: 'Закрити редактор', exact: true }).click();

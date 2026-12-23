@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { answerScreening, completeForm, compose, createProgram, finishByList, next, openClient, openTab, overflow, pick, savedState, shareLink } from './helpers.js';
 
-const BLOCK = 'Тренувальний блок · висота стовпчика = обсяг тижня';
-const NOTICE = 'Імпортований план ще не допущено до виконання';
+const BLOCK = 'Тренувальний блок · що вищий стовпчик, то більше підходів';
+const NOTICE = 'Спершу дай відповіді на запитання про здоров’я';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('./');
@@ -12,33 +12,33 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('не показує медичне попередження до відповіді на скринінг', async ({ page }) => {
-  await expect(page.getByText('Потрібна індивідуальна оцінка')).toHaveCount(0);
+  await expect(page.getByText('Потрібна консультація лікаря')).toHaveCount(0);
   await page.locator('#tk-age').fill('39');
   await next(page);
-  await pick(page, 'Тривалість сесії', '75 хв');
+  await pick(page, 'Тривалість тренування', '75 хв');
   await next(page);
   await next(page);
-  await expect(page.getByText('Потрібна індивідуальна оцінка')).toHaveCount(0);
-  await expect(page.getByText(/Заповни всі чотири відповіді/)).toBeVisible();
+  await expect(page.getByText('Потрібна консультація лікаря')).toHaveCount(0);
+  await expect(page.getByText(/Дай відповідь на всі чотири запитання/)).toBeVisible();
 });
 
 test('симптоми або невизначена відповідь не дають скласти програму', async ({ page }) => {
   await completeForm(page);
   await expect(page.getByRole('button', { name: 'Скласти програму' })).toBeEnabled();
-  for (const [group, answer] of [['Симптоми', 'Так'], ['Відомі захворювання', 'Так'], ['Відомі захворювання', 'Не впевнений']]) {
+  for (const [group, answer] of [['Симптоми', 'Так'], ['Відомі захворювання', 'Так'], ['Відомі захворювання', 'Не знаю']]) {
     await answerScreening(page);
     await pick(page, group, answer);
-    await expect(page.getByText('Потрібна індивідуальна оцінка')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Спершу отримай індивідуальну оцінку' })).toBeDisabled();
+    await expect(page.getByText('Потрібна консультація лікаря')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Спершу порадься з лікарем' })).toBeDisabled();
   }
 });
 
 test('вимагає обрати тривалість перед генерацією', async ({ page }) => {
   await page.locator('#tk-age').fill('39');
   await next(page);
-  await expect(page.getByRole('button', { name: 'Обери тривалість сесії' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Обери тривалість тренування' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Готовність', exact: true })).toBeDisabled();
-  await pick(page, 'Тривалість сесії', '60 хв');
+  await pick(page, 'Тривалість тренування', '60 хв');
   await next(page);
   await next(page);
   await answerScreening(page);
@@ -51,9 +51,9 @@ test('створює програму після завершення скрин
   expect(await page.evaluate(() => window.scrollY)).toBeLessThan(5);
   await openTab(page, 'Програма');
   await expect(page.getByText(BLOCK)).toBeVisible();
-  await expect(page.getByRole('heading', { name: /Прогрес з’явиться після завершення сесії/ })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /Прогрес з’явиться після першого тренування/ })).toHaveCount(0);
   await openTab(page, 'Прогрес');
-  await expect(page.getByRole('heading', { name: /Прогрес з’явиться після завершення сесії/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Прогрес з’явиться після першого тренування/ })).toBeVisible();
 });
 
 test('режим здоров’я містить повний тижневий план і трекери', async ({ page }) => {
@@ -68,17 +68,17 @@ test('режим здоров’я містить повний тижневий 
 test('зберігає завершену сесію, показує її в трендах і дає виправити без дубля', async ({ page }) => {
   await createProgram(page);
   await finishByList(page, '0');
-  await expect(page.getByText(/Заповни фактичні повтори хоча б одного підходу/)).toBeVisible();
-  await page.getByLabel('повт.').first().fill('8');
-  await page.getByRole('button', { name: 'Завершити та зберегти сесію' }).click();
-  await expect(page.getByText('Сесію додано до історії')).toBeVisible();
+  await expect(page.getByText(/Впиши повтори хоча б в одному підході/)).toBeVisible();
+  await page.getByLabel('Повтори', { exact: true }).first().fill('8');
+  await page.getByRole('button', { name: 'Завершити й зберегти тренування' }).click();
+  await expect(page.getByText('Тренування додано до історії')).toBeVisible();
   await expect(page.getByText('Тренування записано. Його можна відкрити й виправити.')).toBeVisible();
   await page.getByRole('button', { name: 'Внести списком' }).click();
-  await page.getByLabel('повт.').first().fill('11');
+  await page.getByLabel('Повтори', { exact: true }).first().fill('11');
   await page.getByRole('button', { name: 'Зберегти зміни' }).click();
   await expect.poll(async () => (await savedState(page)).history.map((session) => session.exercises[0].sets[0].reps)).toEqual([11]);
   await openTab(page, 'Прогрес');
-  await expect(page.getByRole('heading', { name: '1 завершених тренувань' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '1 завершене тренування' })).toBeVisible();
 });
 
 test('записує підходи по одній вправі натисканням запасу', async ({ page }) => {
@@ -133,25 +133,25 @@ test('показує ціль запасу перед питанням і дає
 
 test('прив’язує корекцію до фактично розпочатої сесії та скасовує з джерелом', async ({ page }) => {
   await createProgram(page);
-  await pick(page, 'Готовність до сесії', '2');
+  await pick(page, 'Готовність до тренування', '2');
   await finishByList(page);
   await openTab(page, 'Профіль');
-  await expect(page.getByText(/Очікує першої фактично розпочатої/)).toBeVisible();
+  await expect(page.getByText(/Чекає на наступне тренування/)).toBeVisible();
 
   await openTab(page, 'Сьогодні');
   await page.locator('.tk-day').nth(1).click();
-  await expect(page.getByText('Одноразова корекція цієї сесії')).toHaveCount(0);
+  await expect(page.getByText('Це тренування полегшено')).toHaveCount(0);
   await page.getByRole('button', { name: 'Внести списком' }).click();
-  await page.getByLabel('повт.').first().fill('8');
+  await page.getByLabel('Повтори', { exact: true }).first().fill('8');
   await page.getByRole('button', { name: 'Вийти з журналу' }).click();
-  await expect(page.getByText('Одноразова корекція цієї сесії')).toBeVisible();
+  await expect(page.getByText('Це тренування полегшено')).toBeVisible();
 
   await openTab(page, 'Прогрес');
   await page.locator('.tk-history-list summary').click();
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Видалити помилковий запис' }).click();
   await openTab(page, 'Сьогодні');
-  await expect(page.getByText('Одноразова корекція цієї сесії')).toHaveCount(0);
+  await expect(page.getByText('Це тренування полегшено')).toHaveCount(0);
 });
 
 test('спільне посилання не обходить особистий скринінг', async ({ page }) => {
@@ -175,11 +175,11 @@ test('пошкоджене або відхилене посилання збер
     await page.reload();
     await openClient(page, 'Клієнт А');
     await openTab(page, 'Прогрес');
-    await expect(page.getByRole('heading', { name: '1 завершених тренувань' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '1 завершене тренування' })).toBeVisible();
     await openTab(page, 'Сьогодні');
     await page.locator('.tk-day').first().click();
     await page.getByRole('button', { name: 'Внести списком' }).click();
-    await expect(page.getByLabel('повт.').first()).toHaveValue('9');
+    await expect(page.getByLabel('Повтори', { exact: true }).first()).toHaveValue('9');
   }
 });
 
@@ -194,7 +194,7 @@ test('прийняте посилання додає програму й не ч
   await page.getByRole('button', { name: '← Усі клієнти' }).click();
   await openClient(page, 'Клієнт А');
   await openTab(page, 'Прогрес');
-  await expect(page.getByRole('heading', { name: '1 завершених тренувань' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '1 завершене тренування' })).toBeVisible();
 });
 
 test('записи клієнта лишаються після перемикання без окремого збереження', async ({ page }) => {
@@ -211,7 +211,7 @@ test('записи клієнта лишаються після перемика
   await expect(page.locator('.tw-client')).toHaveCount(2);
   await openClient(page, 'Клієнт А');
   await openTab(page, 'Прогрес');
-  await expect(page.getByRole('heading', { name: '1 завершених тренувань' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '1 завершене тренування' })).toBeVisible();
 });
 
 test('перший запуск порожній: без чужих людей, програм і записів', async ({ page }) => {
@@ -244,7 +244,7 @@ test('дані старого формату відкриваються без �
     for (const name of ['Клієнт А', 'Клієнт Б']) {
       await openClient(page, name);
       await openTab(page, 'Прогрес');
-      await expect(page.getByRole('heading', { name: '1 завершених тренувань' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: '1 завершене тренування' })).toBeVisible();
       await page.getByRole('button', { name: 'Усі клієнти' }).click();
     }
     const state = await savedState(page);
@@ -268,7 +268,7 @@ test('звіт клієнта потрапляє в журнал саме цьо
     await expect(page.getByLabel('До чийого журналу додати')).toHaveValue(clientId);
     await page.getByRole('button', { name: 'Додати до журналу' }).click();
     await expect(page.getByText(message)).toBeVisible();
-    await expect(page.getByRole('heading', { name: '1 завершених тренувань' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '1 завершене тренування' })).toBeVisible();
   }
 });
 
@@ -304,7 +304,7 @@ test('тренер може додати власну вправу і редаг
   await page.getByLabel('Назва').fill('Контрольна тяга тренера');
   await page.getByRole('button', { name: 'Додати до програми' }).click();
   await expect(page.locator('.tk-exname').filter({ hasText: 'Контрольна тяга тренера' })).toBeVisible();
-  await page.getByRole('button', { name: 'Редагувати призначення' }).first().click();
+  await page.getByRole('button', { name: 'Змінити підходи й вагу' }).first().click();
   const editor = page.locator('.tk-coach-editor').first();
   const reps = editor.getByLabel('Повтори', { exact: true });
   await reps.pressSequentially('8-12');

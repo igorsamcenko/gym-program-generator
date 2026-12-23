@@ -15,9 +15,9 @@ export default function ProgressDashboard({ history = [], plannedSets = 0, plann
     return (
       <section className="tk-card" aria-labelledby="progress-title">
         <div className="tk-eyebrow">Історія тренувань</div>
-        <h2 className="tk-h" id="progress-title">Прогрес з’явиться після завершення сесії</h2>
+        <h2 className="tk-h" id="progress-title">Прогрес з’явиться після першого тренування</h2>
         <p className="tk-p" style={{ marginBottom: 0 }}>
-          Запиши свої підходи й натисни «Завершити та зберегти сесію». Якщо створиш інший варіант програми, історія залишиться.
+          Запиши свої підходи й натисни «Завершити й зберегти тренування». Якщо створиш інший варіант програми, історія залишиться.
         </p>
       </section>
     );
@@ -32,7 +32,7 @@ export default function ProgressDashboard({ history = [], plannedSets = 0, plann
   return (
     <section className="tk-card" aria-labelledby="progress-title">
       <div className="tk-eyebrow">Підсумки · останні 12 тренувань</div>
-      <h2 className="tk-h" id="progress-title">{summary.sessions} завершених тренувань</h2>
+      <h2 className="tk-h" id="progress-title">{summary.sessions} {plural(summary.sessions, 'завершене тренування', 'завершені тренування', 'завершених тренувань')}</h2>
       <div className="tk-stat-grid">
         <div><b>{summary.averageRpe ?? '—'}</b><span>середня важкість, з 10</span></div>
         <div><b>{summary.averageReadiness ?? '—'}</b><span>середня готовність, з 5</span></div>

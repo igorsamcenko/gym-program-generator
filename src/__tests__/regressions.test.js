@@ -26,7 +26,7 @@ describe('регресія: обмеження патерн+підспецифі
 
 describe('регресія: причини вибору (why) відповідають реальній вправі', () => {
   it('якщо в поясненні згадана конкретна підспецифікація — обрана вправа справді має цю rg', () => {
-    const REGION_TEXT_RE = /підспецифікацію «([^»]+)»/;
+    const REGION_TEXT_RE = /ділянку «([^»]+)»/;
     for (let seed = 0; seed < 10; seed++) {
       const plan = buildPlan(profile({ level: 'adv', days: 4, place: 'gym', bar: true, priority: ['back', 'chest'], seed }));
       plan.days.forEach((day) => {
