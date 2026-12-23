@@ -44,10 +44,10 @@ describe('пояснення запасу повторів', () => {
   });
 
   it('ціль словами правильна для нуля, одного й кількох повторів', () => {
-    expect(reserveGoal(0)).toContain('вже не вийде');
-    expect(reserveGoal(1)).toContain('ще 1 повтор.');
-    expect(reserveGoal(3)).toContain('ще 3 повтори.');
-    expect(reserveGoal(5)).toContain('ще 5 повторів.');
+    expect(reserveGoal(0)).toBe('Працюй до останнього чистого повтору.');
+    expect(reserveGoal(1)).toBe('Зупинись за 1 повтор до відмови.');
+    expect(reserveGoal(3)).toBe('Зупинись за 3 повтори до відмови.');
+    expect(reserveGoal(5)).toBe('Зупинись за 5 повторів до відмови.');
   });
 
   it('текст для копіювання пояснює запас один раз на початку', () => {

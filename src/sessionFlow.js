@@ -4,8 +4,8 @@ import { journalKey } from './appState.js';
 
 // Ціль підходу словами. Число запасу приходить з плану, тут лише текст.
 export function reserveGoal(target) {
-  if (target === 0) return 'Закінчи, коли ще один повтор із правильною технікою вже не вийде.';
-  return `Закінчи, коли відчуєш, що вийшло б ще ${target} ${target === 1 ? 'повтор' : target < 5 ? 'повтори' : 'повторів'}.`;
+  if (target === 0) return 'Працюй до останнього чистого повтору.';
+  return `Зупинись за ${target} ${target === 1 ? 'повтор' : target < 5 ? 'повтори' : 'повторів'} до відмови.`;
 }
 
 export const isLogged = (set) => Number(set?.reps) > 0;

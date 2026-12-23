@@ -2,7 +2,7 @@
 import { RESERVE_FULL, REGION, MUSCLE, UNI_SIDE, uniLabel, WEEKDAYS, LEVEL_LABEL, GOAL_LABEL } from './data/labels.js';
 import { isHeavy, loadFor, setsFor, repsFor, rirFor, weeklyVolume, frequency, targetFor } from './engine.js';
 
-const RESERVE_NOTE = `${RESERVE_FULL} показує, скільки ще чистих повторів вийшло б після останнього. Запас 2: зупинись, коли лишилося ще 2 повтори. Запас 0: більше жодного.`;
+const RESERVE_NOTE = `${RESERVE_FULL} показує, скільки ще чистих повторів вийшло б після останнього. Запас 2: зупинись за 2 повтори до відмови. Запас 0: працюй до останнього чистого повтору.`;
 
 export function programTextLines({ view, profile }) {
   const weeks = view.weeks;
