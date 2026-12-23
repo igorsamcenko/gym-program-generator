@@ -11,12 +11,14 @@ type Session = {
   exercises?: Array<{ pain?: number }>;
 };
 
+export const lowReadiness = (value?: number) => value != null && value >= 1 && value <= 2;
+
 const hasPain = (session: Session) => (session.exercises || []).some((exercise) => Number(exercise.pain) >= 4);
 
 export function trainingAdaptation(history: Session[] = []): Adaptation {
   const recent = history.slice(-2);
   if (!recent.length) return { level: 'normal', setFactor: 1, loadFactor: 1, message: 'Поки замало завершених тренувань, щоб змінювати щось автоматично.' };
-  const isFlagged = (session: Session) => Number(session.readiness) <= 2 || Number(session.sessionRpe) >= 9 || hasPain(session);
+  const isFlagged = (session: Session) => lowReadiness(session.readiness) || Number(session.sessionRpe) >= 9 || hasPain(session);
   if (!isFlagged(recent.at(-1)!)) {
     return { level: 'normal', setFactor: 1, loadFactor: 1, message: 'Після останнього тренування зменшувати навантаження не потрібно.' };
   }

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { next, pick } from './helpers.js';
+import { answerScreening, compose, next, openTab, overflow, pick } from './helpers.js';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('./');
@@ -33,4 +33,29 @@ test('попереджає про неповний домашній план д�
   await expect(page.getByRole('status', { name: 'Перевірка домашніх умов' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Розклад', exact: true }).click();
   await expect(page.getByRole('button', { name: /Гантелі/ }).first()).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('пояснює брак тяг і наслідки низької готовності', async ({ page }) => {
+  await page.getByText('Для себе', { exact: true }).click();
+  await page.locator('#tk-age').fill('30');
+  await next(page);
+  await pick(page, 'Тривалість тренування', '45 хв');
+  await page.getByRole('button', { name: 'Вдома', exact: true }).click();
+  await next(page);
+  await next(page);
+  await answerScreening(page);
+  await compose(page);
+  await expect(page.getByText('Бракує базових тяг')).toBeVisible();
+  await pick(page, 'Готовність до тренування', '1');
+  await expect(page.getByText(/полегшить наступне заняття/)).toBeVisible();
+  expect(await overflow(page)).toBe(0);
+  await pick(page, 'Готовність до тренування', '4');
+  await expect(page.getByText(/полегшить наступне заняття/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Переглянути перевірку програми' }).click();
+  await expect(page.locator('.coverage p').filter({ hasText: /Лише допоміжне навантаження:.*спина/ })).toBeVisible();
+  await openTab(page, 'Профіль');
+  await page.getByRole('checkbox', { name: /Полегшувати наступне/ }).uncheck();
+  await openTab(page, 'Сьогодні');
+  await pick(page, 'Готовність до тренування', '2');
+  await expect(page.getByText(/Автоматичне коригування вимкнено/)).toBeVisible();
 });

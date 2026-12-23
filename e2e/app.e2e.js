@@ -115,6 +115,10 @@ test('пояснює запас повторів одним дотиком і н
   await page.getByRole('textbox', { name: /^Вага, / }).fill('20');
   await page.getByRole('button', { name: 'Запас 2, записати підхід' }).click();
   await expect(page.getByRole('button', { name: 'Виправити підхід 1' })).toContainText('запас 2');
+  await page.getByRole('button', { name: 'Скасувати запис' }).click();
+  await expect(page.getByRole('button', { name: 'Виправити підхід 1' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Вийти з журналу' }).click();
+  await expect(page.getByRole('progressbar', { name: 'Записано підходів' })).toHaveAttribute('value', '0');
 });
 
 test('показує ціль запасу перед питанням і дає записати інше число', async ({ page }) => {

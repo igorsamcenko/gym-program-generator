@@ -1,4 +1,4 @@
-import PlanReview from './components/PlanReview.jsx';
+import PlanReview, { reviewSummary } from './components/PlanReview.jsx';
 import SharePanel from './components/SharePanel.jsx';
 import UpdateBar from './components/UpdateBar.jsx';
 import { downloadProgramXlsx, programTextLines } from './exportProgram.js';
@@ -26,7 +26,7 @@ import ProgressDashboard from './components/ProgressDashboard.jsx';
 import { healthWeekKey } from './healthPlan.ts';
 import { completedSetCount, sanitizeHistory } from './journalAnalytics.ts';
 import { applyCoachEdits, prescriptionKey, sanitizeCoachEdits } from './coachTools.ts';
-import { trainingAdaptation } from './trainingAdaptation.ts';
+import { lowReadiness, trainingAdaptation } from './trainingAdaptation.ts';
 import { CSS } from './styles.js';
 import { downloadJson, storage } from './persistence.js';
 import {
@@ -948,23 +948,27 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
             </div>
             <p className="tk-hint">Анкета та журнал зберігаються автоматично в цьому браузері без шифрування.</p>
           </section>
-          <details className="tk-import tk-import-link">
-            <summary><span aria-hidden="true">↺</span> Відновити дані з резервної копії</summary>
-            <p className="tk-p">Обери збережену резервну копію, щоб відновити профілі та програми.</p>
-            <button disabled={!loaded} className="tk-mini" style={{ paddingLeft: 0 }} onClick={() => importRef.current?.click()}>Імпортувати резервну копію</button>
-          </details>
           </>}
           {importInput}
-          {!screeningRequired && loaded && <NutritionImport onApply={(patch) => {
-            set(patch);
-            if (patch.age != null) setAgeConfirmed(true);
-            setWizardVersion((current) => current + 1);
-            showToast('Дані перенесено. Перевір стаж і розклад та дай відповіді на запитання про здоров’я.');
-          }} />}
           <fieldset disabled={!loaded} style={{ display: 'contents' }}>
             <Wizard personal={personal} key={wizardVersion} p={profile} set={set} onBuild={build} ageConfirmed={ageConfirmed} confirmAge={() => setAgeConfirmed(true)}
               clientName={clientName} onClientName={setClientName} onAnswering={setAnswering} />
           </fieldset>
+          <div className="tw-imports">
+            {!others && !screeningRequired && !beforeEdit && (
+              <details className="tk-import tk-import-link">
+                <summary><span aria-hidden="true">↺</span> Відновити дані з резервної копії</summary>
+                <p className="tk-p">Обери збережену резервну копію, щоб відновити профілі та програми.</p>
+                <button disabled={!loaded} className="tk-mini" style={{ paddingLeft: 0 }} onClick={() => importRef.current?.click()}>Імпортувати резервну копію</button>
+              </details>
+            )}
+            {!screeningRequired && loaded && <NutritionImport onApply={(patch) => {
+              set(patch);
+              if (patch.age != null) setAgeConfirmed(true);
+              setWizardVersion((current) => current + 1);
+              showToast('Дані перенесено. Перевір стаж і розклад та дай відповіді на запитання про здоров’я.');
+            }} />}
+          </div>
         </main>
       </div>
     );
@@ -1036,7 +1040,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   const name = clientName.trim() || (personal ? 'Моя програма' : 'Без імені');
   const first = view.days[day].items[0];
   const reportSession = sessionHistory.find((session) => session.id === reportId);
-  const reviewNote = review.empty.length ? 'Неповна програма' : review.over.length ? 'Перевір тривалість' : (review.missing.length || !review.pull) ? 'Перевір навантаження' : 'Програма готова';
+  const { title: reviewNote, reason: reviewReason } = reviewSummary(review);
 
   if (weightsOpen) return (
     <div className="tk tk-program-view" data-theme={theme}><style>{CSS}</style>
@@ -1108,18 +1112,28 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
             <button type="button" className="tw-icon" aria-label="Наступний тиждень" disabled={wk >= weeks.length - 1} onClick={() => setWk(wk + 1)}>›</button>
           </div>
           {dayTabs}
-          {reviewNote !== 'Програма готова' && <div className="tk-alert"><b>{reviewNote}</b><button type="button" className="tk-mini" onClick={() => openTab('program')}>Що саме перевірити</button></div>}
+          {reviewReason && <div className="tw-warning"><b>{reviewNote}</b><div>{reviewReason}</div><button type="button" className="tk-mini" onClick={() => openTab('program')}>Переглянути перевірку програми</button></div>}
           {adaptationNote}
           {first && <section className="tk-card tw-hero" id="current-workout" aria-label="Тренування дня">
             <ExerciseStage key={first.ex.id} media={first.ex.media} alt={'Перша вправа: ' + first.ex.n}>
               <h2>{view.days[day].name}</h2>
               <p>{view.days[day].items.length} {plural(view.days[day].items.length, 'вправа', 'вправи', 'вправ')}, {progress.planned} {plural(progress.planned, 'підхід', 'підходи', 'підходів')}, близько {mins} хв</p>
+              {progress.planned > 0 && <progress className="tw-completion" aria-label="Записано підходів"
+                value={progress.logged} max={progress.planned} aria-valuetext={`${progress.logged} з ${progress.planned}`} />}
             </ExerciseStage>
             <div className="tw-hero-body">
               {saved ? <p className="tw-tip">Тренування записано. Його можна відкрити й виправити.</p> : <div>
                 <span className="tk-lbl">Готовність сьогодні</span>
                 <Scale label="Готовність до тренування" from={1} to={5} value={sessionLog.readiness} onChange={(value) => logSession('readiness', value)} />
-                <p className="tk-hint">1 — сильна втома, 5 — сил повно</p></div>}
+                <p className="tk-hint">1 — сильна втома, 5 — сил повно</p>
+                <div role="status">
+                  {lowReadiness(sessionLog.readiness) && <div className="tw-warning">
+                    <b>{sessionLog.readiness === 1 ? 'Сильна втома. Розглянь відпочинок сьогодні.' : 'Сил мало. За потреби скороти заняття.'}</b>
+                    Ця оцінка не змінює сьогоднішній план. {autoAdjust
+                      ? 'Коли збережеш тренування, застосунок полегшить наступне заняття.'
+                      : 'Автоматичне коригування вимкнено в профілі.'}
+                  </div>}
+                </div></div>}
               <button type="button" className="tk-cta" onClick={() => startLog('guided')}>{saved ? 'Відкрити запис' : progress.logged ? `Продовжити, ${progress.logged} з ${progress.planned}` : 'Почати тренування'}</button>
               <button type="button" className="tw-second" onClick={() => startLog('list')}>Внести списком</button>
               {saved && personal && <button type="button" className="tw-second" onClick={() => setReportId(saved.id)}>Надіслати результат тренеру</button>}
@@ -1128,7 +1142,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           {reportSession && <ReportPanel session={reportSession} onSend={sendReport} onClose={() => setReportId(null)} />}
           {dayAlerts}
           {first && <>
-            <details className="tw-fold"><summary>Розминка<small>близько {roundDisplay(warmupMinutes(view, view.days[day]))} хв</small></summary>
+            <details className="tw-fold"><summary>Розминка<small>близько {Math.round(warmupMinutes(view, view.days[day]))} хв</small></summary>
               <div className="tk-warm"><ul>{warm.map((item) => <WarmupItem key={item.id} item={item} />)}</ul></div></details>
             <section className="tk-card" aria-label="Вправи дня"><ol className="tw-brief">{rows.map((row) => <li key={row.id}>
               <span>{row.item.ex.n}</span><span className="tw-values">{row.sets} × <span className="tw-reps">{row.range}</span>{row.load ? <span className="tw-kg">{String(row.load).replace('.', ',')}<small>кг</small></span> : null}</span></li>)}</ol>
@@ -1145,7 +1159,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
               <h1 className="tk-h tk-program-title" id="program-title">Тренувальна програма</h1>
               <p className="tk-p tk-program-lead">{GOAL_LABEL[profile.goal]} · {profile.days} {plural(profile.days, 'день', 'дні', 'днів')} на тиждень · {profile.timeCap || 120} хв. Обери день, переглянь вправи й за потреби заміни їх.</p>
             </div>
-            <span className="tk-program-status"><i aria-hidden="true" /> {reviewNote}</span>
+            <span className={'tk-program-status' + (reviewReason ? ' has-warning' : '')}><i aria-hidden="true" /> {reviewNote}</span>
           </div>
           <div className="tk-actions" aria-label="Дії з програмою">
             <button type="button" className="tk-action" disabled={review.empty.length > 0} aria-expanded={shareOpen} onClick={() => setShareOpen(!shareOpen)}><LinkArrow /> Поділитися</button>
@@ -1190,7 +1204,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
         <div className="tk-card tk-card-dense tk-current-workout">
           {dayTabs}
           <div className="tk-meta">
-            Близько {mins} хв разом із розминкою (близько {roundDisplay(warmupMinutes(view, view.days[day]))} хв) · {view.days[day].items.length} {plural(view.days[day].items.length, 'вправа', 'вправи', 'вправ')}
+            Близько {mins} хв разом із розминкою (близько {Math.round(warmupMinutes(view, view.days[day]))} хв) · {view.days[day].items.length} {plural(view.days[day].items.length, 'вправа', 'вправи', 'вправ')}
             {' · ' + (view.automaticTimeCap ? 'крайня межа ' : 'обрано до ') + view.effectiveTimeCap + ' хв'}
             {view.days[day].trimmed ? ' · частину підходів скорочено, щоб укластися в час' : ''}
             {mins > view.effectiveTimeCap ? ' · після змін довше за обраний час' : ''}

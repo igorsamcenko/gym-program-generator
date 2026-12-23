@@ -63,7 +63,7 @@ function SetEditor({ row, target, index, start, editing, onSave, onCancel, onCle
         <div>{[0, 1, 2, 3, 4, 5].map((value) => <button type="button" key={value} aria-pressed={editing && start.rir === value}
           className={value === Math.min(target, 5) ? 'is-goal' : undefined}
           aria-label={`Запас ${value}${value === 5 ? ' або більше' : ''}, записати підхід${value === Math.min(target, 5) ? `, ${value}${value === 5 ? '+' : ''} ціль` : ''}`} onClick={() => save(value)}>{value}{value === 5 ? '+' : ''}{value === Math.min(target, 5) && <> <i>ціль</i></>}</button>)}</div>
-        <small>Натисни число, і підхід запишеться. Якщо вийшло не за планом, познач, як було насправді: тоді порада на наступний раз буде точнішою. Щоб щось виправити, торкнись записаного підходу.</small></div>}
+        <small>Натисни число, щоб записати підхід. Торкнися записаного підходу, щоб його змінити.</small></div>}
     {error && <p className="tw-error" role="alert">{error}</p>}
     {editing && <button type="button" className="tk-mini tk-danger" onClick={onClear}>Видалити цей підхід</button>}
   </section>;
@@ -94,6 +94,7 @@ export { Scale };
 
 export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, onFinishStep }) {
   const [at, setAt] = useState(start);
+  const [undo, setUndo] = useState(null);
   const [edit, setEdit] = useState(null);
   const [technique, setTechnique] = useState(false);
   const [reserve, setReserve] = useState(false);
@@ -107,17 +108,23 @@ export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, 
   const hint = progressionSuggestion(log, item, week, plan, heavy);
   const finished = open < 0;
   const go = (index) => {
-    setEdit(null); setTechnique(false); setReserve(false);
+    setUndo(null); setEdit(null); setTechnique(false); setReserve(false);
     if (index >= rows.length) { onFinishStep(); return; }
     setAt(index);
     requestAnimationFrame(() => { window.scrollTo(0, 0); head.current?.focus({ preventScroll: true }); });
   };
   const save = (value) => {
+    setUndo({ index: current, sets, done: !!log.done });
     const next = writeSet(sets, current, value, row.sets);
     onLog(row.id, 'sets', next);
     if (!log.done && Array.from({ length: row.sets }).every((_, index) => isLogged(next[index]))) onLog(row.id, 'done', true);
     setEdit(null);
     requestAnimationFrame(() => active.current?.scrollIntoView({ block: 'center' }));
+  };
+  const undoSave = () => {
+    onLog(row.id, 'sets', undo.sets);
+    onLog(row.id, 'done', undo.done);
+    setUndo(null);
   };
   const clear = () => {
     onLog(row.id, 'sets', sets.map((set, index) => (index === current ? {} : set)));
@@ -140,12 +147,18 @@ export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, 
     <PreviousSets previous={last} item={item} />
     <button type="button" className="tk-mini tk-ex-action" aria-expanded={technique} onClick={() => setTechnique(!technique)}>{technique ? 'Згорнути техніку' : 'Техніка'}</button>
     {technique && <Technique ex={item.ex} />}
+    <div role="status">
+      {undo && <div className="tw-undo">
+        Підхід {undo.index + 1} записано
+        <button type="button" className="tk-mini" onClick={undoSave}>Скасувати запис</button>
+      </div>}
+    </div>
     <ol className="tw-sets">{Array.from({ length: count }, (_, index) => {
       const set = sets[index];
       if (index === current) return <li key={index} ref={active}><SetEditor key={`${row.id}:${index}:${edit}`} row={row} target={rirFor(item, week, plan)} index={index} editing={edit != null}
         start={edit != null && isLogged(set) ? set : { ...suggestSet({ ...row, index, sets, previous: last?.sets }), ...(set || {}) }}
         onSave={save} onCancel={() => setEdit(null)} onClear={clear} /></li>;
-      if (isLogged(set)) return <li key={index}><button type="button" className="tw-set" onClick={() => setEdit(index)}>
+      if (isLogged(set)) return <li key={index}><button type="button" className="tw-set" onClick={() => { setUndo(null); setEdit(index); }}>
         <span className="tw-sr">Виправити підхід </span><span className="tw-set-number">{index + 1}</span><SetValues set={set} item={item} /><Reserve value={set.rir} /></button></li>;
       return <li key={index}><div className="tw-set is-planned"><span className="tw-set-number">{index + 1}</span>
         <SetValues set={suggestSet({ ...row, index, sets, previous: last?.sets })} item={item} /><span className="tw-plan-word">за планом</span></div></li>;
@@ -157,8 +170,9 @@ export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, 
         <p className="tk-hint">0 означає, що болю немає. Якщо біль 4 або більше, вагу не підвищуй. Якщо біль різкий, припини вправу.</p>
         <label className="tk-lbl">Нотатка до вправи<input className="tw-input" type="text" maxLength="1000" value={log.note ?? ''} onChange={(e) => onLog(row.id, 'note', e.target.value)} /></label></div>
     </details>
+    {rows[at + 1] && <p className="tk-hint">Далі — {rows[at + 1].item.ex.n}</p>}
     <div className="tw-foot"><RestTimer key={row.id} seconds={restSec(restFor(item, plan, heavy))} />
-      <button type="button" className={finished ? 'tk-cta' : 'tw-second'} onClick={() => go(at + 1)}>{at + 1 < rows.length ? 'Далі: ' + rows[at + 1].item.ex.n : 'До підсумку'}</button></div>
+      <button type="button" className={finished ? 'tk-cta' : 'tw-second'} onClick={() => go(at + 1)}>{at + 1 < rows.length ? 'Наступна вправа' : 'До підсумку'}</button></div>
   </div>;
 }
 

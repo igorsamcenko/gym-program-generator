@@ -12,7 +12,7 @@ export function ageNote(p) {
   const f = ageFlags(p.age);
   if (f.teen) return 'До 18 років почни з 2–3 силових тренувань на тиждень під наглядом, але не два дні поспіль. Завжди залишай щонайменше два повтори в запасі. Якщо хочеш тренуватися частіше, узгодь із тренером усе навантаження разом зі спортом і фізкультурою.';
   if (p.balance !== 'steady') return 'Перевагу мають вправи з опорою, бо в анкеті вказано, що рівновагу тримати непросто. Вік на це не впливає.';
-  return 'Для дорослих вік сам собою не забороняє вправ і не змінює їх. Вибір залежить від стажу, цілі, рівноваги та чутливих зон.';
+  return 'Вправи для дорослих підбираємо за стажем, ціллю, рівновагою та чутливими зонами.';
 }
 
 function OptRow({ options, value, onChange, multi, ariaLabel }) {
@@ -157,7 +157,7 @@ function FreqCheck({ p }) {
   );
 }
 
-const STEPS = ['Людина', 'Розклад', 'Ціль', 'Готовність'];
+
 
 export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confirmAge, clientName = '', onClientName = () => {}, onAnswering }) {
   const [step, setStep] = useState(0);
@@ -204,6 +204,7 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
     if (w.length > p.days) w = w.slice(w.length - p.days);
     set({ weekdays: w });
   };
+  const steps = [personal ? 'Про тебе' : 'Про клієнта', 'Розклад', 'Ціль', 'Готовність'];
   const changeSex = (sex) => set({ sex });
   const changeFocus = (focus) => set({ focus, priority: FOCUS[focus].priority.slice() });
   const changePriority = (priority) => {
@@ -230,10 +231,10 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
   return (
     <div className="tk-card tk-card-dense tw-wizard">
       <div className="tk-eyebrow">{personal ? 'Мої параметри' : 'Параметри клієнта'} · крок {step + 1} з 4</div>
-      <ol className="tw-steps-nav">{STEPS.map((name, index) => <li key={name}>
+      <ol className="tw-steps-nav">{steps.map((name, index) => <li key={name}>
         <button type="button" aria-current={index === step ? 'step' : undefined} className={index > seen || blockers[index] ? '' : 'is-done'}
           disabled={index > step && blockers.slice(0, index).some(Boolean)} onClick={() => goStep(index)}>{name}</button></li>)}</ol>
-      <h2 className="tk-h" ref={title} tabIndex={-1}>{STEPS[step]}</h2>
+      <h2 className="tk-h" ref={title} tabIndex={-1}>{steps[step]}</h2>
 
       <div hidden={step !== 0}>
       {!personal && <div className="tk-field">
@@ -250,26 +251,28 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
             if (e.key === 'Escape') setAgeDraft(ageConfirmed ? String(p.age) : '');
           }} />
         {!validAge && <div className="tk-hint" role="status">Вкажи вік від 14 до 70 років.</div>}
-        <div className="tk-hint">{ageConfirmed ? ageNote(p) + ' ' : ''}Перевір вік перед складанням програми. Застосунок розрахований на людей від 14 до 70 років.</div>
+        {validAge && <div className="tk-hint">{ageNote(p)}</div>}
       </div>
 
       <div className="tk-field">
         <HelpLabel label="Баланс і контроль руху">Оціни не силу, а те, чи вдається тримати положення, не хитаючись, не збиваючись із руху й не хапаючись за опору. Якщо це важко, програма замінить нестійкі вправи на варіанти з опорою.</HelpLabel>
         <OptRow options={Object.entries(BALANCE).map(([k, v]) => [k, v.label])} value={p.balance} onChange={(v) => set({ balance: v })} />
-        <div className="tk-hint">{BALANCE[p.balance].note} Для вибору вправ це важливіше за вік.</div>
-      </div>
-
-      <div className="tk-field">
-        <span className="tk-lbl">Стать</span>
-        <OptRow options={Object.entries(SEX).map(([k, v]) => [k, v.label])} value={p.sex} onChange={changeSex} />
-        <div className="tk-hint">{SEX[p.sex].note}</div>
+        <div className="tk-hint">{BALANCE[p.balance].note}</div>
       </div>
 
       <div className="tk-field">
         <HelpLabel label="Стаж силових тренувань">Рахуй лише час регулярних тренувань, а не роки від першого походу в зал. Після довгої перерви краще на якийсь час обрати нижчий рівень: від нього залежать складність вправ, кількість підходів і тривалість програми.</HelpLabel>
         <OptRow options={[['beg', 'До 6 місяців'], ['int', '6–24 місяці'], ['adv', 'Понад 2 роки']]} value={p.level} onChange={(v) => set({ level: v })} />
-        <div className="tk-hint">{PROGRESSION[p.level]} Тривалість програми: 5 тижнів для новачка, 7 для середнього рівня, 11 для просунутого.</div>
+        <details className="tw-optional">
+          <summary>Як змінюватиметься навантаження за {{ beg: 5, int: 7, adv: 11 }[p.level]} тижнів?</summary>
+          <p className="tk-hint">{PROGRESSION[p.level]}</p>
+        </details>
       </div>
+      <details className="tk-field tw-optional">
+        <summary>Стать · необов’язково</summary>
+        <OptRow options={Object.entries(SEX).map(([k, v]) => [k, v.label])} value={p.sex} onChange={changeSex} />
+        <div className="tk-hint">{SEX[p.sex].note}</div>
+      </details>
       </div>
 
       <div hidden={step !== 1}>
@@ -402,7 +405,7 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
       <div className="tw-foot">
         {step > 0 && <button type="button" className="tw-second" onClick={() => goStep(step - 1)}>Назад</button>}
         {step < 3
-          ? <button type="button" className="tk-cta" disabled={!!blockers[step]} onClick={() => goStep(step + 1)}>{blockers[step] || 'Далі: ' + STEPS[step + 1].toLocaleLowerCase('uk')}</button>
+          ? <button type="button" className="tk-cta" disabled={!!blockers[step]} onClick={() => goStep(step + 1)}>{blockers[step] || 'Далі: ' + steps[step + 1].toLocaleLowerCase('uk')}</button>
           : <button type="button" className="tk-cta" disabled={!ready} onClick={() => onBuild()}>{reason || 'Скласти програму'}</button>}
       </div>
     </div>
