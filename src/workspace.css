@@ -39,6 +39,31 @@
 .tk .tk-toast{bottom:auto;top:72px;border-radius:14px;font-size:15px}
 .tw-tabbed .tk-credit{justify-content:center}
 
+/* картка про нову версію */
+.tw-top{position:sticky;top:0;z-index:9}
+.tw-update{position:sticky;top:0;z-index:8;padding:10px max(20px,calc((100% - 1000px)/2)) 2px}
+.tw-update>div{display:flex;align-items:center;gap:12px;min-height:76px;padding:0 14px 0 12px;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--ink);box-shadow:0 14px 28px -18px rgba(13,59,50,.55)}
+.tw-update svg{flex:none;width:54px;height:54px}
+.tw-update p{flex:1;min-width:0;margin:0;line-height:1.15}
+.tw-update small{display:block;margin-bottom:2px;font-size:14px;font-weight:500;color:var(--steel)}
+.tw-update b{display:block;font-size:19px;font-weight:750;letter-spacing:-.025em;white-space:nowrap}
+.tw-update button{flex:none;font:inherit;font-size:16px;font-weight:700;line-height:1;min-height:46px;padding:0 18px;border:0;border-radius:14px;background:var(--deep);color:#fff;white-space:nowrap;cursor:pointer}
+.tw-update button:disabled{opacity:.8;cursor:default}
+.tw-update button:focus-visible{outline:3px solid var(--now);outline-offset:2px}
+.tw-update.is-unsaved>div{flex-wrap:wrap;padding-block:12px}
+.tw-update.is-unsaved p{flex-basis:180px;font-size:15px;line-height:1.35}
+.tw-update.is-unsaved button{flex:1 0 auto}
+.tk :is(.tw-top:has(.tw-update),.tw-update)~.tk-toast{top:162px}
+@media(max-width:760px){.tw-update{padding-inline:12px}}
+@media(max-width:400px){.tw-update{padding-inline:8px}}
+@media(max-width:359px){.tw-update>div{gap:10px;padding:0 10px}.tw-update svg{width:46px;height:46px}.tw-update b{font-size:17px}.tw-update button{padding:0 13px;font-size:15px}}
+@media(prefers-reduced-motion:no-preference){
+  .tw-update.is-fresh{animation:tw-open .42s cubic-bezier(.2,.8,.2,1)}
+  .is-fresh .tw-plate{transform-origin:27px 27px;animation:tw-turn 1s .2s cubic-bezier(.2,.7,.2,1) backwards}
+}
+@keyframes tw-open{from{max-height:0;padding-block:0;opacity:0;overflow:hidden}to{max-height:100px;overflow:hidden}}
+@keyframes tw-turn{from{transform:rotate(-200deg)}}
+
 /* список людей */
 .tk .tw-new{margin-bottom:14px}
 .tw-clients{list-style:none;margin:14px 0;padding:0;display:grid;gap:10px}

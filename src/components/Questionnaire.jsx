@@ -159,7 +159,7 @@ function FreqCheck({ p }) {
 
 const STEPS = ['Людина', 'Розклад', 'Ціль', 'Готовність'];
 
-export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confirmAge, clientName = '', onClientName = () => {} }) {
+export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confirmAge, clientName = '', onClientName = () => {}, onAnswering }) {
   const [step, setStep] = useState(0);
   const [seen, setSeen] = useState(0);
   const title = useRef(null);
@@ -169,6 +169,8 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
     requestAnimationFrame(() => { title.current?.scrollIntoView({ block: 'start' }); title.current?.focus({ preventScroll: true }); });
   };
   const [screen, setScreen] = useState({ activity: '', symptoms: '', condition: '', intensity: '', supervision: false });
+  const answering = Object.values(screen).some(Boolean);
+  useEffect(() => { onAnswering?.(answering); }, [answering, onAnswering]);
   // Нова анкета не підставляє вік: від нього залежать правила для підлітків, тож його вводять явно.
   const [ageDraft, setAgeDraft] = useState(ageConfirmed ? String(p.age) : '');
   // eslint-disable-next-line react-hooks/set-state-in-effect -- імпорт профілю синхронізує зовнішнє значення

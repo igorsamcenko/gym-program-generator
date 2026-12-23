@@ -42,7 +42,20 @@ async function withStore(mode, action) {
   }
 }
 
+// Останній запис у сховище. Перед перезавантаженням сторінки треба дочекатися саме його.
+let lastWrite = Promise.resolve();
+
 export const storage = {
+  // true, якщо все введене вже лежить на пристрої; false, якщо останній запис не вдався.
+  async settled() {
+    let current;
+    let saved;
+    do {
+      current = lastWrite;
+      saved = await current.then(() => true, () => false);
+    } while (current !== lastWrite);
+    return saved;
+  },
   async get(key) {
     if (globalThis.indexedDB) {
       const value = await withStore('readonly', (store) => store.get(key));
@@ -56,7 +69,11 @@ export const storage = {
     }
     return { key, value: legacy };
   },
-  async set(key, value) {
+  set(key, value) {
+    lastWrite = this.write(key, value);
+    return lastWrite;
+  },
+  async write(key, value) {
     if (globalThis.indexedDB) {
       await withStore('readwrite', (store) => store.put(value, key));
       localStorage.removeItem(key);

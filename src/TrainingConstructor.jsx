@@ -1,5 +1,6 @@
 import PlanReview from './components/PlanReview.jsx';
 import SharePanel from './components/SharePanel.jsx';
+import UpdateBar from './components/UpdateBar.jsx';
 import { downloadProgramXlsx, programTextLines } from './exportProgram.js';
 import { anchorsAfterEdit, anchorsFromSession, sessionExercises, sessionSnapshot } from './journalSession.js';
 import { archiveJournal, hasSessionLogs, mergeBackup, newClientId, openWorkspace, packState, programView, syncClient } from './clientStore.js';
@@ -58,7 +59,8 @@ function LinkArrow() {
   </svg>;
 }
 
-function Header({ theme, onToggle }) {
+// quiet ховає смужку про нову версію там, де людина щось заповнює.
+function Header({ theme, onToggle, quiet = false }) {
   const dark = theme === 'dark';
   return (
     <>
@@ -70,6 +72,7 @@ function Header({ theme, onToggle }) {
           {dark ? '☀ Світла тема' : '◐ Темна тема'}
         </button>
       </div>
+      {!quiet && <UpdateBar />}
       <div className="tk-credit" aria-label="Developed by Ihor Samchenko">
         <span>developed by</span><strong>Ihor Samchenko</strong>
       </div>
@@ -403,15 +406,15 @@ const TABS = [
   ['profile', 'Профіль', 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6'],
 ];
 
-function WorkBar({ title, note, backLabel, onBack, theme, onToggle }) {
+function WorkBar({ title, note, backLabel, onBack, theme, onToggle, quiet = false }) {
   const dark = theme === 'dark';
-  return <header className="tw-bar">
+  return <div className="tw-top"><header className="tw-bar">
     {onBack && <button type="button" className="tw-icon" aria-label={backLabel} onClick={onBack}>
       <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg></button>}
     <p className="tw-bar-title"><b>{title}</b><small>{note}</small></p>
     <button type="button" className="tk-theme tw-icon" aria-pressed={dark} aria-label="Темна тема" onClick={onToggle}>
       <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={dark ? 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5' : 'M20 14.5A8.5 8.5 0 019.5 4 8.5 8.5 0 1020 14.5z'} /></svg></button>
-  </header>;
+  </header>{!quiet && <UpdateBar />}</div>;
 }
 
 function TrainingConstructorInner({ theme, onThemeToggle }) {
@@ -446,6 +449,8 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   const [startAt, setStartAt] = useState(0);
   const [weightsOpen, setWeightsOpen] = useState(false);
   const [beforeEdit, setBeforeEdit] = useState(null);
+  // Відповіді про здоров’я не зберігаються, тож поки вони є, про нову версію не нагадуємо.
+  const [answering, setAnswering] = useState(false);
   const [inbox, setInbox] = useState(null);
   const [reportId, setReportId] = useState(null);
   const [exporting, setExporting] = useState(false);
@@ -915,7 +920,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   if (!plan || !view) {
     return (
       <div className={'tk' + (loaded ? '' : ' is-loading')} data-theme={theme}><style>{CSS}</style>
-        <Header theme={theme} onToggle={onThemeToggle} />
+        <Header theme={theme} onToggle={onThemeToggle} quiet={!!beforeEdit || answering} />
         <Toast toast={toast} />
         <main className="tk-main">
           {(others || beforeEdit) && <div className="tw-row">
@@ -958,7 +963,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           }} />}
           <fieldset disabled={!loaded} style={{ display: 'contents' }}>
             <Wizard personal={personal} key={wizardVersion} p={profile} set={set} onBuild={build} ageConfirmed={ageConfirmed} confirmAge={() => setAgeConfirmed(true)}
-              clientName={clientName} onClientName={setClientName} />
+              clientName={clientName} onClientName={setClientName} onAnswering={setAnswering} />
           </fieldset>
         </main>
       </div>
@@ -1042,7 +1047,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   );
   if (mode) return (
     <div className="tk tk-program-view" data-theme={theme}><style>{CSS}</style>
-      <WorkBar title={name} note={`${view.days[day].name} · записано ${progress.logged} з ${progress.planned}`} backLabel="Вийти з журналу" onBack={closeLog} theme={theme} onToggle={onThemeToggle} />
+      <WorkBar title={name} note={`${view.days[day].name} · записано ${progress.logged} з ${progress.planned}`} backLabel="Вийти з журналу" onBack={closeLog} theme={theme} onToggle={onThemeToggle} quiet />
       <Toast toast={toast} />
       <main className="tk-main tw-log">
         {mode === 'guided' && <GuidedLog key={sessionKey} rows={rows} logs={logs} previous={previous} plan={sessionPlan} week={week} start={startAt}

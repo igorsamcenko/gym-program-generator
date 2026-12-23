@@ -42,6 +42,9 @@ export default defineConfig({
           },
         ],
         cleanupOutdatedCaches: true,
+        // Нова версія вмикається одразу, а смужка «Оновити» (src/appUpdate.js) чекає саме на цю подію.
+        skipWaiting: true,
+        clientsClaim: true,
         navigateFallback: "index.html",
       },
     }),
