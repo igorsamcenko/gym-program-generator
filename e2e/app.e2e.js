@@ -418,3 +418,38 @@ test('інструктор експортує програму без відкр
   expect(JSON.stringify(rows)).toContain(exerciseName);
   await expect(page.locator('.tk-exercise-log')).toHaveCount(0);
 });
+
+test('полегшення на сьогодні можна скасувати до запису, воно зберігається лише для вибраного дня', async ({ page }) => {
+  await page.getByText('Для себе', { exact: true }).click();
+  await createProgram(page);
+  const bar = page.getByRole('progressbar', { name: 'Записано підходів' });
+  const planned = await bar.getAttribute('max');
+  const apply = page.getByRole('button', { name: 'Полегшити сьогоднішнє тренування' });
+  const undo = page.getByRole('button', { name: 'Повернути початковий план' });
+  await pick(page, 'Готовність до тренування', '2');
+  await expect(apply).toBeVisible();
+  await expect(bar).toHaveAttribute('max', planned);
+  const preview = await page.locator('.tw-light-option > div').first().innerText();
+  await apply.click();
+  await expect(page.locator('.tk-adaptation')).toContainText(preview);
+  const reduced = await bar.getAttribute('max');
+  expect(Number(reduced)).toBeLessThan(Number(planned));
+  await undo.click();
+  await expect(bar).toHaveAttribute('max', planned);
+  await apply.click();
+  await page.locator('.tk-day').nth(1).click();
+  await expect(undo).toHaveCount(0);
+  await page.locator('.tk-day').first().click();
+  await expect(bar).toHaveAttribute('max', reduced);
+  await page.getByRole('button', { name: 'Внести списком' }).click();
+  await page.getByLabel('Повтори', { exact: true }).first().fill('8');
+  await page.getByRole('button', { name: 'Вийти з журналу' }).click();
+  await expect(undo).toHaveCount(0);
+  await page.reload();
+  await expect(bar).toHaveAttribute('max', reduced);
+  await expect(bar).toHaveAttribute('value', '1');
+  await expect(undo).toHaveCount(0);
+  expect(await overflow(page)).toBe(0);
+  await finishByList(page);
+  await expect.poll(async () => (await savedState(page)).journal['session:0:0'].light).toBe(true);
+});

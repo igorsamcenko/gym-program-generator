@@ -26,7 +26,7 @@ import ProgressDashboard from './components/ProgressDashboard.jsx';
 import { healthWeekKey } from './healthPlan.ts';
 import { completedSetCount, sanitizeHistory } from './journalAnalytics.ts';
 import { applyCoachEdits, prescriptionKey, sanitizeCoachEdits } from './coachTools.ts';
-import { lowReadiness, trainingAdaptation } from './trainingAdaptation.ts';
+import { lowReadiness, reducedSession, trainingAdaptation } from './trainingAdaptation.ts';
 import { CSS } from './styles.js';
 import { downloadJson, storage } from './persistence.js';
 import {
@@ -764,7 +764,10 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     }
     setJournal((current) => {
       const entry = { ...(current[key] || {}) };
-      if (field === 'done') entry.done = !!raw;
+      if (field === 'manualLight') {
+        if (raw === true) entry.manualLight = true;
+        else delete entry.manualLight;
+      } else if (field === 'done') entry.done = !!raw;
       else if (field === 'sets') {
         entry.sets = raw.map((set) => Object.fromEntries(Object.entries(set).flatMap(([key, value]) => {
           const number = Number(value);
@@ -781,7 +784,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
         const value = Number(raw);
         if (Number.isFinite(value) && value >= 0) entry[field] = value;
       }
-      const hasData = entry.done || entry.weight != null || entry.reps != null || entry.rir != null
+      const hasData = entry.done || entry.manualLight || entry.weight != null || entry.reps != null || entry.rir != null
         || entry.pain != null || entry.sessionRpe != null || entry.readiness != null
         || entry.moderateMinutes != null || entry.vigorousMinutes != null
         || entry.balanceSessions != null || entry.mobilitySessions != null
@@ -978,8 +981,11 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   const week = weeks[Math.min(wk, weeks.length - 1)];
   const sessionKey = `session:${wk}:${day}`;
   const sessionLog = journal[sessionKey] || {};
-  const appliesHere = autoAdjust && pendingAdaptation?.week === wk && pendingAdaptation?.day === day;
-  const sessionPlan = appliesHere ? { ...view, adaptation: pendingAdaptation.decision } : view;
+  const manualLight = sessionLog.manualLight === true;
+  const automatic = autoAdjust && pendingAdaptation?.week === wk && pendingAdaptation?.day === day;
+  const adjustment = manualLight ? reducedSession : automatic ? pendingAdaptation.decision : null;
+  const appliesHere = !!adjustment;
+  const sessionPlan = adjustment ? { ...view, adaptation: adjustment } : view;
   const marks = techMarks(view.days[day], week, sessionPlan);
   const warm = warmup(view, view.days[day]);
   const alerts = scheduleWarnings(view);
@@ -990,6 +996,15 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   const rows = sessionPrescription({ view: sessionPlan, weekIndex: wk, day, anchors });
   const logs = Object.fromEntries(rows.map((row) => [row.id, journal[journalKey(wk, day, row.id)] || {}]));
   const progress = sessionProgress({ view: sessionPlan, weekIndex: wk, day, journal });
+  // Even an unfinished list entry can contain a weight or a note for a set.
+  const started = Object.values(logs).some(log => log.done || log.sets?.length || log.reps != null || log.weight != null || log.rir != null);
+  const previewLight = lowReadiness(sessionLog.readiness) && !started && !sessionLog.done
+    && !appliesHere && !week.deload && !profile.fatigue;
+  const comparison = previewLight ? { ...view, adaptation: reducedSession } : appliesHere ? view : null;
+  const comparisonRows = comparison && sessionPrescription({ view: comparison, weekIndex: wk, day, anchors });
+  const comparedSets = comparisonRows?.reduce((total, row) => total + row.sets, 0);
+  const comparedMinutes = comparison && sessionMinutes(view.days[day], week, comparison, day);
+  const changedLoad = comparisonRows?.some((row, i) => row.load !== rows[i].load);
   const previous = previousSets(sessionHistory, saved?.id);
   const logExercise = (id, field, value) => updateLog(journalKey(wk, day, id), field, value);
   const logSession = (field, value) => updateLog(sessionKey, field, String(value));
@@ -1092,8 +1107,12 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     {!view.days[day].items.length && <p className="tk-alert">На цей день не знайшлося жодної вправи. Спробуй два або три тренування на все тіло, а свої обмеження залиш.</p>}
   </>;
   const adaptationNote = appliesHere && (
-    <div className={'tk-alert tk-adaptation ' + pendingAdaptation.decision.level}><b>Це тренування полегшено</b>
-      Підходів приблизно на {Math.round((1 - pendingAdaptation.decision.setFactor) * 100)} % менше, вага на {Math.round((1 - pendingAdaptation.decision.loadFactor) * 100)} % легша. Решта плану й файл програми не змінилися.
+    <div className={'tk-adaptation ' + adjustment.level} role="status">
+      <b>Це тренування полегшено</b>
+      <div>Підходи {comparedSets} → {progress.planned} · Час ≈ {comparedMinutes} → {mins} хв</div>
+      {changedLoad && <div>Планову вагу зменшено з урахуванням доступного кроку.</div>}
+      {manualLight && !started && !sessionLog.done &&
+        <button type="button" className="tk-mini" onClick={() => updateLog(sessionKey, 'manualLight', false)}>Повернути початковий план</button>}
     </div>
   );
 
@@ -1129,11 +1148,21 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
                 <div role="status">
                   {lowReadiness(sessionLog.readiness) && <div className="tw-warning">
                     <b>{sessionLog.readiness === 1 ? 'Сильна втома. Розглянь відпочинок сьогодні.' : 'Сил мало. За потреби скороти заняття.'}</b>
-                    Ця оцінка не змінює сьогоднішній план. {autoAdjust
+                    {!appliesHere && (started ? 'Підходи вже внесено. План залишиться без змін. '
+                      : week.deload || profile.fatigue ? 'У плані вже передбачено менше навантаження. ' : '')}
+                    {autoAdjust
                       ? 'Коли збережеш тренування, застосунок полегшить наступне заняття.'
                       : 'Автоматичне коригування вимкнено в профілі.'}
                   </div>}
-                </div></div>}
+                </div>
+                {previewLight && (comparedSets < progress.planned || changedLoad) && <div className="tw-light-option">
+                  <b>Легший варіант на сьогодні</b>
+                  <div>Підходи {progress.planned} → {comparedSets} · Час ≈ {mins} → {comparedMinutes} хв</div>
+                  {changedLoad && <div>Планова вага приблизно на 10 % менша з округленням до доступного кроку.</div>}
+                  <small>Можна скасувати до першого запису в журналі. Решта програми не зміниться.</small>
+                  <button type="button" className="tw-second" onClick={() => updateLog(sessionKey, 'manualLight', true)}>Полегшити сьогоднішнє тренування</button>
+                </div>}
+                </div>}
               <button type="button" className="tk-cta" onClick={() => startLog('guided')}>{saved ? 'Відкрити запис' : progress.logged ? `Продовжити, ${progress.logged} з ${progress.planned}` : 'Почати тренування'}</button>
               <button type="button" className="tw-second" onClick={() => startLog('list')}>Внести списком</button>
               {saved && personal && <button type="button" className="tw-second" onClick={() => setReportId(saved.id)}>Надіслати результат тренеру</button>}

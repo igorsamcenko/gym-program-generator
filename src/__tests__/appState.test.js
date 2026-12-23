@@ -32,6 +32,14 @@ describe('app state portability', () => {
     });
   });
 
+  it('restores manual reductions only for session keys with an explicit flag', () => {
+    expect(cleanJournal({
+      'session:1:2': { manualLight: true },
+      'session:1:3': { manualLight: 'false' },
+      '1:2:bench': { manualLight: true },
+    })).toEqual({ 'session:1:2': { done: false, manualLight: true } });
+  });
+
   it('keeps only usable journal entries', () => {
     expect(cleanJournal({
       a: { done: true, weight: '60', reps: '8', rir: '2', updatedAt: '2026-01-01T00:00:00.000Z' },

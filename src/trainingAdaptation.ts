@@ -11,6 +11,8 @@ type Session = {
   exercises?: Array<{ pain?: number }>;
 };
 
+export const reducedSession = { level: 'reduce', setFactor: 0.8, loadFactor: 0.9 } as const;
+
 export const lowReadiness = (value?: number) => value != null && value >= 1 && value <= 2;
 
 const hasPain = (session: Session) => (session.exercises || []).some((exercise) => Number(exercise.pain) >= 4);
@@ -29,7 +31,7 @@ export function trainingAdaptation(history: Session[] = []): Adaptation {
     };
   }
   return {
-    level: 'reduce', setFactor: 0.8, loadFactor: 0.9,
+    ...reducedSession,
     message: 'Останнє тренування показало підвищену втому або біль, тому лише наступне буде легшим.',
   };
 }
