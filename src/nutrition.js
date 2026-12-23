@@ -7,7 +7,7 @@ export function nutritionPreview(file) {
   const p = file?.profile;
   if (file?.v !== 2 || !Array.isArray(file.days) || !file.settings || !p ||
       !Object.hasOwn(goals, p.goal) || !frequency.has(p.training) || !['m', 'f'].includes(p.sex)) {
-    throw new Error('Вибери JSON-файл програми з конструктора харчування.');
+    throw new Error('Потрібен файл програми з конструктора харчування.');
   }
   if (!Number.isInteger(p.age) || p.age < 18 || p.age > 70 || p.ageRestricted) {
     throw new Error('Для перенесення анкети потрібен вік від 18 до 70 років.');

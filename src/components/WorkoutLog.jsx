@@ -4,17 +4,18 @@ import { ExerciseStage } from './ExerciseStage.jsx';
 import { Technique } from './Technique.jsx';
 import ReserveHelp, { ReserveText } from './ReserveHelp.jsx';
 import { isLoadable, progressionSuggestion, restFor, restSec, rirFor, setsFor, tempoFor } from '../engine.js';
-import { uniLabel } from '../data/labels.js';
+import { plural, uniLabel } from '../data/labels.js';
 import { fillFromPlan, isLogged, loggedCount, parseNumber, reserveGoal, showNumber, suggestSet, writeSet } from '../sessionFlow.js';
 
-const unit = (item) => (item.ex.eq === 'dumbbell' ? 'кг/гантель' : 'кг');
+const unit = (item) => (item.ex.eq === 'dumbbell' ? 'кг на гантель' : 'кг');
+const weightLabel = (item) => (item.ex.eq === 'dumbbell' ? 'Вага гантелі, кг' : 'Вага, кг');
 
 // Вага темна, повтори сині, запас помаранчевий - однаково в усіх екранах.
 export function SetValues({ set, item }) {
   const timed = item.ex.u === 'time';
   return <span className="tw-values">
-    {set.weight > 0 && <span className="tw-kg">{showNumber(set.weight)}<small>{unit(item)}</small></span>}
-    <span className="tw-reps">{set.weight > 0 ? '× ' : ''}{set.reps}<small>{timed ? 'с' : 'повт.'}</small></span>
+    {set.weight > 0 && <span className="tw-kg">{showNumber(set.weight)}<small>кг</small></span>}
+    <span className="tw-reps">{set.weight > 0 ? '× ' : ''}{set.reps}<small>{timed ? 'с' : plural(set.reps, 'повтор', 'повтори', 'повторів')}</small></span>
   </span>;
 }
 const Reserve = ({ value }) => (value == null ? null : <span className="tw-rir">запас {value}{value === 5 ? '+' : ''}</span>);
@@ -46,7 +47,7 @@ function SetEditor({ row, target, index, start, editing, onSave, onCancel, onCle
   const save = (rir) => {
     const count = parseNumber(reps, 600), load = weight === '' ? null : parseNumber(weight, 1000, 2);
     if (!(count > 0)) { setError(row.timed ? 'Впиши, скільки секунд тривав підхід.' : 'Впиши, скільки було повторів.'); return; }
-    if (weight !== '' && load == null) { setError('Перевір вагу: потрібне число.'); return; }
+    if (weight !== '' && load == null) { setError('Перевір вагу: тут має бути число.'); return; }
     onSave({ ...(row.loadable && load != null ? { weight: load } : {}), reps: count, ...(rir == null ? {} : { rir }) });
   };
   return <section className="tw-active" aria-label={'Підхід ' + (index + 1)}>
@@ -58,11 +59,11 @@ function SetEditor({ row, target, index, start, editing, onSave, onCancel, onCle
     </div>
     {row.timed
       ? <button type="button" className="tk-cta" onClick={() => save(null)}>Записати підхід</button>
-      : <div className="tw-reserve" role="group" aria-label="Повтори в запасі"><ReserveHelp label="Скільки ще міг би зробити?" />
+      : <div className="tw-reserve" role="group" aria-label="Повтори в запасі"><ReserveHelp label="Скільки ще повторів вийшло б?" />
         <div>{[0, 1, 2, 3, 4, 5].map((value) => <button type="button" key={value} aria-pressed={editing && start.rir === value}
           className={value === Math.min(target, 5) ? 'is-goal' : undefined}
           aria-label={`Запас ${value}${value === 5 ? ' або більше' : ''}, записати підхід${value === Math.min(target, 5) ? `, ${value}${value === 5 ? '+' : ''} ціль` : ''}`} onClick={() => save(value)}>{value}{value === 5 ? '+' : ''}{value === Math.min(target, 5) && <> <i>ціль</i></>}</button>)}</div>
-        <small>Вийшло інакше? Познач, як було, і порада на наступний раз буде точнішою. Натиснеш число, і підхід записано. Щоб виправити, торкнись його рядка.</small></div>}
+        <small>Натисни число, і підхід запишеться. Якщо вийшло не за планом, познач, як було насправді: тоді порада на наступний раз буде точнішою. Щоб щось виправити, торкнись записаного підходу.</small></div>}
     {error && <p className="tw-error" role="alert">{error}</p>}
     {editing && <button type="button" className="tk-mini tk-danger" onClick={onClear}>Видалити цей підхід</button>}
   </section>;
@@ -81,7 +82,7 @@ function RestTimer({ seconds }) {
   }, [until]);
   const left = until ? Math.max(0, Math.ceil((until - now) / 1000)) : 0;
   return <button type="button" className="tw-second" onClick={() => { const at = Date.now(); setNow(at); setUntil(until ? 0 : at + seconds * 1000); }}>
-    {until ? `Пауза ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}, стоп` : 'Таймер паузи'}
+    {until ? `Пауза ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}, зупинити` : 'Таймер паузи'}
   </button>;
 }
 
@@ -153,7 +154,7 @@ export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, 
     <details className="tw-fold" open={log.pain > 0 || undefined}><summary>Біль або нотатка{log.pain != null ? ` · біль ${log.pain} з 10` : ''}</summary>
       <div><span className="tk-lbl">Біль під час вправи</span>
         <Scale label="Біль під час вправи" from={0} to={10} value={log.pain} onChange={(value) => onLog(row.id, 'pain', value)} />
-        <p className="tk-hint">0 немає, від 4 вага не підвищується. Різкий біль означає, що вправу треба зупинити.</p>
+        <p className="tk-hint">0 означає, що болю немає. Якщо біль 4 або більше, вагу не підвищуй. Якщо біль різкий, припини вправу.</p>
         <label className="tk-lbl">Нотатка до вправи<input className="tw-input" type="text" maxLength="1000" value={log.note ?? ''} onChange={(e) => onLog(row.id, 'note', e.target.value)} /></label></div>
     </details>
     <div className="tw-foot"><RestTimer key={row.id} seconds={restSec(restFor(item, plan, heavy))} />
@@ -182,9 +183,9 @@ function ListExercise({ row, index, log, previous, plan, week, onLog }) {
           <label className="tk-logdone"><input type="checkbox" checked={!!log.done} onChange={(e) => onLog('done', e.target.checked)} /> Вправу виконано</label></div>
         {Array.from({ length: count }, (_, at) => <div key={at} className={'tk-set-row' + (isLoadable(item.ex) ? '' : ' tk-set-bodyweight')} role="group" aria-label={'Підхід ' + (at + 1)}>
           <b className="tk-set-number"><span>Підхід</span> {at + 1}</b>
-          {isLoadable(item.ex) && <label className="tk-logfield is-kg">{unit(item)}<input type="number" min="0" step="0.1" value={log.sets?.[at]?.weight ?? ''} onChange={(e) => setLog(at, 'weight', e.target.value)} /></label>}
-          <label className="tk-logfield is-reps">{row.timed ? 'сек' : 'повт.'}<input type="number" min="0" step="1" value={log.sets?.[at]?.reps ?? ''} onChange={(e) => setLog(at, 'reps', e.target.value)} /></label>
-          {!row.timed && <label className="tk-logfield is-rir">запас<input type="number" min="0" max="10" step="1" value={log.sets?.[at]?.rir ?? ''} onChange={(e) => setLog(at, 'rir', e.target.value)} /></label>}
+          {isLoadable(item.ex) && <label className="tk-logfield is-kg">{weightLabel(item)}<input type="number" min="0" step="0.1" value={log.sets?.[at]?.weight ?? ''} onChange={(e) => setLog(at, 'weight', e.target.value)} /></label>}
+          <label className="tk-logfield is-reps">{row.timed ? 'Секунди' : 'Повт.'}<input type="number" min="0" step="1" value={log.sets?.[at]?.reps ?? ''} onChange={(e) => setLog(at, 'reps', e.target.value)} /></label>
+          {!row.timed && <label className="tk-logfield is-rir">Запас<input type="number" min="0" max="10" step="1" value={log.sets?.[at]?.rir ?? ''} onChange={(e) => setLog(at, 'rir', e.target.value)} /></label>}
         </div>)}
         <div className="tk-log-notes"><label className="tk-logfield">Біль 0–10
           <input type="number" min="0" max="10" step="1" value={log.pain ?? ''} onChange={(e) => onLog('pain', e.target.value)} /></label>
@@ -199,9 +200,9 @@ function ListExercise({ row, index, log, previous, plan, week, onLog }) {
 export function ListLog({ rows, logs, previous, plan, week, onLog }) {
   const done = rows.filter((row) => logs[row.id]?.done).length;
   return <>
-    <p className="tk-p">Кнопка «Підставити вагу й повтори» бере числа з плану й минулого разу. Запас упиши сам: від нього залежить порада щодо ваги.</p>
+    <p className="tk-p">Кнопка «Підставити вагу й повтори» бере числа з плану та минулого тренування. Запас треба вписати самостійно: від нього залежить порада щодо ваги.</p>
     <ReserveHelp />
-    <div className="tk-journal-progress"><span><b>{done}/{rows.length}</b> вправ виконано</span><span>Зберігається саме</span></div>
+    <div className="tk-journal-progress"><span><b>{done}/{rows.length}</b> вправ виконано</span><span>Зберігається автоматично</span></div>
     {rows.map((row, index) => <ListExercise key={row.id} row={row} index={index} log={logs[row.id] || {}} previous={previous.get(row.id)} plan={plan} week={week} onLog={(field, value) => onLog(row.id, field, value)} />)}
   </>;
 }
@@ -210,17 +211,17 @@ export function SessionSummary({ rows, logs, plan, week, session, progress, reop
   return <section className="tk-card tw-summary" aria-labelledby="summary-title">
     <h2 className="tk-h" id="summary-title">Підсумок тренування</h2>
     <p className={progress.logged < progress.planned ? 'tk-alert' : 'tw-tip'}>{progress.logged < progress.planned
-      ? `Записано ${progress.logged} з ${progress.planned} підходів. Можна дописати або завершити так: виправити вийде й потім.`
+      ? `Записано ${progress.logged} з ${progress.planned} підходів. Можна дописати решту або завершити так, а виправити потім.`
       : `Записано всі підходи: ${progress.logged}.`}</p>
-    <div className="tk-field"><span className="tk-lbl">Готовність до сесії</span>
+    <div className="tk-field"><span className="tk-lbl">Готовність до тренування</span>
       <Scale label="Готовність до сесії" from={1} to={5} value={session.readiness} onChange={(value) => onSession('readiness', value)} />
-      <p className="tk-hint">1 погано відновився, 5 повний сил</p></div>
+      <p className="tk-hint">1 — сильна втома, 5 — сил повно</p></div>
     <div className="tk-field"><span className="tk-lbl">Наскільки важким було тренування</span>
       <Scale label="Важкість тренування" from={0} to={10} value={session.sessionRpe} onChange={(value) => onSession('sessionRpe', value)} />
-      <p className="tk-hint">0 зовсім легко, 10 максимум</p></div>
+      <p className="tk-hint">0 — зовсім легко, 10 — на межі сил</p></div>
     <label className="tk-lbl">Нотатка про тренування<input className="tw-input" type="text" maxLength="1000" value={session.note ?? ''} onChange={(e) => onSession('note', e.target.value)} /></label>
     {progress.logged > 0 && <details className="tw-fold"><summary>Що робити наступного разу</summary><ul className="tw-next">
-      {rows.map((row) => <li key={row.id}><b>{row.item.ex.n}</b><span>{progressionSuggestion(logs[row.id], row.item, week, plan, row.heavy) || 'Немає поради: підходи не дописано або вправа на час.'}</span></li>)}
+      {rows.map((row) => <li key={row.id}><b>{row.item.ex.n}</b><span>{progressionSuggestion(logs[row.id], row.item, week, plan, row.heavy) || 'Поради немає: записано не всі підходи або це вправа на час.'}</span></li>)}
     </ul></details>}
     <button type="button" className="tk-cta" onClick={onFinish}>{reopened ? 'Зберегти зміни' : 'Завершити та зберегти сесію'}</button>
   </section>;

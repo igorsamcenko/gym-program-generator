@@ -29,7 +29,7 @@ import { trainingAdaptation } from './trainingAdaptation.ts';
 import { CSS } from './styles.js';
 import { downloadJson, storage } from './persistence.js';
 import {
-  REGION, REGION_GROUP, MUSCLE, uniLabel,
+  REGION, REGION_GROUP, MUSCLE, plural, uniLabel,
   PLACE_LABEL, HOME_EQUIPMENT_LABEL, WEEKDAYS, LEVEL_LABEL, GOAL_LABEL, PROGRAM_STYLE_LABEL,
 } from './data/labels.js';
 import {
@@ -84,28 +84,28 @@ function Toast({ toast }) {
 
 function ReadingGuide() {
   const terms = [
-    ['Тренувальний блок', 'Послідовність тижнів програми: від входження в навантаження до важчих фаз і розвантаження. У спортивній термінології це мезоцикл, а не річний макроцикл.'],
-    ['3 × 8–12', 'Три робочі підходи по 8–12 повторів. Розминочні та підвідні підходи сюди не входять.'],
-    ['Запас 2 (RIR 2)', 'RIR (Reps In Reserve, повтори в запасі). Зупини підхід, коли відчуваєш, що зміг би виконати ще приблизно два чисті повтори. Запас 0 — повторів у запасі немає.'],
+    ['Тренувальний блок', 'Усі тижні програми поспіль: спершу легші, потім важчі, далі розвантаження. Тренери називають це мезоциклом. Це не річний план.'],
+    ['3 × 8–12', 'Три робочі підходи по 8–12 повторів. Розминочні підходи сюди не входять.'],
+    ['Запас 2 (RIR 2)', 'RIR (Reps In Reserve, повтори в запасі). Зупинись приблизно за 2 повтори до відмови. Запас 0 означає, що ще одного чистого повтору вже не вийде.'],
     ['Темп 3-0-2', 'Три секунди опускання, без паузи, дві секунди підйому. X означає швидкий контрольований підйом.'],
-    ['База та ізоляція', 'Базова вправа навантажує кілька суглобів і груп; ізоляційна переважно спрямована на одну групу.'],
-    ['Тижневий обсяг', 'Кількість робочих підходів на м’язову групу за тиждень. Висота стовпчика показує відносний обсяг, а не вагу.'],
-    ['Делоад / DL', 'Запланований легший тиждень зі зменшеними вагою й кількістю підходів для відновлення.'],
-    ['Важкий блок', 'Підходи на 3–6 повторів у вибраних базових вправах. Це не тест максимуму й не вимога працювати до відмови.'],
-    ['SFR', 'Співвідношення тренувального стимулу до втоми: перевагу отримує варіант, що добре навантажує м’яз без зайвої системної втоми.'],
-    ['Відпочинок', 'Зазначений час між робочими підходами. Якщо дихання або техніка ще не відновилися, відпочинь трохи довше.'],
+    ['База та ізоляція', 'Базова вправа навантажує кілька суглобів і груп м’язів, а ізоляційна здебільшого одну групу.'],
+    ['Тижневий обсяг', 'Скільки робочих підходів група м’язів отримує за тиждень. Висота стовпчика показує кількість підходів, а не вагу.'],
+    ['Делоад / DL', 'Розвантажувальний тиждень (англійською deload). Вага менша й підходів менше, щоб відновитися.'],
+    ['Важкий блок', 'Підходи на 3–6 повторів у вибраних базових вправах. Перевіряти максимум чи працювати до відмови тут не потрібно.'],
+    ['SFR', 'Stimulus-to-Fatigue Ratio, співвідношення стимулу й втоми. Перевагу мають вправи, які добре навантажують м’яз і не втомлюють усе тіло понад міру.'],
+    ['Відпочинок', 'Пауза між робочими підходами. Якщо дихання ще не відновилося або техніка погіршилася, відпочинь трохи довше.'],
   ];
   return (
     <details className="tk-reading">
       <summary>
         <span className="tk-reading-heading">
           <strong>Як читати програму</strong>
-          <small>Запас повторів, темп, підходи, делоад та інші позначення</small>
+          <small>Запас повторів, темп, підходи, розвантаження та інші позначення</small>
         </span>
         <span className="tk-reading-arrow" aria-hidden="true">⌄</span>
       </summary>
       <div className="tk-reading-body">
-        <p className="tk-reading-intro">Відкрий цей словник у будь-який момент, якщо позначення біля вправи або тижня незрозуміле.</p>
+        <p className="tk-reading-intro">Заглядай сюди, якщо якесь позначення біля вправи або тижня незрозуміле.</p>
         <div className="tk-reading-grid">
           {terms.map(([term, explanation]) => (
             <div className="tk-reading-item" key={term}><b>{term}</b><span>{explanation}</span></div>
@@ -215,27 +215,27 @@ function ExRow({ item, unavailable, personal, idx, week, plan, heavy, tech, onSw
             {isLoadable(item.ex) && <label>Крок доступної ваги, кг<input type="number" min="0.1" max="50" step="0.1" placeholder={String(loadStepFor(item))} value={item.coach?.loadStep ?? ''} onChange={(e) => onCoachEdit('loadStep', e.target.value)} /></label>}
             {item.coach?.sets && <label className="tk-check"><input type="checkbox" checked={!!item.coach.fixedSets} onChange={(e) => onCoachEdit('fixedSets', e.target.checked)} /><span>Фіксувати підходи в усі тижні</span></label>}
             {isLoadable(item.ex) && item.coach?.load && <label className="tk-check"><input type="checkbox" checked={!!item.coach.fixedLoad} onChange={(e) => onCoachEdit('fixedLoad', e.target.checked)} /><span>Фіксувати вагу в усі тижні</span></label>}
-            <p className="tk-hint">Без фіксації ручне значення є базовим і змінюється за тижневою періодизацією та на делоаді. Крок ваги за замовчуванням залежить від типу обладнання; для гантелей значення вказується на одну гантель. Для конкретного стека чи мікродисків введи фактичний крок.</p>
+            <p className="tk-hint">Якщо не зафіксувати значення, програма змінюватиме його від тижня до тижня, зокрема на розвантаженні. Крок ваги залежить від обладнання, для гантелей він указаний на одну гантель. Якщо у твого тренажера чи мікродисків інший крок, впиши його.</p>
             {isLoadable(item.ex) && (
               <details className="tk-anchor-settings">
                 <summary>Розрахунок ваги за контрольним підходом</summary>
-                <p className="tk-hint">Необов’язково: вкажи відомий підхід клієнта, щоб розрахувати орієнтовну вагу за тижнями.</p>
+                <p className="tk-hint">Необов’язково. Впиши підхід, який клієнт уже виконує, і програма розрахує орієнтовну вагу на кожен тиждень.</p>
                 <div className="tk-load">
-                <label className="tk-logfield">Орієнтир, {item.ex.eq === 'dumbbell' ? 'кг/гантель' : 'кг'}
-                <input className="tk-wnum" aria-label={item.ex.eq === 'dumbbell' ? 'Орієнтир ваги однієї гантелі' : 'Орієнтир ваги'} type="number" step="0.1" min="0" placeholder={item.ex.eq === 'dumbbell' ? 'кг/гантель' : 'вага, кг'}
+                <label className="tk-logfield">Орієнтир, {item.ex.eq === 'dumbbell' ? 'кг на гантель' : 'кг'}
+                <input className="tk-wnum" aria-label={item.ex.eq === 'dumbbell' ? 'Орієнтир ваги однієї гантелі' : 'Орієнтир ваги'} type="number" step="0.1" min="0" placeholder="вага, кг"
                   value={anchor.weight || ''} onChange={(e) => onAnchor(item.ex.id, 'weight', e.target.value)} />
                 </label>
                 <label className="tk-logfield">Повтори
-                <input className="tk-wnum" aria-label="Повтори з орієнтирною вагою" type="number" step="1" min="1" max="30" placeholder="повтори"
+                <input className="tk-wnum" aria-label="Повтори з цією вагою" type="number" step="1" min="1" max="30" placeholder="повтори"
                   value={anchor.reps || ''} onChange={(e) => onAnchor(item.ex.id, 'reps', e.target.value)} />
                 </label>
                 <label className="tk-logfield">Запас
-                <input className="tk-wnum" aria-label="Запас повторів орієнтирного підходу" type="number" step="1" min="0" max="10" placeholder="запас"
+                <input className="tk-wnum" aria-label="Запас повторів у цьому підході" type="number" step="1" min="0" max="10" placeholder="запас"
                   value={anchor.rir ?? ''} onChange={(e) => onAnchor(item.ex.id, 'rir', e.target.value)} />
                 </label>
-                {e1rm && <span style={{ fontSize: 11, color: 'var(--steel)' }}>орієнтовний 1ПМ ≈ {roundDisplay(e1rm)} кг · {e1rmQuality.label} · планова вага залежить від цілі й тижня</span>}
-                {e1rmQuality && !e1rmQuality.eligible && <span style={{ fontSize: 11, color: 'var(--hot)' }}>Цей підхід не є якірним для e1RM: автоматичний розрахунок не використовує понад 15 повторів або запас понад 5.</span>}
-                {rawAnchor && typeof rawAnchor !== 'object' && <span style={{ fontSize: 11, color: 'var(--hot)' }}>старий орієнтир: підтвердь повтори або запас, щоб перейти на розрахунок від орієнтовного 1ПМ</span>}
+                {e1rm && <span style={{ fontSize: 11, color: 'var(--steel)' }}>розрахунковий максимум на один повтор ≈ {roundDisplay(e1rm)} кг · {e1rmQuality.label} · планова вага залежить від цілі й тижня</span>}
+                {e1rmQuality && !e1rmQuality.eligible && <span style={{ fontSize: 11, color: 'var(--hot)' }}>За цим підходом вагу не розрахувати: потрібно не більше 15 повторів і запас не більше 5.</span>}
+                {rawAnchor && typeof rawAnchor !== 'object' && <span style={{ fontSize: 11, color: 'var(--hot)' }}>Цей орієнтир записано давно. Підтвердь повтори або запас, і програма рахуватиме вагу за новим способом.</span>}
                 </div>
               </details>
             )}
@@ -248,7 +248,7 @@ function ExRow({ item, unavailable, personal, idx, week, plan, heavy, tech, onSw
           </div>
         )}
         {open && <Technique ex={item.ex}>
-          {heavy && <p><b>Важкий блок</b>Після розминки виконай {sets} × {repsFor(item, p.goal, week, heavy, plan)} у темпі {tempo}. Збережи запланований запас.</p>}
+          {heavy && <p><b>Важкий блок</b>Після розминки виконай {sets} × {repsFor(item, p.goal, week, heavy, plan)} у темпі {tempo}. Залиш запланований запас.</p>}
         </Technique>}
         {swap && <div className="tk-swap">{alts.map((a) => (
           <button key={a.id} className="tk-opt" onClick={() => { onSwap(a); setSwap(false); }}>
@@ -282,26 +282,26 @@ function VolumePanel({ plan, week }) {
             <div className="tk-volrow" key={k}>
               <span>{MUSCLE[k]}</span>
               <span className="tk-track"><span className={'tk-fill ' + cls} style={{ width: Math.min(100, (v / (hi * 1.25)) * 100) + '%' }} /></span>
-              <span className="tk-volnum"><b>{direct[k] || 0} прямих · {v} разом</b><small>Орієнтир у піковий тиждень {lo}-{hi}</small></span>
-              {v > 0 && fr < 2 && <span className="tk-split" style={{ color: 'var(--hot)' }}>частота {fr}×/тиж — перевір, чи зручно виконати весь обсяг якісно; другий день може лише полегшити його розподіл</span>}
+              <span className="tk-volnum"><b>{direct[k] || 0} прямих · {v} разом</b><small>Орієнтир у найважчий тиждень {lo}-{hi}</small></span>
+              {v > 0 && fr < 2 && <span className="tk-split" style={{ color: 'var(--hot)' }}>разів на тиждень: {fr}. Перевір, чи вдається якісно зробити всі підходи; з другим днем їх зручніше розподілити</span>}
               {parts.length > 0 && <span className="tk-split">{parts.map(([rg, n]) => (REGION[rg].split(' · ')[1] || REGION[rg]) + ' ' + n).join(' · ')}</span>}
             </div>
           );
         })}
       </div>
       <p className="tk-hint" style={{ marginTop: 14 }}>
-        Прямі підходи навантажують групу як основну. Сума включає частку роботи у допоміжній ролі. Коефіцієнти й діапазони приблизні. Легкі тижні можуть бути нижче орієнтира.
+        «Прямі» — це підходи у вправах саме на цю групу. «Разом» враховує й частину підходів, де група лише допомагає. Числа й орієнтири приблизні. У легкі тижні підходів може бути менше за орієнтир.
       </p>
       {Object.keys(plan.volumeTrimmed || {}).length > 0 && (
-        <p className="tk-hint">Генератор автоматично зменшив зайві підходи на піковому тижні, щоб жодна група не перевищувала свою верхню межу.</p>
+        <p className="tk-hint">Програма прибрала зайві підходи в найважчий тиждень, щоб жодна група не вийшла за верхню межу.</p>
       )}
       {Object.keys(plan.volumeAdded || {}).length > 0 && (
-        <p className="tk-hint">Генератор додав підходи до нижніх орієнтирів там, де це не порушувало стелю обсягу або вибраний ліміт часу.</p>
+        <p className="tk-hint">Програма додала підходи там, де їх бракувало, не виходячи за верхню межу й обраний час.</p>
       )}
       {Object.keys(plan.volumeBelowFloor || {}).length > 0 && (
         <p className="tk-hint" style={{ color: 'var(--hot)' }}>
-          Нижній орієнтир не досягнуто для: {Object.entries(plan.volumeBelowFloor).map(([muscle, value]) => MUSCLE[muscle] + ' ' + value.value + '/' + value.lo).join(', ')}.
-          Причина — доступні вправи, розклад або ліміт часу; це позначено явно, а не приховано.
+          Підходів менше, ніж радить орієнтир: {Object.entries(plan.volumeBelowFloor).map(([muscle, value]) => MUSCLE[muscle] + ' ' + value.value + '/' + value.lo).join(', ')}.
+          Причина в доступних вправах, розкладі або обмеженні часу.
         </p>
       )}
     </div>
@@ -332,7 +332,7 @@ function CoachTools({ days, revisions, onSaveRevision, onRestoreRevision, curren
         <details className="tk-coach-section"><summary>Історія змін програми</summary>
         <div className="tk-revision-add">
           <input aria-label="Опис зміни програми" type="text" maxLength="240" value={revisionNote} onChange={(e) => setRevisionNote(e.target.value)} placeholder="Що і чому змінено" />
-          <button type="button" className="tk-mini" onClick={() => { onSaveRevision(revisionNote); setRevisionNote(''); }}>Зберегти ревізію</button>
+          <button type="button" className="tk-mini" onClick={() => { onSaveRevision(revisionNote); setRevisionNote(''); }}>Зберегти версію</button>
         </div>
         {revisions.length ? (
           <ul className="tk-revisions">{revisions.slice(-6).reverse().map((revision, index) => {
@@ -344,10 +344,10 @@ function CoachTools({ days, revisions, onSaveRevision, onRestoreRevision, curren
                 <details><summary>Точна різниця ({changes.length})</summary>
                   {changes.length ? <ul>{changes.slice(0, 30).map((change) => <li key={change.path}><code>{change.path}</code>: {change.before} → {change.after}</li>)}</ul> : <p>Ця версія збігається з поточною.</p>}
                 </details>
-              </> : <small> Старий запис без знімка — відкат недоступний.</small>}
+              </> : <small> Це старий запис, відновити цю версію не можна.</small>}
             </li>;
           })}</ul>
-        ) : <p className="tk-hint">Ревізій ще немає. Згенерована або вручну зафіксована зміна з’явиться тут.</p>}
+        ) : <p className="tk-hint">Збережених версій ще немає. Вони з’являться, коли складеш нову програму або збережеш зміни вручну.</p>}
         </details>
       </div>
     </details>
@@ -379,7 +379,7 @@ class ErrorBoundary extends Component {
           <div className="tk-main">
             <div className="tk-alert">
               <b>Щось пішло не так</b>
-              Сталася непередбачена помилка. Найімовірніша причина — застарілі дані в збереженому профілі.
+              Сталася помилка. Найімовірніше, у збереженому профілі застарілі дані.
             </div>
             <button type="button" className="tk-cta" onClick={closeBroken}>Повернутися до списку, дані залишаться</button>
             <button type="button" className="tw-second" onClick={saveRaw}>Зберегти файл із даними</button>
@@ -474,7 +474,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
 
   // Замінює лише відкриту людину. Список інших тут не змінюється ніколи.
   const applyState = (raw) => {
-    if (!raw || typeof raw !== 'object' || !raw.profile) throw new Error('Запис не містить профілю програми');
+    if (!raw || typeof raw !== 'object' || !raw.profile) throw new Error('У записі немає анкети');
     const safe = sanitizeProfile(raw.profile);
     const needsScreening = raw.screeningRequired === true;
     const restoredPlan = needsScreening || raw.built === false ? null : buildPlan(safe);
@@ -523,7 +523,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   const newClient = () => openPerson(allClients, newClientId(), blankState());
   const showClients = () => { setClients(allClients); setMode(null); setScreen('clients'); toTop(); };
   const deleteClient = () => {
-    if (!window.confirm(`Видалити «${clientName.trim() || 'цей профіль'}» разом із журналом та історією? Дію неможливо скасувати без резервної копії.`)) return;
+    if (!window.confirm(`Видалити «${clientName.trim() || 'цей профіль'}» разом із журналом та історією? Без резервної копії повернути дані не вийде.`)) return;
     const rest = allClients.filter((client) => client.id !== clientId);
     openPerson(rest, newClientId(), blankState());
     if (rest.length) setScreen('clients');
@@ -555,7 +555,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
       setProgramRevisions((current) => [...current, {
         at: revisionAt,
         id: 'revision-' + revisionAt,
-        summary: screeningRequired ? 'Імпортований план допущено після нового скринінгу' : 'Створено нову версію програми',
+        summary: screeningRequired ? 'Отриману програму відкрито після опитування про здоров’я' : 'Створено нову версію програми',
         snapshot: makeProgramSnapshot({ profile, anchors, swaps: keepSwaps ? swaps : {}, coachEdits }),
       }].slice(-30));
       setWk(place.week); setDay(place.day); setBuildErr(null); setBeforeEdit(null); setTab('today');
@@ -611,7 +611,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           if (shared && (!list.length || window.confirm('Відкрити програму з посилання? Твої програми й журнали на цьому пристрої залишаться.'))) {
             openShared(shared, list);
             linkRef.current = true;
-            showToast('Посилання отримано - заверши власний скринінг перед відкриттям плану');
+            showToast('Програму отримано. Дай відповіді на запитання про здоров’я, і вона відкриється');
           } else dropLink();
         } else if (hash.startsWith(REPORT_PREFIX)) {
           try { setInbox(decodeReport(hash.slice(REPORT_PREFIX.length))); }
@@ -645,7 +645,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
         storageErrorRef.current = false;
         if (linkRef.current) dropLink();
       } catch (e) {
-        if (!storageErrorRef.current) showToast('Не вдалося зберегти дані на пристрої. Експортуй резервну копію та перевір вільне місце браузера.', 'bad');
+        if (!storageErrorRef.current) showToast('Не вдалося зберегти дані на пристрої. Збережи резервну копію й перевір, чи є вільне місце.', 'bad');
         storageErrorRef.current = true;
       }
     })();
@@ -653,7 +653,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   const reset = async () => {
     if (!window.confirm('Видалити всіх клієнтів, програми та журнали з цього пристрою? Перед цим можна зберегти резервну копію.')) return;
     try { await storage.delete(STATE_KEY); }
-    catch { showToast('Не вдалося видалити локальні дані', 'bad'); return; }
+    catch { showToast('Не вдалося видалити дані з пристрою', 'bad'); return; }
     openPerson([], newClientId(), blankState());
   };
   const updateAnchor = (id, field, raw) => {
@@ -697,7 +697,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     const revision = {
       id: 'revision-' + at,
       at,
-      summary: String(summary || 'Ручне коригування призначень').trim().slice(0, 240),
+      summary: String(summary || 'Ручні зміни в програмі').trim().slice(0, 240),
       snapshot: makeProgramSnapshot({ profile, anchors, swaps, coachEdits: nextCoachEdits }),
     };
     setProgramRevisions((current) => cleanRevisions([...current, revision]));
@@ -722,7 +722,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   };
   const saveRevision = (summary) => {
     saveSnapshotRevision(summary);
-    showToast('Ревізію програми зі знімком збережено');
+    showToast('Версію програми збережено');
   };
   const restoreRevision = (revision) => {
     if (!revision?.snapshot || !window.confirm('Відновити цю версію програми? Поточний журнал тренувань залишиться без змін.')) return;
@@ -739,7 +739,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     showToast('Версію програми відновлено');
   };
   const deleteSession = (id) => {
-    if (!window.confirm('Видалити цей завершений запис? Дію неможливо скасувати без резервної копії.')) return;
+    if (!window.confirm('Видалити цей запис про тренування? Без резервної копії повернути його не вийде.')) return;
     const removed = sessionHistory.find((session) => session.id === id);
     setSessionHistory((current) => current.filter((session) => session.id !== id));
     if (removed) {
@@ -839,7 +839,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
       if (target) {
         const state = { ...target.state, screeningRequired: true };
         openPerson(result.clients.map((client) => (client.id === target.id ? { ...client, state } : client)), target.id, state);
-        showToast(`Додано людей: ${result.added}, об’єднано: ${result.merged}. Заверши новий скринінг перед тренуванням`);
+        showToast(`Додано людей: ${result.added}, об’єднано: ${result.merged}. Перед тренуванням дай відповіді на запитання про здоров’я`);
       } else {
         openPerson(result.clients, newClientId(), blankState());
         setScreen('clients');
@@ -854,7 +854,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
 
   const adaptation = useMemo(() => {
     if (!autoAdjust) return { level: 'normal', message: 'Автоматичну корекцію вимкнено.' };
-    if (!pendingAdaptation) return { level: 'normal', message: 'Одноразову корекцію наступної сесії не заплановано.' };
+    if (!pendingAdaptation) return { level: 'normal', message: 'Наступне тренування буде за планом, без змін.' };
     const target = pendingAdaptation.week == null
       ? 'Очікує першої фактично розпочатої незавершеної сесії'
       : `Тиждень ${pendingAdaptation.week + 1}, день ${pendingAdaptation.day + 1}`;
@@ -877,7 +877,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     setExporting(true);
     try {
       await downloadProgramXlsx({ view, profile, anchors });
-    } catch (e) { showToast('Експорт не вдався: ' + e.message, 'bad'); }
+    } catch (e) { showToast('Не вдалося зберегти файл: ' + e.message, 'bad'); }
     finally { setExporting(false); }
   };
   const importInput = <input ref={importRef} className="tk-file" aria-label="Імпорт резервної копії" type="file" accept="application/json,.json" onChange={importBackup} />;
@@ -886,13 +886,13 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     <div className="tk" data-theme={theme}><style>{CSS}</style><Header theme={theme} onToggle={onThemeToggle} />
       <div className="tk-main"><div className="tk-alert" role="alert">
         <b>Не вдалося прочитати збережену програму</b>
-        Автозбереження призупинено, щоб захистити попередній запис.
+        Автозбереження зупинено, щоб не стерти попередній запис.
         <button type="button" className="tk-mini" onClick={() => location.reload()}>Спробувати ще раз</button>
         <button type="button" className="tk-mini" onClick={async () => {
-          if (!window.confirm('Видалити локальні дані конструктора й почати заново?')) return;
+          if (!window.confirm('Видалити всі дані конструктора з цього пристрою й почати заново?')) return;
           try { await storage.delete(STATE_KEY); location.reload(); }
-          catch { window.alert('Не вдалося видалити локальні дані. Перевір доступ браузера до сховища.'); }
-        }}>Скинути локальні дані</button>
+          catch { window.alert('Не вдалося видалити дані з пристрою. Перевір, чи дозволено браузеру зберігати дані.'); }
+        }}>Видалити дані й почати заново</button>
       </div></div>
     </div>
   );
@@ -931,7 +931,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           {screeningRequired && (
             <div className="tk-alert">
               <b>Імпортований план ще не допущено до виконання</b>
-              Дані програми завантажено, але відповіді іншої людини не замінюють твій скринінг. Заповни анкету нижче; план відкриється лише після проходження перевірки.
+              Програму завантажено, але чужі відповіді про здоров’я не замінюють твоїх. Заповни анкету нижче. План відкриється лише після цієї перевірки.
             </div>
           )}
           {!others && !screeningRequired && !beforeEdit && <>
@@ -954,7 +954,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
             set(patch);
             if (patch.age != null) setAgeConfirmed(true);
             setWizardVersion((current) => current + 1);
-            showToast('Дані перенесено. Перевір стаж, розклад і пройди скринінг.');
+            showToast('Дані перенесено. Перевір стаж і розклад та дай відповіді на запитання про здоров’я.');
           }} />}
           <fieldset disabled={!loaded} style={{ display: 'contents' }}>
             <Wizard personal={personal} key={wizardVersion} p={profile} set={set} onBuild={build} ageConfirmed={ageConfirmed} confirmAge={() => setAgeConfirmed(true)}
@@ -988,7 +988,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   const copy = async () => {
     const out = programTextLines({ view, profile });
     try { await navigator.clipboard.writeText(out.join('\n')); showToast('План скопійовано'); }
-    catch { showToast('Скопіювати не вдалося — спробуй резервну копію', 'bad'); }
+    catch { showToast('Не вдалося скопіювати. Спробуй зберегти резервну копію', 'bad'); }
   };
   const unavailable = new Set([...plan.days[day].items, ...view.days[day].items].map((item) => item.ex.id));
   // Перше збереження додає сесію в історію, повторне виправляє той самий запис.
@@ -996,7 +996,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     const exercises = sessionExercises({ items: view.days[day].items, journal, week: wk, day });
     const completedSets = completedSetCount(exercises);
     if (!completedSets) {
-      showToast('Заповни фактичні повтори хоча б одного підходу перед завершенням сесії', 'bad');
+      showToast('Заповни фактичні повтори хоча б одного підходу, щоб завершити тренування', 'bad');
       return false;
     }
     const draft = sessionSnapshot({
@@ -1019,7 +1019,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
       else setPendingAdaptation(null);
     }
     setJournal((current) => ({ ...current, [sessionKey]: { ...(current[sessionKey] || {}), done: true, sessionId: snapshot.id, ...(light ? { light: true } : {}), updatedAt: new Date().toISOString() } }));
-    showToast(saved ? 'Зміни збережено' : 'Сесію додано до історії' + (!later && decision.level !== 'normal' && autoAdjust ? '; корекція застосовується до наступної фактично розпочатої сесії' : ''));
+    showToast(saved ? 'Зміни збережено' : 'Сесію додано до історії' + (!later && decision.level !== 'normal' && autoAdjust ? '. Наступне тренування буде легшим' : ''));
     return true;
   };
   const startLog = (kind) => { setStartAt(Math.max(0, progress.next)); setMode(kind); toTop(); };
@@ -1035,7 +1035,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
 
   if (weightsOpen) return (
     <div className="tk tk-program-view" data-theme={theme}><style>{CSS}</style>
-      <WorkBar title={name} note="Крок можна пропустити" backLabel="До програми" onBack={() => { setWeightsOpen(false); toTop(); }} theme={theme} onToggle={onThemeToggle} />
+      <WorkBar title={name} note="Цей крок можна пропустити" backLabel="До програми" onBack={() => { setWeightsOpen(false); toTop(); }} theme={theme} onToggle={onThemeToggle} />
       <Toast toast={toast} />
       <main className="tk-main"><StartWeights view={view} anchors={anchors} onAnchor={updateAnchor} onClose={() => { setWeightsOpen(false); toTop(); }} /></main>
     </div>
@@ -1065,26 +1065,26 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   const dayAlerts = <>
           {view.effectiveTimeCap === 120 && mins > 100 && (
             <div className="tk-alert" style={{ marginTop: -4 }}>
-              <b>Довга сесія</b>{mins} хв. Межа 120 хв є аварійним запобіжником, а не цільовою тривалістю. Для більшості клієнтів доцільніше обрати 60–90 хв і прийняти явно показаний недобір другорядного обсягу.
+              <b>Довге тренування</b>Близько {mins} хв. 120 хв — це крайня межа, а не мета. Більшості людей краще обрати 60–90 хв, навіть якщо другорядних підходів стане менше.
             </div>
           )}
           {view.days[day].timeCompromised && (
             <div className="tk-alert" style={{ marginTop: 10 }}>
-              <b>Компроміс заради обраного часу</b>
-              Щоб суворо вкластися у {view.effectiveTimeCap} хв, конструктор після ізоляції скоротив частину базового обсягу або покриття груп. Перевір червоний список недобраного тижневого обсягу нижче; за потреби обери довшу сесію або більше тренувальних днів.
+              <b>Довелося скоротити й основні вправи</b>
+              Щоб укластися в {view.effectiveTimeCap} хв, програма після ізоляції прибрала ще й частину базових підходів або вправи на окремі групи. Чого бракує, показано червоним у тижневому обсязі на вкладці «Програма». За потреби обери довше тренування або більше днів.
             </div>
           )}
           {view.days[day].underfilled && (
             <div className="tk-alert" style={{ marginTop: 10 }}>
-              <b>День не вдалося повністю наповнити</b>
-              Доступна кількість вправ: {view.days[day].items.length}. Це наслідок вибраного інвентарю та обмежень. Для домашніх тяг обери доступну резинку, гантель або закріплену низьку перекладину. Можна також обрати менше тренувальних днів.
+              <b>На цей день замало вправ</b>
+              Підійшло вправ: {view.days[day].items.length}. Так вийшло через обране обладнання й обмеження. Якщо тренуєшся вдома й маєш резинку, гантель або закріплену низьку перекладину, познач їх, щоб додати тяги. Або обери менше тренувальних днів.
             </div>
           )}
-    {!view.days[day].items.length && <p className="tk-alert">На цей день немає доступних вправ. Спробуй два або три заняття на все тіло, зберігши свої обмеження.</p>}
+    {!view.days[day].items.length && <p className="tk-alert">На цей день не знайшлося жодної вправи. Спробуй два або три тренування на все тіло, а свої обмеження залиш.</p>}
   </>;
   const adaptationNote = appliesHere && (
     <div className={'tk-alert tk-adaptation ' + pendingAdaptation.decision.level}><b>Одноразова корекція цієї сесії</b>
-      Підходи ×{pendingAdaptation.decision.setFactor}; планова вага ×{pendingAdaptation.decision.loadFactor}. Решта плану й експорт не змінені.
+      Підходів приблизно на {Math.round((1 - pendingAdaptation.decision.setFactor) * 100)} % менше, вага на {Math.round((1 - pendingAdaptation.decision.loadFactor) * 100)} % легша. Решта плану й файл програми не змінилися.
     </div>
   );
 
@@ -1108,13 +1108,13 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           {first && <section className="tk-card tw-hero" id="current-workout" aria-label="Тренування дня">
             <ExerciseStage key={first.ex.id} media={first.ex.media} alt={'Перша вправа: ' + first.ex.n}>
               <h2>{view.days[day].name}</h2>
-              <p>{view.days[day].items.length} вправ, {progress.planned} підходів, близько {mins} хв</p>
+              <p>{view.days[day].items.length} {plural(view.days[day].items.length, 'вправа', 'вправи', 'вправ')}, {progress.planned} {plural(progress.planned, 'підхід', 'підходи', 'підходів')}, близько {mins} хв</p>
             </ExerciseStage>
             <div className="tw-hero-body">
               {saved ? <p className="tw-tip">Тренування записано. Його можна відкрити й виправити.</p> : <div>
                 <span className="tk-lbl">Готовність сьогодні</span>
                 <Scale label="Готовність до сесії" from={1} to={5} value={sessionLog.readiness} onChange={(value) => logSession('readiness', value)} />
-                <p className="tk-hint">1 погано відновився, 5 повний сил</p></div>}
+                <p className="tk-hint">1 — сильна втома, 5 — сил повно</p></div>}
               <button type="button" className="tk-cta" onClick={() => startLog('guided')}>{saved ? 'Відкрити запис' : progress.logged ? `Продовжити, ${progress.logged} з ${progress.planned}` : 'Почати тренування'}</button>
               <button type="button" className="tw-second" onClick={() => startLog('list')}>Внести списком</button>
               {saved && personal && <button type="button" className="tw-second" onClick={() => setReportId(saved.id)}>Надіслати результат тренеру</button>}
@@ -1138,7 +1138,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           <div className="tk-program-heading">
             <div>
               <h1 className="tk-h tk-program-title" id="program-title">Тренувальна програма</h1>
-              <p className="tk-p tk-program-lead">{GOAL_LABEL[profile.goal]} · {profile.days} дн/тиж · {profile.timeCap || 120} хв. Обери день, перевір вправи й за потреби заміни.</p>
+              <p className="tk-p tk-program-lead">{GOAL_LABEL[profile.goal]} · {profile.days} {plural(profile.days, 'день', 'дні', 'днів')} на тиждень · {profile.timeCap || 120} хв. Обери день, переглянь вправи й за потреби заміни їх.</p>
             </div>
             <span className="tk-program-status"><i aria-hidden="true" /> {reviewNote}</span>
           </div>
@@ -1156,7 +1156,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
         <PlanReview review={review} profile={profile} edit={editProfile} />
         {alerts.length > 0 && (
           <div className="tk-alert">
-            <b>Відновлення між сесіями</b>
+            <b>Відновлення між тренуваннями</b>
             {alerts.map((a, i) => <div key={i} style={{ marginBottom: i < alerts.length - 1 ? 6 : 0 }}>{a}</div>)}
           </div>
         )}
@@ -1185,10 +1185,10 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
         <div className="tk-card tk-card-dense tk-current-workout">
           {dayTabs}
           <div className="tk-meta">
-            ~{mins} хв разом із розминкою (~{roundDisplay(warmupMinutes(view, view.days[day]))} хв) · {view.days[day].items.length} вправ
-            {' · ' + (view.automaticTimeCap ? 'аварійна межа для старого профілю ' : 'обраний ліміт ') + view.effectiveTimeCap + ' хв'}
-            {view.days[day].trimmed ? ' · обсяг скорочено за пріоритетами' : ''}
-            {mins > view.effectiveTimeCap ? ' · після змін перевищено ліміт часу' : ''}
+            Близько {mins} хв разом із розминкою (близько {roundDisplay(warmupMinutes(view, view.days[day]))} хв) · {view.days[day].items.length} {plural(view.days[day].items.length, 'вправа', 'вправи', 'вправ')}
+            {' · ' + (view.automaticTimeCap ? 'крайня межа ' : 'обрано до ') + view.effectiveTimeCap + ' хв'}
+            {view.days[day].trimmed ? ' · частину підходів скорочено, щоб укластися в час' : ''}
+            {mins > view.effectiveTimeCap ? ' · після змін довше за обраний час' : ''}
           </div>
           {adaptationNote}
           {dayAlerts}
@@ -1204,11 +1204,11 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
         </div>
         {week.test && !appliesHere && !profile.fatigue && (
           <div className="tk-card">
-            <div className="tk-eyebrow">Протокол тесту</div>
-            <p className="tk-p" style={{ marginBottom: 10 }}>Контрольний підхід за бажанням замінює один робочий підхід у знайомій базовій вправі.</p>
+            <div className="tk-eyebrow">Контрольний підхід</div>
+            <p className="tk-p" style={{ marginBottom: 10 }}>За бажанням заміни один робочий підхід у знайомій базовій вправі на контрольний.</p>
             <div className="tk-rule"><b>Підготовка</b>Почни з легкої ваги й поступово перейди до робочої. Заверши підхід із запланованим запасом.</div>
-            <div className="tk-rule"><b>Критерій успіху</b>Порівнюй той самий рух за однакової амплітуди, техніки й запасу повторів. Прогресом може бути додатковий повтор із тією самою вагою або більша вага за тих самих повторів. Оцінюй тенденцію за кількома сесіями.</div>
-            <div className="tk-rule"><b>Чого не робити</b>Не перевіряй максимум за наявності болю або втоми. Для порівняння достатньо звичайного робочого підходу.</div>
+            <div className="tk-rule"><b>Що вважати прогресом</b>Порівнюй ту саму вправу з однаковою амплітудою, технікою й запасом. Прогрес — це додатковий повтор із тією самою вагою або більша вага на ту саму кількість повторів. Оцінюй кілька тренувань, а не одне.</div>
+            <div className="tk-rule"><b>Чого не робити</b>Не перевіряй максимум, якщо є біль або втома. Для порівняння досить звичайного робочого підходу.</div>
           </div>
         )}
 
@@ -1217,17 +1217,17 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           currentSnapshot={currentSnapshot} onAddCustom={addCustomExercise} />}
         <ExerciseLibrary profile={profile} />
         <ReadingGuide />
-        <details className="tw-fold"><summary>Правила програми<small>запас, темп, застій, прогрес</small></summary>
+        <details className="tw-fold"><summary>Правила програми<small>запас, темп, прогрес</small></summary>
         <div>
-          <div className="tk-rule"><b>Запас як практичний орієнтир</b>Базові рухи — {week.rb}, ізоляція — {week.ri}. Це шаблон керування втомою, а не доведена єдина оптимальна дистанція до відмови; техніка й відновлення мають вищий пріоритет.</div>
-          <div className="tk-rule"><b>Одна змінна за раз</b>Шаблон змінює обсяг або близькість до відмови окремо, щоб легше оцінювати реакцію. Це практичне правило контролю, а не обов’язкова умова прогресу.</div>
+          <div className="tk-rule"><b>Скільки залишати в запасі</b>У базових вправах {week.rb}, в ізоляції {week.ri}. Це практичний орієнтир, щоб не перевтомитися, а не доведене єдине правильне число. Техніка й відновлення важливіші.</div>
+          <div className="tk-rule"><b>По одній зміні за раз</b>Програма окремо змінює кількість підходів або запас, щоб легше було зрозуміти, на що реагує тіло. Це зручне практичне правило, а не обов’язкова умова прогресу.</div>
           <div className="tk-rule"><b>Ціль — {GOAL_LABEL[profile.goal]}</b>{GOAL_GUIDANCE[profile.goal]}</div>
-          <div className="tk-rule"><b>Темп</b>Опускання, пауза й підйом у секундах. X означає намір підняти вагу швидко без ривка. Головне - зберігати контроль руху.</div>
-          <div className="tk-rule"><b>Правило застою</b>Якщо повтори й вага не зростають, порівняй запас, амплітуду, паузи та відновлення. За стійкої втоми тимчасово зменш обсяг чи опір.</div>
-          <div className="tk-rule"><b>Реалістичний темп прогресу</b>{PROGRESSION[profile.level]}</div>
+          <div className="tk-rule"><b>Темп</b>Опускання, пауза й підйом у секундах. X означає: піднімай швидко, але без ривка. Головне — контролювати рух.</div>
+          <div className="tk-rule"><b>Якщо прогрес зупинився</b>Якщо повтори й вага не зростають, порівняй запас, амплітуду, паузи та відновлення. Якщо втома не минає, тимчасово зменш кількість підходів або вагу.</div>
+          <div className="tk-rule"><b>Якого прогресу чекати</b>{PROGRESSION[profile.level]}</div>
           <div className="tk-rule"><b>Акцент програми — {(FOCUS[profile.focus] || CUSTOM_FOCUS).label}</b>{(FOCUS[profile.focus] || CUSTOM_FOCUS).note}</div>
-          {profile.avoid.length > 0 && <div className="tk-rule"><b>Особисті виключення</b>Не потрапляють у програму та заміни: {profile.avoid.map((key) => AVOID[key].label.toLowerCase()).join(', ')}.</div>}
-          {!view.flags.teen && week.tech && !week.deload && <div className="tk-rule"><b>Ліміт інтенсивних технік</b>Дроп-сети й часткові повтори в розтягнутій позиції — максимум 2 підходи на всю сесію, лише в ізоляції, ніколи в базових рухах. На делоад-тижнях прибрати повністю. Ці прийоми необов’язкові.</div>}
+          {profile.avoid.length > 0 && <div className="tk-rule"><b>Особисті виключення</b>Цих вправ не буде ні в програмі, ні серед замін: {profile.avoid.map((key) => AVOID[key].label.toLowerCase()).join(', ')}.</div>}
+          {!view.flags.teen && week.tech && !week.deload && <div className="tk-rule"><b>Інтенсивні прийоми</b>Дроп-сети й часткові повтори в розтягнутому положенні роби не більше ніж у 2 підходах за тренування, лише в ізоляції й ніколи в базових вправах. На розвантажувальних тижнях прибери їх повністю. Ці прийоми необов’язкові.</div>}
           {(view.flags.teen || profile.balance !== 'steady') && <div className="tk-rule"><b>Індивідуальний вибір вправ</b>{ageNote(profile)}</div>}
         </div>
         </details>
@@ -1248,9 +1248,9 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           <div className="tk-chips">
             <span className="tk-chip">{profile.age} р.</span>
             {profile.sex !== 'x' && <span className="tk-chip">{SEX[profile.sex].label}</span>}
-            <span className="tk-chip">{profile.mode === 'custom' ? 'Власна розкладка' : profile.programStyle === 'auto' ? 'Формат: авто' : PROGRAM_STYLE_LABEL[profile.programStyle]}</span>
+            <span className="tk-chip">{profile.mode === 'custom' ? 'Власна розкладка' : profile.programStyle === 'auto' ? 'Формат: автоматично' : PROGRAM_STYLE_LABEL[profile.programStyle]}</span>
             <span className="tk-chip">{LEVEL_LABEL[profile.level]}</span>
-            <span className="tk-chip">{profile.days} дн/тиж</span>
+            <span className="tk-chip">{profile.days} {plural(profile.days, 'день', 'дні', 'днів')} на тиждень</span>
             <span className="tk-chip">{PLACE_LABEL[profile.place]}</span>
             {profile.place === 'home' && profile.homeEquipment.map((item) => <span className="tk-chip" key={'equipment-' + item}>{HOME_EQUIPMENT_LABEL[item]}</span>)}
             <span className="tk-chip">{GOAL_LABEL[profile.goal]}</span>
@@ -1266,17 +1266,17 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
             <h2 className="tk-h">Відновлення та навантаження</h2>
             <label className="tk-check">
               <input type="checkbox" checked={profile.fatigue} onChange={(e) => setFatigue(e.target.checked)} />
-              <span>Сон або енергія просіли другий тиждень поспіль — увімкнути запобіжник. Інтенсивні техніки знімаються, з ізоляції йде по одному підходу, база лишається недоторканою.</span>
+              <span><b>Полегшити програму, якщо сон погіршився або сил бракує другий тиждень поспіль.</b> Інтенсивних прийомів не буде, в ізоляції стане на один підхід менше, базові вправи не зміняться.</span>
             </label>
             <label className="tk-check">
               <input type="checkbox" checked={autoAdjust} onChange={(e) => { setAutoAdjust(e.target.checked); if (!e.target.checked) setPendingAdaptation(null); }} />
-              <span><b>Коригувати наступну сесію за журналом.</b> Низька готовність, важкість 9–10 або біль від 4 з 10 зменшують підходи й планову вагу.</span>
+              <span><b>Полегшувати наступне тренування за журналом.</b> Якщо готовність низька, важкість 9–10 або біль від 4 з 10, підходів і планової ваги стане менше.</span>
             </label>
-            <div className={'tk-adaptation ' + adaptation.level}><b>Поточне рішення:</b> {adaptation.message}</div>
+            <div className={'tk-adaptation ' + adaptation.level}><b>Зараз:</b> {adaptation.message}</div>
           </section>
           <section className="tk-card" aria-label="Дані">
             <h2 className="tk-h">Дані на цьому пристрої</h2>
-            <p className="tk-p">Усе зберігається саме, лише в цьому браузері й без шифрування. Копія переносить усіх людей на інший пристрій.</p>
+            <p className="tk-p">Усе зберігається автоматично, лише в цьому браузері й без шифрування. За допомогою резервної копії можна перенести всіх людей на інший пристрій.</p>
             <button type="button" className="tw-second" onClick={exportBackup}>Зберегти резервну копію</button>
             <button type="button" className="tw-second" onClick={() => importRef.current?.click()}>Імпортувати дані</button>
             {personal && <button type="button" className="tw-second" onClick={showClients}>Перейти до списку клієнтів</button>}
@@ -1284,7 +1284,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
             <button type="button" className="tk-mini tk-danger" onClick={deleteClient}>Видалити {personal ? 'цю програму' : 'цього клієнта'}</button>
           </section>
           {importInput}
-        <p className="tk-foot">Межі продукту: 14–70 років; автоматичні плани не призначені для вагітності чи післяпологового періоду, реабілітації, остеопорозу або відомих серцево-судинних, метаболічних чи ниркових станів, зокрема контрольованої гіпертензії. Це навчальний локальний прототип, не медична порада і не зашифрована комерційна CRM. Різкий біль, оніміння, біль у грудях, непритомність чи незвична задишка — привід зупинити тренування й звернутися по медичну допомогу.</p>
+        <p className="tk-foot">Застосунок розрахований на людей від 14 до 70 років. Автоматичні програми не підходять під час вагітності й після пологів, для реабілітації, у разі остеопорозу або відомих захворювань серця й судин, нирок чи обміну речовин, навіть якщо це гіпертонія під контролем. Це навчальний застосунок, а не медична порада, і дані в ньому не зашифровані. Якщо з’явиться різкий біль, оніміння, біль у грудях, непритомність чи незвична задишка, припини тренування й звернися по медичну допомогу.</p>
           <div className="tk-credit" aria-label="Developed by Ihor Samchenko"><span>developed by</span><strong>Ihor Samchenko</strong></div>
         </>}
       </main>

@@ -57,13 +57,13 @@ export function aerobicSchedule(profile: HealthProfile = {}, weekIndex = 0): Aer
   const base = beginner ? 20 : 25;
   const minutes = Math.min(40, base + Math.min(4, week) * 5);
   const count = beginner && week < 2 ? 4 : 5;
-  const options = ['Швидка ходьба', 'Велотренажер або велосипед', 'Плавання чи еліпс', 'Швидка ходьба', 'Будь-яка комфортна циклічна активність'];
+  const options = ['Швидка ходьба', 'Велотренажер або велосипед', 'Плавання або еліптичний тренажер', 'Швидка ходьба', 'Будь-яка зручна активність у рівному темпі'];
   return Array.from({ length: count }, (_, index) => ({
     id: 'aerobicSession' + index,
     activity: options[index],
     minutes,
     intensity: 'moderate',
-    cue: 'Темп розмови: можеш говорити реченнями, але не співати. Заверши раніше, якщо з’являються тривожні симптоми.',
+    cue: 'Обери такий темп, щоб можна було говорити реченнями, але не співати. Якщо з’являться тривожні симптоми, заверши раніше.',
   }));
 }
 

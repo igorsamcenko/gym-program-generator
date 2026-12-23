@@ -62,10 +62,10 @@ export function Technique({ ex, children }) {
     {ex.media && <TechniqueImage media={ex.media} name={ex.n} labels={POSITIONS[ex.id]} />}
     <div className="tk-tech-copy">
       <strong>{REGION[ex.rg]}{ex.media && ' · ' + equipmentLabel(ex)}</strong>
-      {ex.u === 'time' && <p className="hold-note">Засічи час і дихай рівно. Положення утримуй нерухомо. Заверши підхід, коли втрачаєш контроль.</p>}
+      {ex.u === 'time' && <p className="hold-note">Засічи час, тримай положення нерухомо й дихай рівно. Коли втрачаєш контроль, заверши підхід.</p>}
       <p><b>Як виконувати</b>{ex.cue}</p>
       <p className="tk-error-cue"><b>Типові помилки</b>{ex.err}</p>
-      {uniLabel(ex) && <p>Повтори {uniLabel(ex)}.</p>}
+      {uniLabel(ex) && <p>Повтори вказано {uniLabel(ex)}.</p>}
       {children}
     </div>
   </div>;
@@ -82,9 +82,9 @@ export function ExerciseLibrary({ profile }) {
     normalize([ex.n, ex.id, REGION[ex.rg], MUSCLE[ex.m], equipmentLabel(ex)].join(' ')).includes(normalize(query)));
   const current = results.find((ex) => ex.id === selected);
   return <details className="tk-library" onToggle={(e) => setOpen(e.currentTarget.open)}>
-    <summary>Техніка вправ <span>{available.length} з {EX.length} за анкетою</span></summary>
+    <summary>Техніка вправ <span>доступно {available.length} з {EX.length}</span></summary>
     {open && <>
-      <p className="tk-hint">Показано вправи за стажем, інвентарем та обмеженнями. Перед тренуванням пройди скринінг.</p>
+      <p className="tk-hint">Тут вправи, які підходять за стажем, обладнанням та обмеженнями. Перед тренуванням дай відповіді на запитання про здоров’я.</p>
       <div className="tk-find">
         <input type="search" aria-label="Пошук вправи" placeholder="Назва, м’яз або обладнання" value={query}
           onChange={(event) => { setSelected(null); setQuery(event.target.value); }} />
@@ -99,9 +99,9 @@ export function ExerciseLibrary({ profile }) {
       </> : <div className="tk-catalog">
         {results.map((ex) => <button key={ex.id} onClick={() => setSelected(ex.id)}>
           <img src={import.meta.env.BASE_URL + ex.media.src} alt="" width="96" height="64" loading="lazy" />
-          <span>{ex.n}<small>{equipmentLabel(ex)}{ex.manualOnly && ' · лише вручну'}</small></span>
+          <span>{ex.n}<small>{equipmentLabel(ex)}{ex.manualOnly && ' · лише для ручної заміни'}</small></span>
         </button>)}
-        {!results.length && <p role="status">Збігів немає. Перевір назву, групу та доступний інвентар.</p>}
+        {!results.length && <p role="status">Нічого не знайдено. Перевір назву, групу м’язів і доступне обладнання.</p>}
       </div>}
     </>}
   </details>;

@@ -135,7 +135,7 @@ button.tw-set{cursor:pointer}
 .tw-active{background:var(--card);border-radius:18px;padding:16px;display:grid;gap:14px;box-shadow:inset 0 0 0 2.5px var(--now)}
 .tw-active header{display:flex;justify-content:space-between;align-items:center;font-size:17px}
 .tw-active header .tk-mini{min-height:32px;padding:0}
-.tw-steps{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tw-steps{display:grid;align-items:end;grid-template-columns:1fr 1fr;gap:10px}
 .tw-steps.is-single{grid-template-columns:1fr}
 .tw-step-label{display:block;font-size:14px;color:var(--steel);margin-bottom:4px}
 .tw-step>div{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;border-radius:14px;overflow:hidden;background:var(--kgb);color:var(--ink)}
@@ -169,7 +169,7 @@ button.tw-set{cursor:pointer}
 /* стартові ваги, звіт */
 .tw-weights{list-style:none;margin:0;padding:0}
 .tw-weights li{padding:12px 0;border-bottom:1px solid var(--line)}
-.tw-weights li>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:6px}
+.tw-weights li>div{display:grid;align-items:end;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:6px}
 .tk .tw-weights input{width:100%}
 .tw-report{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px}
 .tw-report h2{font-size:19px;margin:0}

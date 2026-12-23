@@ -16,7 +16,7 @@ export function Motion({ src, name, onClose }) {
   }, [playing, slow]);
   return <>
     <div className="tk-motion">
-      {failed ? <p role="status">Рух не завантажився. Перевір інтернет і спробуй ще раз.</p>
+      {failed ? <p role="status">Відео не завантажилося. Перевір інтернет і спробуй ще раз.</p>
         : <video ref={video} src={import.meta.env.BASE_URL + src} width="600" height="800" muted loop playsInline
           preload="metadata" aria-label={name + ': рух вправи'} onError={() => setFailed(true)} />}
     </div>

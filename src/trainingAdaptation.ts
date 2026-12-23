@@ -15,19 +15,19 @@ const hasPain = (session: Session) => (session.exercises || []).some((exercise) 
 
 export function trainingAdaptation(history: Session[] = []): Adaptation {
   const recent = history.slice(-2);
-  if (!recent.length) return { level: 'normal', setFactor: 1, loadFactor: 1, message: 'Недостатньо завершених сесій для автоматичної корекції.' };
+  if (!recent.length) return { level: 'normal', setFactor: 1, loadFactor: 1, message: 'Поки замало завершених тренувань, щоб змінювати щось автоматично.' };
   const isFlagged = (session: Session) => Number(session.readiness) <= 2 || Number(session.sessionRpe) >= 9 || hasPain(session);
   if (!isFlagged(recent.at(-1)!)) {
-    return { level: 'normal', setFactor: 1, loadFactor: 1, message: 'Остання сесія не потребує автоматичного зменшення навантаження.' };
+    return { level: 'normal', setFactor: 1, loadFactor: 1, message: 'Після останнього тренування зменшувати навантаження не потрібно.' };
   }
   if (recent.length === 2 && recent.every(isFlagged)) {
     return {
       level: 'recover', setFactor: 0.65, loadFactor: 0.85,
-      message: 'Дві сесії поспіль мають низьку готовність, дуже високий RPE або біль ≥4/10. Лише конкретну наступну сесію автоматично полегшено; біль потребує окремої оцінки.',
+      message: 'Два тренування поспіль була низька готовність, дуже висока важкість або біль від 4 з 10. Тому лише наступне тренування стане легшим. Якщо є біль, його потрібно оцінити окремо.',
     };
   }
   return {
     level: 'reduce', setFactor: 0.8, loadFactor: 0.9,
-    message: 'Остання сесія вказує на підвищену втому або біль. Лише конкретну наступну сесію буде консервативно полегшено.',
+    message: 'Останнє тренування показало підвищену втому або біль, тому лише наступне буде легшим.',
   };
 }

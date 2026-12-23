@@ -17,10 +17,10 @@ const GOAL_CONFIG = {
   health: { setFactor: 0.75, compRest: '90–120 с', isoRest: '60–90 с', compPct: 0.6, isoPct: 0.55 },
 };
 const GOAL_GUIDANCE = {
-  hyper: 'Пріоритет — достатній тижневий обсяг і якісні повтори. Частота допомагає зручно розподілити цей обсяг, але сама по собі не гарантує кращий ріст.',
-  strength: 'Пріоритет — важчі базові підходи на початку сесії. Вага розраховується від орієнтовного 1ПМ за фактичними вагою, повторами та запасом, без універсальної надбавки.',
-  fatloss: 'Силова частина зберігає м’язи, а коротші паузи роблять сесію щільнішою. Зниження маси визначається насамперед енергетичним балансом; додай посильну аеробну активність.',
-  health: 'Це силова частина загального плану здоров’я. Тижневий трекер враховує вік, аеробну активність, баланс і рухливість.',
+  hyper: 'Головне — робити достатньо підходів за тиждень і робити їх якісно. Частіші тренування допомагають зручно їх розподілити, але самі собою кращого росту не гарантують.',
+  strength: 'Головне — важчі базові підходи на початку тренування. Робочу вагу програма рахує з твоїх записаних підходів: ваги, повторів і запасу.',
+  fatloss: 'Силові вправи допомагають зберегти м’язи, а завдяки коротшим паузам тренування щільніше. Вага знижується насамперед тоді, коли витрачаєш більше калорій, ніж з’їдаєш. Додай посильну аеробну активність.',
+  health: 'Це силова частина плану здоров’я. Аеробну активність, баланс і рухливість можна відмічати в тижневому плані, він враховує вік.',
 };
 function normalizeAnchor(raw) {
   if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) return { weight: raw, legacy: true };
@@ -44,10 +44,10 @@ function e1rmConfidence(raw) {
   const anchor = normalizeAnchor(raw);
   if (!anchor || anchor.legacy) return { level: 'excluded', label: 'недостатньо даних', eligible: false };
   const hasRir = raw && typeof raw === 'object' && Number.isFinite(Number(raw.rir));
-  if (anchor.reps > 15 || anchor.rir > 5) return { level: 'excluded', label: 'не використовується (>15 повторів або запас >5)', eligible: false };
-  if (anchor.reps <= 6 && hasRir && anchor.rir <= 2) return { level: 'high', label: 'вища надійність', eligible: true };
-  if (anchor.reps <= 10 && hasRir && anchor.rir <= 4) return { level: 'medium', label: 'середня надійність', eligible: true };
-  return { level: 'low', label: 'низька надійність', eligible: true };
+  if (anchor.reps > 15 || anchor.rir > 5) return { level: 'excluded', label: 'у розрахунок не йде: понад 15 повторів або запас понад 5', eligible: false };
+  if (anchor.reps <= 6 && hasRir && anchor.rir <= 2) return { level: 'high', label: 'точність оцінки вища', eligible: true };
+  if (anchor.reps <= 10 && hasRir && anchor.rir <= 4) return { level: 'medium', label: 'точність оцінки середня', eligible: true };
+  return { level: 'low', label: 'точність оцінки низька', eligible: true };
 }
 export function prescriptionMidpoint(range, fallback) {
   const numbers = range.match(/\d+/g)?.map(Number);
@@ -84,9 +84,9 @@ const REPS = {
 };
 
 const PROGRESSION = {
-  beg: 'Опануй рух і поступово додавай повтори. Коли всі підходи досягли верхньої межі із заданим запасом, спробуй найменший доступний крок опору.',
-  int: 'Порівнюй робочі підходи за однакової техніки. Підвищуй опір, коли повтори й запас це дозволяють. Темп прогресу може різнитися між вправами.',
-  adv: 'Темп прогресу індивідуальний і зазвичай повільніший зі зростанням стажу. Орієнтуйся на фактичні повтори, запас, техніку й відновлення; обсяг є одним із важелів, але не єдиним.',
+  beg: 'Спершу опануй рух і поступово додавай повтори. Коли в усіх підходах виходить верхня межа повторів із запланованим запасом, спробуй збільшити навантаження на найменший доступний крок.',
+  int: 'Порівнюй робочі підходи, зроблені з однаковою технікою. Додавай навантаження, коли повтори й запас це дозволяють. У різних вправах прогрес може йти з різною швидкістю.',
+  adv: 'У кожного свій темп прогресу, і зазвичай що більший стаж, то він повільніший. Орієнтуйся на повтори, запас, техніку й відновлення. Кількість підходів — лише один зі способів рухатися далі.',
 };
 
 
@@ -133,32 +133,32 @@ function restFor(item, plan, heavy) {
   return item.ex.t === 'iso' ? config.isoRest : config.compRest;
 }
 function progressionSuggestion(log, item, week, plan, heavy) {
-  if (Number(log?.pain) >= 4) return 'Не підвищуй навантаження: зафіксовано біль 4/10 або вище. Перевір техніку, амплітуду й доцільність вправи.';
+  if (Number(log?.pain) >= 4) return 'Не підвищуй навантаження: записано біль 4 з 10 або сильніший. Перевір техніку й амплітуду та подумай, чи підходить тобі ця вправа.';
   if (!log || !Array.isArray(log.sets) || !log.sets.length) return '';
-  if (week.deload || plan.profile.fatigue || plan.adaptation?.loadFactor < 1) return 'Полегшена сесія. Не додавай вагу за її результатами. Порівняй наступне звичайне тренування з попереднім.';
+  if (week.deload || plan.profile.fatigue || plan.adaptation?.loadFactor < 1) return 'Це було полегшене тренування. Не додавай вагу за його результатами, а наступне звичайне тренування порівняй із попереднім звичайним.';
   const range = repsFor(item, plan.profile.goal, week, heavy, plan);
   const numbers = range.match(/\d+/g)?.map(Number) || [];
   if (item.ex.u === 'time' || numbers.length < 2) return '';
   const [low, high] = numbers;
   const complete = log.sets.length >= setsFor(item, week, plan, heavy)
     && log.sets.every((set) => Number.isInteger(set.reps) && set.reps > 0 && Number.isInteger(set.rir) && set.rir >= 0 && set.rir <= 10);
-  if (!complete) return 'Заповни повтори й запас кожного підходу — після цього з’явиться рекомендація прогресії.';
+  if (!complete) return 'Заповни повтори й запас у кожному підході, і тут з’явиться порада, що робити далі.';
   const plannedRir = rirFor(item, week, plan);
   if (log.sets.every((set) => Number(set.reps) >= high && Number(set.rir) >= plannedRir)) {
-    if (Number(log.pain) > 0) return 'Спершу перевір комфорт руху й амплітуду. Поки є біль, відклади збільшення опору.';
+    if (Number(log.pain) > 0) return 'Поки є біль, не збільшуй навантаження. Спершу перевір, чи рух комфортний і чи підходить амплітуда.';
     if (plan.flags.teen) return 'Обговори наступний крок із тренером після перевірки техніки.';
-    if (item.coach?.fixedLoad) return 'Тренер зафіксував вагу. Узгодь зміну опору з ним.';
-    if (item.ex.eq === 'band') return 'Коли всі підходи контрольовані, спробуй трохи більший опір резинки й повернись до нижньої межі повторів.';
-    if (!isLoadable(item.ex)) return 'Спробуй трохи складніший контрольований варіант або менше допомоги, зберігаючи заданий запас повторів.';
-    if (new Set(log.sets.map((set) => set.weight)).size > 1) return 'Вага підходів відрізнялася. Порівнюй повтори й запас за однакової робочої ваги.';
-    if (!(log.sets[0].weight > 0)) return 'Для оцінки прогресії додай у журнал фактичну вагу кожного підходу.';
-    if (loadStepFor(item) > log.sets[0].weight * 0.1) return 'Доступний крок перевищує 10 % робочої ваги. Спробуй менший крок або закріпи результат із поточним опором.';
+    if (item.coach?.fixedLoad) return 'Цю вагу встановив тренер. Якщо хочеш її змінити, спершу порадься з ним.';
+    if (item.ex.eq === 'band') return 'Якщо всі підходи були під контролем, спробуй трохи тугішу резинку й почни знову з нижньої межі повторів.';
+    if (!isLoadable(item.ex)) return 'Спробуй трохи складніший варіант вправи або зменш допомогу, але залиш той самий запас повторів.';
+    if (new Set(log.sets.map((set) => set.weight)).size > 1) return 'Вага в підходах була різна. Щоб побачити прогрес, порівнюй повтори й запас з однаковою вагою.';
+    if (!(log.sets[0].weight > 0)) return 'Щоб оцінити прогрес, додай у журнал вагу кожного підходу.';
+    if (loadStepFor(item) > log.sets[0].weight * 0.1) return 'Найменший крок ваги більший за 10 % від робочої. Знайди менший крок або ще потренуйся з цією вагою.';
     return `Якщо техніка стабільна, наступного разу спробуй додати ${loadStepFor(item)} кг${item.ex.eq === 'dumbbell' ? ' на одну гантель' : ''}.`;
   }
   if (log.sets.some((set) => Number(set.reps) < low || Number(set.rir) < plannedRir)) {
-    return 'Залиши або трохи зменш вагу, доки всі підходи не ввійдуть у діапазон із запланованим запасом.';
+    return 'Залиш цю вагу або трохи зменш її, доки в усіх підходах не виходитиме потрібна кількість повторів із запланованим запасом.';
   }
-  return 'Залиши цю вагу й спробуй додати повтори в межах діапазону.';
+  return 'Залиш цю вагу й спробуй зробити більше повторів, не виходячи за верхню межу.';
 }
 
 export { HEAVY_LOAD, DEFAULT_LOAD_STEP, roundToStep, round2, loadStepFor, GOAL_CONFIG, GOAL_GUIDANCE, normalizeAnchor, estimated1RM, e1rmConfidence, loadFor, isLoadable, REPS, PROGRESSION, setsFor, rirFor, repsFor, tempoFor, restFor, progressionSuggestion };

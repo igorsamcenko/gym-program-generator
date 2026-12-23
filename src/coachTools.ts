@@ -95,8 +95,8 @@ export function applyCoachEdits(plan: any, value: unknown) {
       ex: {
         id: custom.id, n: custom.name, p: 'custom', t: custom.type, m: custom.muscle,
         s: [], rg: REGION_FOR_MUSCLE[custom.muscle] || 'core', eq: custom.load == null ? 'bodyweight' : 'dumbbell', tp: custom.tempo || '2-0-2',
-        cue: 'Виконуй у контрольованій амплітуді відповідно до індивідуально перевіреної техніки.',
-        err: 'Не використовуй вправу без попереднього навчання техніки та зрозумілих критеріїв зупинки.',
+        cue: 'Виконуй так, як показав тренер, і лише з амплітудою, яку контролюєш.',
+        err: 'Не берися за цю вправу, доки не вивчиш техніку й не знатимеш, коли треба зупинитися.',
         manualOnly: true,
       },
     });

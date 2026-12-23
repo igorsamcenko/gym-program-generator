@@ -11,7 +11,7 @@ function describe(client) {
   const state = client.state, history = state.history || [];
   const goal = GOAL_LABEL[state.profile?.goal] || '';
   const last = history.at(-1);
-  const line = [goal, last ? 'був запис ' + shortDate(last.completedAt) : 'записів ще немає'].filter(Boolean).join(' · ');
+  const line = [goal, last ? 'останнє тренування ' + shortDate(last.completedAt) : 'записів ще немає'].filter(Boolean).join(' · ');
   if (state.screeningRequired) return { line, tag: 'Потрібна перевірка', warn: true };
   if (state.built === false) return { line, tag: 'Анкета' };
   try {
@@ -30,7 +30,7 @@ export default function Clients({ clients, onOpen, onNew, onExport, onImport, on
   const shown = rows.filter(({ client }) => lower(client.name).includes(lower(find.trim())));
   return <section aria-labelledby="clients-title">
     <h1 className="tw-title" id="clients-title">Клієнти</h1>
-    <p className="tw-lead">{clients.length} у списку. Записи зберігаються самі в цьому браузері, без шифрування.</p>
+    <p className="tw-lead">У списку: {clients.length}. Записи автоматично зберігаються в цьому браузері, без шифрування.</p>
     <button type="button" className="tk-cta tw-new" onClick={onNew}>Новий клієнт</button>
     {clients.length > 5 && <input type="search" className="tw-input" aria-label="Знайти клієнта" placeholder="Знайти клієнта" value={find} onChange={(e) => setFind(e.target.value)} />}
     <ul className="tw-clients">
@@ -47,7 +47,7 @@ export default function Clients({ clients, onOpen, onNew, onExport, onImport, on
     <details className="tk-import tw-more">
       <summary>Резервна копія</summary>
       <div className="tw-more-body">
-        <p className="tk-p">Файл переносить усіх людей із журналами на інший пристрій. Імпорт додає людей до списку й нікого не замінює.</p>
+        <p className="tk-p">За допомогою цього файлу можна перенести всіх клієнтів із журналами на інший пристрій. Під час імпорту люди додаються до списку, нікого не буде замінено.</p>
         <button type="button" className="tw-second" onClick={onExport}>Зберегти копію всіх клієнтів</button>
         <button type="button" className="tw-second" onClick={onImport}>Імпортувати резервну копію</button>
         <button type="button" className="tk-mini tk-danger" onClick={onReset}>Видалити всіх клієнтів і почати заново</button>

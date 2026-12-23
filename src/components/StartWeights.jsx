@@ -13,12 +13,12 @@ export default function StartWeights({ view, anchors, onAnchor, onClose }) {
   };
   return <section className="tk-card" aria-labelledby="weights-title">
     <h2 className="tk-h" id="weights-title">Стартові ваги</h2>
-    <p className="tk-p">Упиши знайомий підхід без болю: вагу, повтори й скільки повторів ще лишалось. Невідоме лиши порожнім: вага визначиться на першому тренуванні.</p>
+    <p className="tk-p">Якщо ці вправи тобі знайомі, запиши для кожної звичний підхід, який виконуєш без болю: вагу, кількість повторів і скільки ще повторів вийшло б до відмови. Якщо не пам’ятаєш, залиш поля порожніми. Вагу підбереш на першому тренуванні.</p>
     <ReserveHelp />
     <ul className="tw-weights">{items.map(({ ex }) => <li key={ex.id}>
       <b>{ex.n}</b>
       <div>
-        {[['weight', ex.eq === 'dumbbell' ? 'кг/гантель' : 'кг', 'is-kg', '', 1000, 2], ['reps', 'повт.', 'is-reps', '8', 30, 0], ['rir', 'запас', 'is-rir', '2', 10, 0]].map(([field, label, kind, hint, max, decimals]) =>
+        {[['weight', ex.eq === 'dumbbell' ? 'Вага гантелі, кг' : 'Вага, кг', 'is-kg', '', 1000, 2], ['reps', 'Повтори', 'is-reps', '8', 30, 0], ['rir', 'Запас', 'is-rir', '2', 10, 0]].map(([field, label, kind, hint, max, decimals]) =>
           <WeightField key={field} label={label} name={`${ex.n}, ${label}`} kind={kind} hint={hint} value={read(ex.id, field)} disabled={field !== 'weight' && !anchors[ex.id]}
             onCommit={(text) => {
               const number = parseNumber(text, max, decimals);

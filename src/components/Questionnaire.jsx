@@ -10,9 +10,9 @@ import {
 
 export function ageNote(p) {
   const f = ageFlags(p.age);
-  if (f.teen) return 'До 18 років почни з 2-3 силових занять у несуміжні дні під наглядом. У цьому шаблоні зберігай щонайменше два повтори в запасі. Якщо плануєш більше днів, узгодь загальне навантаження з тренером, включно зі спортом і фізкультурою.';
-  if (p.balance !== 'steady') return 'Вправи з опорою отримують перевагу через зазначений контроль рівноваги, а не через паспортний вік.';
-  return 'Для дорослих вік не забороняє вправи й не змінює їх автоматично; вибір визначають стаж, ціль, контроль руху та чутливі зони.';
+  if (f.teen) return 'До 18 років почни з 2–3 силових тренувань на тиждень під наглядом, але не два дні поспіль. Завжди залишай щонайменше два повтори в запасі. Якщо хочеш тренуватися частіше, узгодь із тренером усе навантаження разом зі спортом і фізкультурою.';
+  if (p.balance !== 'steady') return 'Перевагу мають вправи з опорою, бо в анкеті вказано, що рівновагу тримати непросто. Вік на це не впливає.';
+  return 'Для дорослих вік сам собою не забороняє вправ і не змінює їх. Вибір залежить від стажу, цілі, рівноваги та чутливих зон.';
 }
 
 function OptRow({ options, value, onChange, multi, ariaLabel }) {
@@ -45,18 +45,18 @@ export function HomeEquipmentPanel({ value = [], onChange = () => {} }) {
     ['dumbbell', 'Гантелі', 'звичайні або регульовані'],
     ['band', 'Резинки', 'довгі петлі чи еспандери'],
     ['pullupbar', 'Турнік', 'надійно закріплений'],
-    ['step', HOME_EQUIPMENT_LABEL.step, 'неслизький степ або ящик для заступань'],
-    ['nordicSupport', HOME_EQUIPMENT_LABEL.nordicSupport, 'для нордичних згинань'],
-    ['lowbar', 'Низька перекладина або кільця', 'закріплені для горизонтальних тяг'],
+    ['step', HOME_EQUIPMENT_LABEL.step, 'неслизький степ або ящик, щоб на нього ставати'],
+    ['nordicSupport', HOME_EQUIPMENT_LABEL.nordicSupport, 'тримає ноги під час нордичних згинань'],
+    ['lowbar', 'Низька перекладина або кільця', 'надійно закріплені, для горизонтальних тяг'],
     ['bench', 'Горизонтальна лава', 'стійка опора для жимів і тяг'],
-    ['inclineBench', 'Регульована лава', 'також підходить для горизонтальних вправ'],
-    ['anchor', 'Анкер для резинки', 'надійна фіксація на потрібній висоті'],
+    ['inclineBench', 'Регульована лава', 'підійде й для вправ на горизонтальній лаві'],
+    ['anchor', 'Кріплення для резинки', 'надійно тримає її на потрібній висоті'],
   ];
   const toggle = (key) => onChange(value.includes(key) ? value.filter((item) => item !== key) : [...value, key]);
   return (
     <div className="tk-home">
       <strong className="tk-home-title">Що є вдома</strong>
-      <p className="tk-home-intro">Обери все доступне — варіанти можна поєднувати.</p>
+      <p className="tk-home-intro">Познач усе, що маєш.</p>
       <div className="tk-home-grid">
         {options.map(([key, label, note]) => {
           const selected = value.includes(key);
@@ -68,7 +68,7 @@ export function HomeEquipmentPanel({ value = [], onChange = () => {} }) {
           );
         })}
       </div>
-      <p className="tk-home-bodyweight"><b>Вага тіла</b> · доступна завжди, окремо обирати не потрібно.</p>
+      <p className="tk-home-bodyweight"><b>Вага тіла</b> доступна завжди, її не потрібно позначати.</p>
       <div className="tk-home-kit">
         <h4>Що стане у пригоді вдома</h4>
         <div className="tk-home-kit-grid">
@@ -76,7 +76,7 @@ export function HomeEquipmentPanel({ value = [], onChange = () => {} }) {
             <h5>Варто придбати</h5>
             <ul>
               <li>регульовані гантелі — найзручніше для поступового збільшення ваги;</li>
-              <li>довгі резинки різного опору та дверний анкер;</li>
+              <li>довгі резинки різного опору та дверне кріплення для них;</li>
               <li>неслизький килимок і стійку лаву або степ;</li>
               <li>турнік — лише з кріпленням, розрахованим на твою вагу.</li>
             </ul>
@@ -84,9 +84,9 @@ export function HomeEquipmentPanel({ value = [], onChange = () => {} }) {
           <div>
             <h5>Можна знайти вдома</h5>
             <ul>
-              <li>рюкзак із книжками або пляшками як регульоване обтяження;</li>
+              <li>рюкзак із книжками або пляшками, щоб поступово додавати вагу;</li>
               <li>рушники на гладкій підлозі замість слайдерів;</li>
-              <li>низьку стійку сходинку для зашагувань;</li>
+              <li>низьку стійку сходинку, щоб на неї підійматися;</li>
               <li>важкий стійкий стілець — тільки як опору для рівноваги.</li>
             </ul>
           </div>
@@ -109,7 +109,7 @@ function ExclusionMenu({ value, onChange, floorWarning }) {
         <span className="tk-exclude-state">{value.length ? `Обрано: ${value.length}` : 'Без виключень'}</span>
       </summary>
       <div className="tk-exclude-body">
-        <p className="tk-exclude-intro">Позначені категорії не потраплять ні в готову програму, ні до списку ручних замін.</p>
+        <p className="tk-exclude-intro">Позначених вправ не буде ні в програмі, ні серед замін.</p>
         <div className="tk-exclude-grid">
           {Object.entries(AVOID).map(([key, option]) => {
             const selected = value.includes(key);
@@ -121,7 +121,7 @@ function ExclusionMenu({ value, onChange, floorWarning }) {
             );
           })}
         </div>
-        {floorWarning && <p className="tk-exclude-warning">Для тренувань лише з вагою тіла це суттєво скоротить вибір вправ.</p>}
+        {floorWarning && <p className="tk-exclude-warning">Якщо тренуєшся лише з вагою тіла, вибір вправ помітно зменшиться.</p>}
       </div>
     </details>
   );
@@ -147,11 +147,11 @@ function FreqCheck({ p }) {
     <div className="tk-warm" style={{ marginBottom: 0 }}>
       <strong style={{ fontSize: 13 }}>Перевірка розкладки</strong>
       <ul>
-        {empty && <li style={{ color: 'var(--hot)' }}>Є день без жодної групи — його треба заповнити.</li>}
-        {once.length > 0 && <li>Раз на тиждень: {once.map((k) => MUSCLE[k]).join(', ')}. Це може бути достатньо, якщо тижневий обсяг і якість підходів збережені; другий день часто лише допомагає зручніше розподілити роботу.</li>}
-        {missing.length > 0 && <li>Не тренуються зовсім: {missing.map((k) => MUSCLE[k]).join(', ')}.</li>}
-        {thin.length > 0 && <li>Короткі дні: {thin.map((x) => 'День ' + (x.i + 1)).join(', ')} — не більше {thin[0].n} вправ. Більше рухів на дрібну групу за одну сесію майже не додає стимулу, тож або додай сусідню групу, або залиш як є.</li>}
-        {!empty && !once.length && !missing.length && <li>Кожна група працює щонайменше двічі на тиждень — розкладка збалансована.</li>}
+        {empty && <li style={{ color: 'var(--hot)' }}>Є день, для якого не обрано жодної групи. Заповни його.</li>}
+        {once.length > 0 && <li>Раз на тиждень: {once.map((k) => MUSCLE[k]).join(', ')}. Цього може вистачити, якщо за тиждень досить підходів і всі вони якісні. Другий день часто лише допомагає зручніше розподілити роботу.</li>}
+        {missing.length > 0 && <li>Зовсім не працюють: {missing.map((k) => MUSCLE[k]).join(', ')}.</li>}
+        {thin.length > 0 && <li>Короткі дні: {thin.map((x) => 'День ' + (x.i + 1)).join(', ')}, не більше {thin[0].n} {thin[0].n === 1 ? 'вправи' : 'вправ'}. Додаткові вправи на малу групу за одне тренування майже нічого не дають, тож додай сусідню групу або залиш як є.</li>}
+        {!empty && !once.length && !missing.length && <li>Кожна група працює щонайменше двічі на тиждень. Розкладка збалансована.</li>}
       </ul>
     </div>
   );
@@ -221,7 +221,7 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
     validAge ? '' : ageReason,
     !customReady ? 'Заповни всі дні розкладки' : !timeCapReady ? 'Обери тривалість сесії' : '',
     '',
-    !screenComplete ? 'Заверши короткий скринінг' : medicalBlock ? 'Спершу отримай індивідуальну оцінку' : !teenReady ? 'Підтвердь нагляд' : '',
+    !screenComplete ? 'Заповни опитування про здоров’я' : medicalBlock ? 'Спершу отримай індивідуальну оцінку' : !teenReady ? 'Підтвердь нагляд' : '',
   ];
   const reason = blockers.find(Boolean) || '';
   const feasibility = useMemo(() => (p.place === 'home' ? homeFeasibility(p) : null), [p]);
@@ -237,7 +237,7 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
       {!personal && <div className="tk-field">
         <label className="tk-lbl" htmlFor="tk-client-name">Ім’я або код клієнта</label>
         <input id="tk-client-name" className="tw-input" type="text" maxLength="120" autoComplete="off" value={clientName} onChange={(e) => onClientName(e.target.value)} placeholder="Наприклад: Клієнт А" />
-        <div className="tk-hint">Для приватності можна писати код замість імені. У посилання на програму ім’я не потрапляє.</div>
+        <div className="tk-hint">Замість імені можна вписати код. У посилання на програму ім’я не потрапляє.</div>
       </div>}
       <div className="tk-field">
         <label className="tk-lbl" htmlFor="tk-age">Вік</label>
@@ -247,14 +247,14 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
             if (e.key === 'Enter') e.currentTarget.blur();
             if (e.key === 'Escape') setAgeDraft(ageConfirmed ? String(p.age) : '');
           }} />
-        {!validAge && <div className="tk-hint" role="status">Вкажи вік від 14 до 70 років і підтвердь значення.</div>}
-        <div className="tk-hint">{ageConfirmed ? ageNote(p) + ' ' : ''}Перевір вік перед складанням програми. Допустимий діапазон від 14 до 70 років.</div>
+        {!validAge && <div className="tk-hint" role="status">Вкажи вік від 14 до 70 років.</div>}
+        <div className="tk-hint">{ageConfirmed ? ageNote(p) + ' ' : ''}Перевір вік перед складанням програми. Застосунок розрахований на людей від 14 до 70 років.</div>
       </div>
 
       <div className="tk-field">
-        <HelpLabel label="Баланс і контроль руху">Оціни не силу, а здатність утримувати положення без хитання, втрати траєкторії чи потреби хапатися за опору. Відповідь допомагає замінити нестійкі вправи на варіанти з опорою.</HelpLabel>
+        <HelpLabel label="Баланс і контроль руху">Оціни не силу, а те, чи вдається тримати положення, не хитаючись, не збиваючись із руху й не хапаючись за опору. Якщо це важко, програма замінить нестійкі вправи на варіанти з опорою.</HelpLabel>
         <OptRow options={Object.entries(BALANCE).map(([k, v]) => [k, v.label])} value={p.balance} onChange={(v) => set({ balance: v })} />
-        <div className="tk-hint">{BALANCE[p.balance].note} Це точніший критерій вибору вправи, ніж паспортний вік.</div>
+        <div className="tk-hint">{BALANCE[p.balance].note} Для вибору вправ це важливіше за вік.</div>
       </div>
 
       <div className="tk-field">
@@ -264,7 +264,7 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
       </div>
 
       <div className="tk-field">
-        <HelpLabel label="Стаж силових тренувань">Рахуй період регулярних тренувань, а не час від першого відвідування залу. Після тривалої перерви краще тимчасово обрати нижчий рівень — це змінить складність вправ, обсяг і довжину циклу.</HelpLabel>
+        <HelpLabel label="Стаж силових тренувань">Рахуй лише час регулярних тренувань, а не роки від першого походу в зал. Після довгої перерви краще на якийсь час обрати нижчий рівень: від нього залежать складність вправ, кількість підходів і тривалість програми.</HelpLabel>
         <OptRow options={[['beg', 'До 6 місяців'], ['int', '6–24 місяці'], ['adv', 'Понад 2 роки']]} value={p.level} onChange={(v) => set({ level: v })} />
         <div className="tk-hint">{PROGRESSION[p.level]} Тривалість програми: 5 тижнів для новачка, 7 для середнього рівня, 11 для просунутого.</div>
       </div>
@@ -274,11 +274,11 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
       <div className="tk-field">
         <span className="tk-lbl">Днів на тиждень</span>
         <OptRow options={[['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['6', '6']]} value={String(p.days)} onChange={(v) => setDays(Number(v))} />
-        <div className="tk-hint">Обирай кількість днів, яку реально зможеш підтримувати щотижня.</div>
+        <div className="tk-hint">Обери стільки днів, скільки справді зможеш тренуватися щотижня.</div>
       </div>
 
       <div className="tk-field">
-        <HelpLabel label="Формат тренувань">Фулбоді навантажує основні групи в кожній сесії. Спліт розподіляє їх між окремими днями. Автоматичний режим обирає формат за кількістю тренувань. Групи на кожен день можна обрати й самостійно, нижче в «Розкладці днів».</HelpLabel>
+        <HelpLabel label="Формат тренувань">Фулбоді: на кожному тренуванні працюють основні групи м’язів усього тіла. Спліт: різні групи працюють у різні дні. Якщо обрати автоматичний варіант, формат залежатиме від кількості тренувань. Групи на кожен день можна обрати й самостійно, нижче в «Розкладці днів».</HelpLabel>
         <OptRow ariaLabel="Формат тренувань" options={[
           ['auto', PROGRAM_STYLE_LABEL.auto],
           ...(p.days <= 4 ? [['fullbody', PROGRAM_STYLE_LABEL.fullbody]] : []),
@@ -298,16 +298,16 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
         </div>
         <div className="tk-hint">
           {p.weekdays.length === p.days
-            ? 'Конструктор перевірить, чи вистачає годин між сесіями, які вантажать ту саму групу.'
-            : 'Якщо днів бракує, програма запропонує типовий розклад.'}
+            ? 'Програма перевірить, чи досить часу на відновлення між тренуваннями на ті самі м’язи.'
+            : 'Якщо обрати не всі дні, програма запропонує типовий розклад.'}
         </div>
       </div>
 
       <div className="tk-field">
-        <HelpLabel label="Тривалість однієї сесії" note="обов’язково">Ліміт охоплює розминку, робочі підходи й відпочинок. Якщо часу бракує, програма спершу скорочує допоміжний обсяг, зберігаючи основні рухи.</HelpLabel>
+        <HelpLabel label="Тривалість одного тренування" note="обов’язково">Сюди входять розминка, робочі підходи й відпочинок. Якщо часу бракує, програма спершу скорочує допоміжні вправи, а основні береже.</HelpLabel>
         <OptRow ariaLabel="Тривалість сесії" options={[['45', '45 хв'], ['60', '60 хв'], ['75', '75 хв'], ['90', '90 хв'], ['120', '120 хв · максимум']]}
           value={p.timeCap == null ? '' : String(p.timeCap)} onChange={(v) => set({ timeCap: Number(v) })} />
-        <div className="tk-hint">Для більшості клієнтів практичний орієнтир — 60–90 хв. 120 хв — аварійна верхня межа, а не рекомендована тривалість. Конструктор спершу зрізає ізоляційні підходи й другорядні вправи; базові рухи чіпає останніми.</div>
+        <div className="tk-hint">Більшості людей вистачає 60–90 хв. 120 хв — це крайня межа, а не рекомендація. Якщо часу мало, програма спершу прибирає ізоляційні підходи й другорядні вправи, а базові скорочує останніми.</div>
       </div>
 
       <div className="tk-field">
@@ -319,9 +319,9 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
 
       <Rare title="Розкладка днів" note={p.mode === 'custom' ? 'дні вручну' : 'готова програма'} open={p.mode === 'custom'}>
       <div className="tk-field">
-        <HelpLabel label="Як скласти програму">Готова програма сама розподілить групи по днях. У власній розкладці ти визначаєш групи кожного дня, а застосунок усе одно підбирає вправи, порядок і обсяг.</HelpLabel>
+        <HelpLabel label="Як скласти програму">Готова програма сама розподілить групи по днях. Якщо налаштовуєш дні вручну, ти обираєш групи на кожен день, а застосунок підбирає вправи, їхній порядок і кількість підходів.</HelpLabel>
         <OptRow options={[['auto', 'Готова програма'], ['custom', 'Налаштувати дні вручну']]} value={p.mode} onChange={(v) => set({ mode: v })} />
-        <div className="tk-hint">{p.mode === 'auto' ? 'Застосунок розподілить вправи й обсяг за вибраним форматом.' : 'Обери групи для кожного дня. Слоти всередині дня розподіляються за розміром групи, а порядок вправ і підспецифікації рахує той самий движок, що й у готових шаблонах.'}</div>
+        <div className="tk-hint">{p.mode === 'auto' ? 'Застосунок сам розподілить вправи й підходи за обраним форматом.' : 'Обери групи для кожного дня. Більші групи м’язів отримають більше вправ. Самі вправи та їхній порядок програма підбере так само, як у готовому варіанті.'}</div>
       </div>
 
       {p.mode === 'custom' && (
@@ -341,27 +341,27 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
 
       <div hidden={step !== 2}>
       <div className="tk-field">
-        <HelpLabel label="Головна ціль">Ріст м’язів налаштовує програму на поступове збільшення тренувального обсягу, сила — на важчі підходи й довший відпочинок, здоров’я — на кероване навантаження, зниження ваги — на щільніші сесії. Втрата ваги все одно залежить насамперед від харчування.</HelpLabel>
+        <HelpLabel label="Головна ціль">Для росту м’язів програма поступово додає підходи. Для сили підходи важчі, а відпочинок довший. Для здоров’я навантаження помірне. Для зниження ваги паузи коротші, але вага все одно залежить насамперед від харчування.</HelpLabel>
         <OptRow options={[['hyper', 'Ріст м’язів'], ['strength', 'Сила'], ['fatloss', 'Зниження ваги'], ['health', 'Здоров’я']]} value={p.goal} onChange={(v) => set({ goal: v })} />
         <div className="tk-hint">{GOAL_GUIDANCE[p.goal]}</div>
       </div>
 
       <div className="tk-field">
-        <HelpLabel label="Чутливі зони">Позначені зони виключають відповідні вправи і з автоматичного плану, і з ручних замін. Це консервативний фільтр, а не діагноз. Гострий або наростаючий біль — привід зупинитися й звернутися до фахівця.</HelpLabel>
+        <HelpLabel label="Чутливі зони">Вправ, які можуть потурбувати позначену зону, не буде ні в програмі, ні серед замін. Це запобіжник, а не діагноз. Якщо біль гострий або посилюється, зупинись і звернися до фахівця.</HelpLabel>
         <OptRow multi options={[['knee', 'Коліна'], ['lowback', 'Поперек'], ['shoulder', 'Плечі']]} value={p.limits} onChange={(v) => set({ limits: v })} />
       </div>
 
       <Rare title="Акцент, пріоритети й виключення" note={[focusInfo.label, p.avoid.length ? 'виключень: ' + p.avoid.length : ''].filter(Boolean).join(', ')} open={p.priority.length > 0 || p.avoid.length > 0}>
       <div className="tk-field">
-        <HelpLabel label="Акцент програми">Це готовий профіль пріоритетів: він змінює частоту груп і порядок рівноцінних вправ, але не прибирає тренування решти тіла.</HelpLabel>
+        <HelpLabel label="Акцент програми">Від акценту залежить, які групи працюватимуть частіше і які з рівноцінних вправ програма обере першими. Решта тіла теж тренуватиметься.</HelpLabel>
         <OptRow options={Object.entries(FOCUS).map(([k, v]) => [k, v.label])} value={p.focus} onChange={changeFocus} />
-        <div className="tk-hint">{focusInfo.note} Це стартовий профіль, а не обмеження за статтю.</div>
+        <div className="tk-hint">{focusInfo.note} Акцент можна обрати будь-який, незалежно від статі.</div>
       </div>
 
       <div className="tk-field">
-        <HelpLabel label="Пріоритетні групи" note="не більше двох">Обрані групи отримують додаткове пряме навантаження і ставляться раніше в сесії. Більше двох пріоритетів розмиває акцент і надмірно збільшує тривалість тренування.</HelpLabel>
+        <HelpLabel label="Пріоритетні групи" note="не більше двох">Обрані групи отримають більше підходів, а вправи на них стоятимуть ближче до початку тренування. Якщо пріоритетів більше двох, акцент губиться, а тренування надто затягується.</HelpLabel>
         <OptRow multi options={Object.entries(MUSCLE)} value={p.priority} onChange={changePriority} />
-        <div className="tk-hint">Спочатку виконуй основні рухи. Фактичні підходи на пріоритетні групи залежать від інвентарю й часу.</div>
+        <div className="tk-hint">Починай з основних вправ. Скільки підходів отримають пріоритетні групи, залежить від обладнання й часу.</div>
       </div>
 
       <div className="tk-field">
@@ -374,25 +374,25 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
 
       <div hidden={step !== 3}>
       <div className="tk-field">
-        <HelpLabel label="Короткий скринінг перед тренуванням">Відповіді не зберігаються і не потрапляють у посилання. Це не діагностика, а запобіжник перед автоматичною програмою.</HelpLabel>
-        <div className="tk-hint">Автоматичний режим не охоплює вагітність і післяпологовий період, реабілітацію, остеопороз та індивідуальне ведення відомих захворювань, включно з контрольованою гіпертензією.</div>
-        <span className="tk-lbl" style={{ marginTop: 14 }}>Чи тренувався регулярно протягом останніх місяців?</span>
+        <HelpLabel label="Коротке опитування про здоров’я">Відповіді не зберігаються й не потрапляють у посилання. Це не діагностика, а запобіжник: так застосунок перевіряє, чи можна складати програму автоматично.</HelpLabel>
+        <div className="tk-hint">Автоматична програма не підходить під час вагітності й після пологів, для реабілітації, у разі остеопорозу та відомих захворювань, навіть якщо це гіпертонія під контролем. Тут потрібен індивідуальний підхід.</div>
+        <span className="tk-lbl" style={{ marginTop: 14 }}>Чи були в тебе регулярні тренування останніми місяцями?</span>
         <OptRow ariaLabel="Регулярна активність" options={[['yes', 'Так'], ['no', 'Ні']]} value={screen.activity} onChange={(activity) => setScreen((s) => ({ ...s, activity }))} />
-        <span className="tk-lbl" style={{ marginTop: 10 }}>Є біль у грудях, запаморочення, непритомність або незвична задишка?</span>
+        <span className="tk-lbl" style={{ marginTop: 10 }}>Чи бувають у тебе біль у грудях, запаморочення, непритомність або незвична задишка?</span>
         <OptRow ariaLabel="Симптоми" options={[['no', 'Ні'], ['yes', 'Так']]} value={screen.symptoms} onChange={(symptoms) => setScreen((s) => ({ ...s, symptoms }))} />
-        <span className="tk-lbl" style={{ marginTop: 10 }}>Є відоме серцево-судинне, метаболічне чи ниркове захворювання?</span>
+        <span className="tk-lbl" style={{ marginTop: 10 }}>Чи є в тебе відоме захворювання серця й судин, нирок або обміну речовин?</span>
         <OptRow ariaLabel="Відомі захворювання" options={[['no', 'Ні'], ['yes', 'Так'], ['unsure', 'Не впевнений']]} value={screen.condition} onChange={(condition) => setScreen((s) => ({ ...s, condition }))} />
-        <span className="tk-lbl" style={{ marginTop: 10 }}>Запланована інтенсивність</span>
+        <span className="tk-lbl" style={{ marginTop: 10 }}>Наскільки інтенсивно плануєш тренуватися?</span>
         <OptRow ariaLabel="Запланована інтенсивність" options={[['moderate', 'Помірна'], ['vigorous', 'Висока']]} value={screen.intensity} onChange={(intensity) => setScreen((s) => ({ ...s, intensity }))} />
         {!screenComplete && !medicalBlock && <div className="tk-screen-state tk-screen-pending">Заповни всі чотири відповіді — результат перевірки з’явиться після завершення.</div>}
-        {screenComplete && !medicalBlock && <div className="tk-screen-state tk-screen-ok"><span aria-hidden="true">✓</span> Перевірку завершено. Автоматичну програму можна створювати.</div>}
-        {medicalBlock && <div className="tk-alert" style={{ marginTop: 10 }}><b>Потрібна індивідуальна оцінка</b>Автоматичний план не створюється за наявності симптомів, відомого захворювання або невизначеної відповіді. Узгодь початок і інтенсивність тренувань із медичним фахівцем.</div>}
+        {screenComplete && !medicalBlock && <div className="tk-screen-state tk-screen-ok"><span aria-hidden="true">✓</span> Перевірку завершено, можна складати програму.</div>}
+        {medicalBlock && <div className="tk-alert" style={{ marginTop: 10 }}><b>Потрібна індивідуальна оцінка</b>Якщо є симптоми, відоме захворювання або ти не знаєш точної відповіді, програма автоматично не складається. Порадься з лікарем, чи можна починати тренування і з якою інтенсивністю.</div>}
         {screen.activity === 'no' && screen.intensity === 'vigorous' && !medicalBlock && <div className="tk-hint">Після перерви почни з помірної інтенсивності й нарощуй її поступово.</div>}
       </div>
       {ageConfirmed && p.age < 18 && (
         <label className="tk-check">
           <input type="checkbox" checked={screen.supervision} onChange={(e) => setScreen((s) => ({ ...s, supervision: e.target.checked }))} />
-          <span>Тренування проходитимуть із належним навчанням техніки та наглядом відповідального дорослого або кваліфікованого тренера.</span>
+          <span>Тренування проходитимуть під наглядом відповідального дорослого або кваліфікованого тренера, з належним навчанням техніки.</span>
         </label>
       )}
       </div>

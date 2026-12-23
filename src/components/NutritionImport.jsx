@@ -15,7 +15,7 @@ export function NutritionImport({ onApply }) {
       if (file.size > 2000000) throw new Error('Розмір файлу перевищує 2 МБ.');
       setPreview(nutritionPreview(JSON.parse(await file.text())));
     } catch (err) {
-      setError(err instanceof SyntaxError ? 'Файл пошкоджено. Спробуй новий експорт.' : err.message);
+      setError(err instanceof SyntaxError ? 'Файл пошкоджено. Збережи його в конструкторі харчування ще раз.' : err.message);
     }
   };
   return <details className="tk-transfer">
@@ -25,7 +25,7 @@ export function NutritionImport({ onApply }) {
     {error && <p role="alert">{error}</p>}
     {preview && <div className="tk-transfer-preview">
       <b>{preview.age} р. · {preview.sex === 'm' ? 'Чоловік' : 'Жінка'}</b>
-      <p>У раціоні вказано {preview.frequency}. Обери фактичну кількість силових занять окремо.</p>
+      <p>У раціоні вказано: {preview.frequency}. Кількість силових тренувань обери в анкеті окремо.</p>
       <label>Ціль тренувань <select value={preview.goal} onChange={(e) => setPreview({ ...preview, goal: e.target.value })}>
         {Object.entries(GOAL_LABEL).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
       </select></label>
