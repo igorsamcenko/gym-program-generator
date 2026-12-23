@@ -46,7 +46,7 @@ test('вимагає обрати тривалість перед генерац
 });
 
 test('створює програму після завершення скринінгу', async ({ page }) => {
-  await expect(page.getByText('Параметри клієнта · крок 1 з 4')).toBeVisible();
+  await expect(page.getByText('Мої параметри · крок 1 з 4')).toBeVisible();
   await createProgram(page);
   expect(await page.evaluate(() => window.scrollY)).toBeLessThan(5);
   await openTab(page, 'Програма');
@@ -73,7 +73,7 @@ test('зберігає завершену сесію, показує її в т�
   await page.getByRole('button', { name: 'Завершити й зберегти тренування' }).click();
   await expect(page.getByText('Тренування додано до історії')).toBeVisible();
   await expect(page.getByText('Тренування записано. Його можна відкрити й виправити.')).toBeVisible();
-  await page.getByRole('button', { name: 'Внести списком' }).click();
+  await page.getByRole('button', { name: 'Записати всі підходи' }).click();
   await page.getByLabel('Повтори', { exact: true }).first().fill('11');
   await page.getByRole('button', { name: 'Зберегти зміни' }).click();
   await expect.poll(async () => (await savedState(page)).history.map((session) => session.exercises[0].sets[0].reps)).toEqual([11]);
@@ -145,7 +145,7 @@ test('прив’язує корекцію до фактично розпоча�
   await openTab(page, 'Сьогодні');
   await page.locator('.tk-day').nth(1).click();
   await expect(page.getByText('Це тренування полегшено')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Внести списком' }).click();
+  await page.getByRole('button', { name: 'Записати всі підходи' }).click();
   await page.getByLabel('Повтори', { exact: true }).first().fill('8');
   await page.getByRole('button', { name: 'Вийти з журналу' }).click();
   await expect(page.getByText('Це тренування полегшено')).toBeVisible();
@@ -182,7 +182,7 @@ test('пошкоджене або відхилене посилання збер
     await expect(page.getByRole('heading', { name: '1 завершене тренування' })).toBeVisible();
     await openTab(page, 'Сьогодні');
     await page.locator('.tk-day').first().click();
-    await page.getByRole('button', { name: 'Внести списком' }).click();
+    await page.getByRole('button', { name: 'Записати всі підходи' }).click();
     await expect(page.getByLabel('Повтори', { exact: true }).first()).toHaveValue('9');
   }
 });
@@ -221,6 +221,8 @@ test('записи клієнта лишаються після перемика
 test('перший запуск порожній: без чужих людей, програм і записів', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Для кого складаємо програму?' })).toBeVisible();
   await expect(page.locator('#tk-age')).toHaveValue('');
+  await expect(page.getByLabel('Ім’я або код клієнта')).toHaveCount(0);
+  await page.getByText('Для клієнта', { exact: true }).click();
   await expect(page.getByLabel('Ім’я або код клієнта')).toHaveValue('');
   await expect(page.locator('.tw-client')).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'Розділи', exact: true })).toHaveCount(0);
@@ -285,6 +287,7 @@ test('відновлює ручну заміну після імпорту, пе
   await alternative.click();
   await openTab(page, 'Профіль');
   const download = page.waitForEvent('download');
+  await page.getByText('Звичайний JSON без шифрування').click();
   await page.getByRole('button', { name: 'Зберегти резервну копію' }).click();
   const path = testInfo.outputPath('backup.json');
   await (await download).saveAs(path);
@@ -391,7 +394,7 @@ test('мобільний екран не має горизонтального �
     expect(await overflow(page), name).toBeLessThanOrEqual(1);
   }
   await openTab(page, 'Сьогодні');
-  for (const name of ['Почати тренування', 'Внести списком']) {
+  for (const name of ['Почати тренування', 'Записати всі підходи']) {
     await page.getByRole('button', { name }).click();
     expect(await overflow(page), name).toBeLessThanOrEqual(1);
     await page.getByRole('button', { name: 'Вийти з журналу' }).click();
@@ -441,7 +444,7 @@ test('полегшення на сьогодні можна скасувати �
   await expect(undo).toHaveCount(0);
   await page.locator('.tk-day').first().click();
   await expect(bar).toHaveAttribute('max', reduced);
-  await page.getByRole('button', { name: 'Внести списком' }).click();
+  await page.getByRole('button', { name: 'Записати всі підходи' }).click();
   await page.getByLabel('Повтори', { exact: true }).first().fill('8');
   await page.getByRole('button', { name: 'Вийти з журналу' }).click();
   await expect(undo).toHaveCount(0);

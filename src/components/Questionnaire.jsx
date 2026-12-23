@@ -159,7 +159,7 @@ function FreqCheck({ p }) {
 
 
 
-export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confirmAge, clientName = '', onClientName = () => {}, onAnswering }) {
+export default function Wizard({ p, set, onBuild, previewBuild, personal, ageConfirmed, confirmAge, clientName = '', onClientName = () => {}, onAnswering }) {
   const [step, setStep] = useState(0);
   const [seen, setSeen] = useState(0);
   const title = useRef(null);
@@ -227,6 +227,7 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
     !screenComplete ? 'Заповни опитування про здоров’я' : medicalBlock ? 'Спершу порадься з лікарем' : !teenReady ? 'Підтвердь нагляд' : '',
   ];
   const reason = blockers.find(Boolean) || '';
+  const check = step === 3 && ready ? previewBuild?.() : null;
   const feasibility = useMemo(() => (p.place === 'home' ? homeFeasibility(p) : null), [p]);
   return (
     <div className="tk-card tk-card-dense tw-wizard">
@@ -347,7 +348,7 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
       <div hidden={step !== 2}>
       <div className="tk-field">
         <HelpLabel label="Головна ціль">Для росту м’язів програма поступово додає підходи. Для сили підходи важчі, а відпочинок довший. Для здоров’я навантаження помірне. Для зниження ваги паузи коротші, але вага все одно залежить насамперед від харчування.</HelpLabel>
-        <OptRow options={[['hyper', 'Ріст м’язів'], ['strength', 'Сила'], ['fatloss', 'Зниження ваги'], ['health', 'Здоров’я']]} value={p.goal} onChange={(v) => set({ goal: v })} />
+        <OptRow options={[['hyper', 'Збільшення м’язової маси'], ['strength', 'Сила'], ['fatloss', 'Зниження ваги'], ['health', 'Здоров’я']]} value={p.goal} onChange={(v) => set({ goal: v })} />
         <div className="tk-hint">{GOAL_GUIDANCE[p.goal]}</div>
       </div>
 
@@ -401,12 +402,16 @@ export default function Wizard({ p, set, onBuild, personal, ageConfirmed, confir
         </label>
       )}
       </div>
-      {step > 0 && <HomeFeasibility result={feasibility} apply={set} />}
+      {step > 0 && !medicalBlock && (!check || check.reason) && <HomeFeasibility result={feasibility} apply={set} />}
+      {check && (!feasibility || !check.reason) && <div role="status" className={check.empty ? 'tk-alert' : check.reason ? 'tw-warning' : 'tw-tip'}>
+        <b>{check.reason ? check.title : 'Усі дні заповнені, основні групи м’язів залучені.'}</b>
+        {check.reason && <><div>{check.reason}</div><button type="button" className="tk-mini" onClick={() => goStep(1)}>Змінити розклад або обладнання</button></>}
+      </div>}
       <div className="tw-foot">
         {step > 0 && <button type="button" className="tw-second" onClick={() => goStep(step - 1)}>Назад</button>}
         {step < 3
           ? <button type="button" className="tk-cta" disabled={!!blockers[step]} onClick={() => goStep(step + 1)}>{blockers[step] || 'Далі: ' + steps[step + 1].toLocaleLowerCase('uk')}</button>
-          : <button type="button" className="tk-cta" disabled={!ready} onClick={() => onBuild()}>{reason || 'Скласти програму'}</button>}
+          : <button type="button" className="tk-cta" disabled={!ready} onClick={() => onBuild()}>{reason || ((check ? check.reason : feasibility) ? 'Скласти програму з обмеженнями' : 'Скласти програму')}</button>}
       </div>
     </div>
   );

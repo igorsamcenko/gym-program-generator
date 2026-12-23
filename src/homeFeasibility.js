@@ -23,7 +23,7 @@ export function homeFeasibility(raw) {
   const profile = sanitizeProfile(raw);
   if (profile.place !== 'home') return null;
   const current = inspect(profile);
-  if (!current || (!current.empty.length && !current.noBack)) return null;
+  if (!current || (!current.empty.length && current.pull)) return null;
 
   const schedule = [];
   if (current.empty.length) {
@@ -47,10 +47,10 @@ export function homeFeasibility(raw) {
     if (missing.length !== step.length || equipment.some((option) => option.add.every((key) => missing.includes(key)))) continue;
     const homeEquipment = [...profile.homeEquipment, ...missing];
     const result = inspect({ ...profile, homeEquipment, bar: homeEquipment.includes('pullupbar') });
-    if (!result || result.empty.length || result.noBack) continue;
+    if (!result || result.empty.length || !result.pull) continue;
     equipment.push({ add: missing, label: label(missing), patch: { homeEquipment, bar: homeEquipment.includes('pullupbar') }, pull: result.pull });
   }
   equipment.sort((a, b) => Number(b.pull) - Number(a.pull) || a.add.length - b.add.length);
 
-  return { empty: current.empty, noBack: current.noBack, schedule, equipment };
+  return { pull: current.pull, empty: current.empty, noBack: current.noBack, schedule, equipment };
 }

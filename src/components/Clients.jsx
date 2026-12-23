@@ -1,3 +1,4 @@
+import { BackupTools, LockSettings } from './Protection.jsx';
 // Перший екран тренера: люди на цьому пристрої. Записи кожної зберігаються самі.
 import { useMemo, useState } from 'react';
 import { GOAL_LABEL, WEEKDAYS } from '../data/labels.js';
@@ -48,7 +49,8 @@ export default function Clients({ clients, onOpen, onNew, onExport, onImport, on
       <summary>Резервна копія</summary>
       <div className="tw-more-body">
         <p className="tk-p">За допомогою цього файлу можна перенести всіх клієнтів із журналами на інший пристрій. Під час імпорту люди додаються до списку, нікого не буде замінено.</p>
-        <button type="button" className="tw-second" onClick={onExport}>Зберегти копію всіх клієнтів</button>
+        <BackupTools onSave={onExport} />
+        <LockSettings />
         <button type="button" className="tw-second" onClick={onImport}>Імпортувати резервну копію</button>
         <button type="button" className="tk-mini tk-danger" onClick={onReset}>Видалити всіх клієнтів і почати заново</button>
       </div>

@@ -69,9 +69,9 @@ function SetEditor({ row, target, index, start, editing, onSave, onCancel, onCle
   </section>;
 }
 
-function RestTimer({ seconds }) {
-  const [until, setUntil] = useState(0);
-  const [now, setNow] = useState(0);
+function RestTimer({ seconds, start }) {
+  const [until, setUntil] = useState(start ? start + seconds * 1000 : 0);
+  const [now, setNow] = useState(start);
   useEffect(() => {
     if (!until) return undefined;
     const id = setInterval(() => {
@@ -94,6 +94,10 @@ export { Scale };
 
 export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, onFinishStep }) {
   const [at, setAt] = useState(start);
+  const [autoTimer, setAutoTimer] = useState(() => {
+    try { return localStorage.getItem('tk-auto-rest') !== 'off'; } catch { return true; }
+  });
+  const [timerStart, setTimerStart] = useState(0);
   const [undo, setUndo] = useState(null);
   const [edit, setEdit] = useState(null);
   const [technique, setTechnique] = useState(false);
@@ -108,12 +112,13 @@ export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, 
   const hint = progressionSuggestion(log, item, week, plan, heavy);
   const finished = open < 0;
   const go = (index) => {
-    setUndo(null); setEdit(null); setTechnique(false); setReserve(false);
+    setTimerStart(0); setUndo(null); setEdit(null); setTechnique(false); setReserve(false);
     if (index >= rows.length) { onFinishStep(); return; }
     setAt(index);
     requestAnimationFrame(() => { window.scrollTo(0, 0); head.current?.focus({ preventScroll: true }); });
   };
   const save = (value) => {
+    if (autoTimer && edit == null) setTimerStart(Date.now());
     setUndo({ index: current, sets, done: !!log.done });
     const next = writeSet(sets, current, value, row.sets);
     onLog(row.id, 'sets', next);
@@ -122,6 +127,7 @@ export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, 
     requestAnimationFrame(() => active.current?.scrollIntoView({ block: 'center' }));
   };
   const undoSave = () => {
+    setTimerStart(0);
     onLog(row.id, 'sets', undo.sets);
     onLog(row.id, 'done', undo.done);
     setUndo(null);
@@ -171,7 +177,13 @@ export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, 
         <label className="tk-lbl">Нотатка до вправи<input className="tw-input" type="text" maxLength="1000" value={log.note ?? ''} onChange={(e) => onLog(row.id, 'note', e.target.value)} /></label></div>
     </details>
     {rows[at + 1] && <p className="tk-hint">Далі — {rows[at + 1].item.ex.n}</p>}
-    <div className="tw-foot"><RestTimer key={row.id} seconds={restSec(restFor(item, plan, heavy))} />
+    <label className="tk-check"><input type="checkbox" checked={autoTimer} onChange={event => {
+      const enabled = event.target.checked;
+      setAutoTimer(enabled);
+      if (!enabled) setTimerStart(0);
+      try { localStorage.setItem('tk-auto-rest', enabled ? 'on' : 'off'); } catch { /* Поточний сеанс */ }
+    }} />Автоматично запускати паузу після підходу</label>
+    <div className="tw-foot"><RestTimer start={timerStart} key={row.id + ':' + timerStart} seconds={restSec(restFor(item, plan, heavy))} />
       <button type="button" className={finished ? 'tk-cta' : 'tw-second'} onClick={() => go(at + 1)}>{at + 1 < rows.length ? 'Наступна вправа' : 'До підсумку'}</button></div>
   </div>;
 }

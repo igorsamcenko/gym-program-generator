@@ -3,9 +3,10 @@
 export default function HomeFeasibility({ result, apply }) {
   if (!result) return null;
   const { empty, noBack, schedule, equipment } = result;
-  return <div className="tk-alert tk-feasibility" role="status" aria-label="Перевірка домашніх умов">
+  return <div className="tw-warning tk-feasibility" role="status" aria-label="Перевірка домашніх умов">
     <b>З такими умовами програма буде неповною</b>
     {empty.length > 0 && <p>Дні без жодної вправи: {empty.join(', ')}. Порожній день не можна виконати, а програму з ним не можна скопіювати чи зберегти у файл.</p>}
+    {!noBack && !result.pull && <p>Немає базових тяг для спини. Інші рухи не замінюють горизонтальну чи вертикальну тягу.</p>}
     {noBack && <p>Немає жодної вправи на спину: для обраних обмежень і обладнання не знайшлося жодної тяги.</p>}
     <p>Твої обмеження залишаться. Зміни розклад або познач обладнання, яке справді є вдома.</p>
     <div className="tk-feasibility-actions">

@@ -16,6 +16,7 @@ export async function answerScreening(page) {
 // Проходить чотири кроки анкети. Вік, що прийшов із посилання чи збереження, лишає як є.
 export async function completeForm(page, { age = '39', duration = '75 хв', goal, name } = {}) {
   const field = page.locator('#tk-age');
+  if (name && !await page.getByLabel('Ім’я або код клієнта').count()) await page.getByText('Для клієнта', { exact: true }).click();
   if (name) await page.getByLabel('Ім’я або код клієнта').fill(name);
   if (await field.inputValue() === '') await field.fill(age);
   await next(page);
@@ -26,7 +27,7 @@ export async function completeForm(page, { age = '39', duration = '75 хв', goa
   await answerScreening(page);
 }
 
-export const compose = (page) => page.getByRole('button', { name: 'Скласти програму', exact: true }).click();
+export const compose = (page) => page.getByRole('button', { name: /^Скласти програму( з обмеженнями)?$/ }).click();
 
 export async function createProgram(page, options) {
   await completeForm(page, options);
@@ -37,7 +38,7 @@ export async function createProgram(page, options) {
 }
 
 export async function finishByList(page, reps = '8') {
-  await page.getByRole('button', { name: 'Внести списком' }).click();
+  await page.getByRole('button', { name: 'Записати всі підходи' }).click();
   await page.getByLabel('Повтори', { exact: true }).first().fill(reps);
   await page.getByRole('button', { name: 'Завершити й зберегти тренування' }).click();
 }

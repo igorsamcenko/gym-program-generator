@@ -13,6 +13,7 @@ for (const theme of ['dark', 'light']) {
     await expect(page.getByRole('button', { name: 'Імпортувати резервну копію' })).toBeVisible();
     await page.locator('.tk-import summary').click();
     await page.screenshot({ path: testInfo.outputPath(theme + '-form.png'), fullPage: false });
+    await page.getByText('Для клієнта', { exact: true }).click();
     await createProgram(page);
     await page.screenshot({ path: testInfo.outputPath(theme + '-today.png') });
     await openTab(page, 'Програма');
@@ -31,7 +32,7 @@ for (const theme of ['dark', 'light']) {
     await exercise.screenshot({ path: testInfo.outputPath(theme + '-instructor.png') });
     const openJournal = async () => {
       await openTab(page, 'Сьогодні');
-      await page.getByRole('button', { name: 'Внести списком', exact: true }).click();
+      await page.getByRole('button', { name: 'Записати всі підходи', exact: true }).click();
     };
     await openJournal();
     const rows = exercise.locator('.tk-set-row');

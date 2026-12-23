@@ -106,6 +106,13 @@ describe('резервна копія', () => {
     expect(result.clients[0].state.history.map((item) => item.id)).toEqual(['s1', 's2']);
   });
 
+  it('не змішує однофамільців з різними кодами профілю навіть за однакового віку', () => {
+    const file = { ...makeBackupPayload(live('Клієнт А', 30)), clientId: 'other-person' };
+    const result = mergeBackup(mine, file);
+    expect(result).toMatchObject({ added: 1, merged: 0, openId: 'other-person' });
+    expect(result.clients.at(-1).name).toBe('Клієнт А (2)');
+  });
+
   it('однакове ім’я в людей різного віку не зливає профілі', () => {
     const result = mergeBackup(mine, makeBackupPayload(live('Клієнт А', 62)));
     expect(result.clients.map((client) => client.name)).toEqual(['Клієнт А', 'Клієнт Б', 'Клієнт А (2)']);

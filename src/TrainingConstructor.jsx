@@ -1,3 +1,6 @@
+import { BackupTools, LockSettings, ScreenGuard, UnlockBackup } from './components/Protection.jsx';
+import { FILE_TYPE, protect, unprotect } from './protectedData.js';
+import { MuscleMap, PlanReasons, Recap } from './components/Insights.jsx';
 import PlanReview, { reviewSummary } from './components/PlanReview.jsx';
 import SharePanel from './components/SharePanel.jsx';
 import UpdateBar from './components/UpdateBar.jsx';
@@ -73,8 +76,8 @@ function Header({ theme, onToggle, quiet = false }) {
         </button>
       </div>
       {!quiet && <UpdateBar />}
-      <div className="tk-credit" aria-label="Developed by Ihor Samchenko">
-        <span>developed by</span><strong>Ihor Samchenko</strong>
+      <div className="tk-credit" aria-label="Розробник Ihor Samchenko">
+        <span>Розробник</span><strong>Ihor Samchenko</strong>
       </div>
     </>
   );
@@ -274,6 +277,8 @@ function VolumePanel({ plan, week }) {
   return (
     <div className="tk-card">
       <div className="tk-eyebrow">Тижневий обсяг · робочі підходи</div>
+      <MuscleMap plan={plan} week={week} byMuscle={byMuscle} direct={direct} />
+      <details className="gm-table"><summary>Детальний розподіл за м’язами</summary>
       <div className="tk-vol">
         {Object.keys(MUSCLE).map((k) => {
           const [lo, hi] = targetFor(plan.profile.level, k, plan.flags.teen, plan.profile.sex, plan.profile.goal);
@@ -285,13 +290,14 @@ function VolumePanel({ plan, week }) {
             <div className="tk-volrow" key={k}>
               <span>{MUSCLE[k]}</span>
               <span className="tk-track"><span className={'tk-fill ' + cls} style={{ width: Math.min(100, (v / (hi * 1.25)) * 100) + '%' }} /></span>
-              <span className="tk-volnum"><b>{direct[k] || 0} {plural(direct[k] || 0, 'прямий', 'прямі', 'прямих')} · {v} разом</b><small>Орієнтир у найважчий тиждень {lo}-{hi}</small></span>
-              {v > 0 && fr < 2 && <span className="tk-split" style={{ color: 'var(--hot)' }}>{fr === 1 ? 'Ця група працює лише раз на тиждень' : 'Ця група працює рідше, ніж двічі на тиждень'}. Перевір, чи вдається якісно зробити всі підходи: якщо додати другий день, їх буде зручніше розподілити.</span>}
+              <span className="tk-volnum"><b>{direct[k] || 0} {plural(direct[k] || 0, 'прямий', 'прямі', 'прямих')} · {v.toLocaleString("uk-UA")} разом</b><small>Орієнтир у найважчий тиждень {lo}–{hi}</small></span>
+              {direct[k] > 0 && fr < 2 && <span className="tk-split" style={{ color: 'var(--hot)' }}>{fr === 1 ? 'Ця група працює лише раз на тиждень' : 'Ця група працює рідше, ніж двічі на тиждень'}. Перевір, чи вдається якісно зробити всі підходи: якщо додати другий день, їх буде зручніше розподілити.</span>}
               {parts.length > 0 && <span className="tk-split">{parts.map(([rg, n]) => (REGION[rg].split(' · ')[1] || REGION[rg]) + ' ' + n).join(' · ')}</span>}
             </div>
           );
         })}
       </div>
+      </details>
       <p className="tk-hint" style={{ marginTop: 14 }}>
         «Прямі» — це підходи у вправах саме на цю групу. «Разом» враховує й частину підходів, де група лише допомагає. Числа й орієнтири приблизні. У легкі тижні підходів може бути менше за орієнтир.
       </p>
@@ -303,7 +309,7 @@ function VolumePanel({ plan, week }) {
       )}
       {Object.keys(plan.volumeBelowFloor || {}).length > 0 && (
         <p className="tk-hint" style={{ color: 'var(--hot)' }}>
-          Підходів менше, ніж радить орієнтир: {Object.entries(plan.volumeBelowFloor).map(([muscle, value]) => MUSCLE[muscle] + ' ' + value.value + ' із ' + value.lo).join(', ')}.
+          Навіть у найважчий тиждень нижче орієнтира: {Object.entries(plan.volumeBelowFloor).map(([muscle, value]) => MUSCLE[muscle] + ' ' + value.value + ' із ' + value.lo).join(', ')}.
           Причина в доступних вправах, розкладі або обмеженні часу.
         </p>
       )}
@@ -418,8 +424,10 @@ function WorkBar({ title, note, backLabel, onBack, theme, onToggle, quiet = fals
 }
 
 function TrainingConstructorInner({ theme, onThemeToggle }) {
+  const [protectedFile, setProtectedFile] = useState(null);
   const [profile, setProfile] = useState(START_PROFILE);
-  const [personal, setPersonal] = useState(false);
+  const [personal, setPersonal] = useState(true);
+  const startedAt = useRef(new Map());
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [anchors, setAnchors] = useState({});
   const [journal, setJournal] = useState({});
@@ -485,6 +493,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     const restoredPlan = needsScreening || raw.built === false ? null : buildPlan(safe);
     const cleanedJournal = cleanJournal(raw.journal);
     const place = restoredPlan ? nextSession(cleanedJournal, restoredPlan.weeks.length, restoredPlan.days.length) : { week: 0, day: 0 };
+    startedAt.current.clear();
     setProfile(safe);
     setPersonal(raw.personal === true);
     setAgeConfirmed(raw.ageConfirmed !== false);
@@ -535,11 +544,21 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     showToast('Профіль видалено');
   };
 
+  const keepChanges = next => screeningRequired || (beforeEdit &&
+    JSON.stringify(sanitizeProfile(beforeEdit.profile)) === JSON.stringify(sanitizeProfile(next.profile)));
+  const previewBuild = () => {
+    try {
+      const next = buildPlan(profile);
+      const candidate = applyCoachEdits(applySwapsToPlan(next, keepChanges(next) ? swaps : {}), coachEdits);
+      const result = reviewPlan(candidate);
+      return { ...reviewSummary(result), empty: result.empty.length > 0 };
+    } catch { return null; }
+  };
   const build = () => {
     try {
       const nextPlan = buildPlan(profile);
       const firstBuild = !sessionHistory.length && !Object.keys(anchors).length && !screeningRequired;
-      const unchanged = beforeEdit && JSON.stringify(sanitizeProfile(beforeEdit.profile)) === JSON.stringify(sanitizeProfile(nextPlan.profile));
+      const unchanged = keepChanges(nextPlan);
       let nextJournal = journal;
       if (!screeningRequired && !unchanged && hasSessionLogs(journal)
         && window.confirm('Почати нову програму з першого тижня? Записані тренування перейдуть в історію, а журнал тижнів почнеться спочатку. «Скасувати» залишить записи на тих самих тижнях.')) {
@@ -551,7 +570,8 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
         setSessionHistory(archived.history);
       }
       const place = nextSession(nextJournal, nextPlan.weeks.length, nextPlan.days.length);
-      const keepSwaps = screeningRequired || unchanged;
+      const keepSwaps = unchanged;
+      startedAt.current.clear();
       setProfile(nextPlan.profile);
       setPlan(nextPlan);
       setScreeningRequired(false);
@@ -732,6 +752,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   const restoreRevision = (revision) => {
     if (!revision?.snapshot || !window.confirm('Відновити цю версію програми? Поточний журнал тренувань залишиться без змін.')) return;
     const safe = sanitizeProfile(revision.snapshot.profile);
+    startedAt.current.clear();
     setProfile(safe);
     setAnchors(cleanAnchors(revision.snapshot.anchors));
     setSwaps(hydrateSwaps(revision.snapshot.swaps, EX));
@@ -827,12 +848,34 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
       setTab('progress');
     } catch (e) { showToast('Не вдалося додати звіт: ' + (e.message || String(e)), 'bad'); }
   };
-  const exportBackup = () => {
+  const exportBackup = async (password, onlyCurrent = false) => {
     try {
       const stamp = new Date().toISOString().slice(0, 10);
-      downloadJson(`gym-program-backup-${stamp}.json`, { ...makeBackupPayload({ ...live, clients: allClients }), ...packState(live), clientId });
-      showToast('Резервну копію збережено');
-    } catch (e) { showToast('Не вдалося створити резервну копію', 'bad'); }
+      const profiles = onlyCurrent ? allClients.filter(c => c.id === clientId) : allClients;
+      const data = { ...makeBackupPayload({ ...live, clients: profiles }), ...packState(live), clientId };
+      const file = password ? await protect(data, password) : data;
+      if (new Blob([JSON.stringify(file, null, 2)]).size > 60000000) throw new Error('Розмір копії перевищує 60 МБ.');
+      downloadJson(`gym-program-${password ? 'protected' : 'backup'}-${stamp}.json`, file);
+      showToast('Перевір завантаження резервної копії');
+    } catch (e) {
+      showToast('Не вдалося створити резервну копію. ' + e.message, 'bad');
+      throw e;
+    }
+  };
+  const restoreBackup = raw => {
+    if (!isTrainingBackup(raw)) throw new Error('Потрібен файл тренувань. Для раціону скористайся кнопкою «Взяти дані з раціону».');
+    const result = mergeBackup(allClients, raw);
+    if (!result.clients.length || !(result.added + result.merged)) throw new Error('У файлі немає збережених програм.');
+    const target = result.clients.find((client) => client.id === result.openId);
+    if (target) {
+      const state = { ...target.state, screeningRequired: true };
+      openPerson(result.clients.map((client) => (client.id === target.id ? { ...client, state } : client)), target.id, state);
+      showToast(`Додано людей: ${result.added}, об’єднано: ${result.merged}. Перед тренуванням дай відповіді на запитання про здоров’я`);
+    } else {
+      openPerson(result.clients, newClientId(), blankState());
+      setScreen('clients');
+      showToast(`Додано людей: ${result.added}, об’єднано: ${result.merged}`);
+    }
   };
   const importBackup = async (event) => {
     const file = event.target.files?.[0];
@@ -840,19 +883,8 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     try {
       if (file.size > 60000000) throw new Error('Файл перевищує 60 МБ.');
       const raw = JSON.parse(await file.text());
-      if (!isTrainingBackup(raw)) throw new Error('Потрібен файл тренувань. Для раціону скористайся кнопкою «Взяти дані з раціону».');
-      const result = mergeBackup(allClients, raw);
-      if (!result.clients.length || !(result.added + result.merged)) throw new Error('У файлі немає збережених програм.');
-      const target = result.clients.find((client) => client.id === result.openId);
-      if (target) {
-        const state = { ...target.state, screeningRequired: true };
-        openPerson(result.clients.map((client) => (client.id === target.id ? { ...client, state } : client)), target.id, state);
-        showToast(`Додано людей: ${result.added}, об’єднано: ${result.merged}. Перед тренуванням дай відповіді на запитання про здоров’я`);
-      } else {
-        openPerson(result.clients, newClientId(), blankState());
-        setScreen('clients');
-        showToast(`Додано людей: ${result.added}, об’єднано: ${result.merged}`);
-      }
+      if (raw?.type === FILE_TYPE) setProtectedFile(raw);
+      else restoreBackup(raw);
     } catch (e) {
       showToast('Не вдалося прочитати резервну копію: ' + (e.message || String(e)), 'bad');
     } finally {
@@ -888,7 +920,12 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     } catch (e) { showToast('Не вдалося зберегти файл: ' + e.message, 'bad'); }
     finally { setExporting(false); }
   };
-  const importInput = <input ref={importRef} className="tk-file" aria-label="Імпорт резервної копії" type="file" accept="application/json,.json" onChange={importBackup} />;
+  const importInput = <><input ref={importRef} className="tk-file" aria-label="Імпорт резервної копії" type="file" accept="application/json,.json" onChange={importBackup} />
+    {protectedFile && <UnlockBackup onCancel={() => setProtectedFile(null)} onUnlock={async password => {
+      restoreBackup(await unprotect(protectedFile, password));
+      setProtectedFile(null);
+    }} />}
+  </>;
 
   if (loadError) return (
     <div className="tk" data-theme={theme}><style>{CSS}</style><Header theme={theme} onToggle={onThemeToggle} />
@@ -954,7 +991,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           </>}
           {importInput}
           <fieldset disabled={!loaded} style={{ display: 'contents' }}>
-            <Wizard personal={personal} key={wizardVersion} p={profile} set={set} onBuild={build} ageConfirmed={ageConfirmed} confirmAge={() => setAgeConfirmed(true)}
+            <Wizard previewBuild={previewBuild} personal={personal} key={wizardVersion} p={profile} set={set} onBuild={build} ageConfirmed={ageConfirmed} confirmAge={() => setAgeConfirmed(true)}
               clientName={clientName} onClientName={setClientName} onAnswering={setAnswering} />
           </fieldset>
           <div className="tw-imports">
@@ -1023,6 +1060,10 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
       showToast('Впиши повтори хоча б в одному підході, щоб завершити тренування', 'bad');
       return false;
     }
+    const start = startedAt.current.get(sessionKey);
+    const elapsed = start && new Date().getTime() - start;
+    const minutes = !saved && elapsed > 0 && elapsed <= 6 * 3600000 ? Math.round(elapsed / 60000) : null;
+    startedAt.current.delete(sessionKey);
     const draft = sessionSnapshot({
       exercises, completedSets, week: wk, day, dayName: view.days[day].name, goal: profile.goal, sessionLog,
       plannedSets: saved?.plannedSets ?? progress.planned, ...(saved ? { completedAt: saved.completedAt } : {}),
@@ -1042,11 +1083,18 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
       if (autoAdjust && decision.level !== 'normal') setPendingAdaptation({ week: null, day: null, sourceId: snapshot.id, decision });
       else setPendingAdaptation(null);
     }
-    setJournal((current) => ({ ...current, [sessionKey]: { ...(current[sessionKey] || {}), done: true, sessionId: snapshot.id, ...(light ? { light: true } : {}), updatedAt: new Date().toISOString() } }));
+    setJournal((current) => ({ ...current, [sessionKey]: { ...(current[sessionKey] || {}), done: true, sessionId: snapshot.id, ...(minutes ? { minutes } : {}), ...(light ? { light: true } : {}), updatedAt: new Date().toISOString() } }));
     showToast(saved ? 'Зміни збережено' : 'Тренування додано до історії' + (!later && decision.level !== 'normal' && autoAdjust ? '. Наступне тренування буде легшим' : ''));
     return true;
   };
-  const startLog = (kind) => { setStartAt(Math.max(0, progress.next)); setMode(kind); toTop(); };
+  const startLog = (kind) => {
+    if (kind === 'guided' && !saved && !progress.logged && !startedAt.current.has(sessionKey)) {
+      startedAt.current.set(sessionKey, Date.now());
+    }
+    setStartAt(Math.max(0, progress.next));
+    setMode(kind);
+    toTop();
+  };
   // Виправлення завершеної сесії не губляться, навіть якщо вийти без кнопки.
   const savedChanged = () => JSON.stringify(sessionExercises({ items: view.days[day].items, journal, week: wk, day })) !== JSON.stringify(saved.exercises)
     || ['readiness', 'sessionRpe', 'note'].some((field) => (sessionLog[field] ?? '') !== (saved[field] ?? ''));
@@ -1054,6 +1102,8 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   const finishLog = () => { if (!completeSession()) return; setMode(null); setTab('today'); toTop(); };
   const name = clientName.trim() || (personal ? 'Моя програма' : 'Без імені');
   const first = view.days[day].items[0];
+  const nextDay = saved && weeks.flatMap((_, w) => view.days.map((d, i) =>
+    !journal[`session:${w}:${i}`]?.done && d.items.length ? `тиждень ${w + 1}, ${dayLabelFor(i)}${d.name}` : null)).find(Boolean);
   const reportSession = sessionHistory.find((session) => session.id === reportId);
   const { title: reviewNote, reason: reviewReason } = reviewSummary(review);
 
@@ -1119,7 +1169,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   return (
     <div className="tk tk-program-view" data-theme={theme}>
       <style>{CSS}</style>
-      <WorkBar title={name} note={`Тиждень ${wk + 1} з ${weeks.length} · ${GOAL_LABEL[profile.goal]}`} backLabel="Усі клієнти"
+      <WorkBar title={name} note={tab === 'today' ? GOAL_LABEL[profile.goal] : `Тиждень ${wk + 1} з ${weeks.length} · ${GOAL_LABEL[profile.goal]}`} backLabel="Усі клієнти"
         onBack={personal && !others ? null : showClients} theme={theme} onToggle={onThemeToggle} />
       <Toast toast={toast} />
       <main className="tk-main tw-tabbed">
@@ -1132,6 +1182,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           </div>
           {dayTabs}
           {reviewReason && <div className="tw-warning"><b>{reviewNote}</b><div>{reviewReason}</div><button type="button" className="tk-mini" onClick={() => openTab('program')}>Переглянути перевірку програми</button></div>}
+          {saved && <Recap saved={saved} history={sessionHistory} next={nextDay} minutes={sessionLog.minutes} />}
           {adaptationNote}
           {first && <section className="tk-card tw-hero" id="current-workout" aria-label="Тренування дня">
             <ExerciseStage key={first.ex.id} media={first.ex.media} alt={'Перша вправа: ' + first.ex.n}>
@@ -1164,7 +1215,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
                 </div>}
                 </div>}
               <button type="button" className="tk-cta" onClick={() => startLog('guided')}>{saved ? 'Відкрити запис' : progress.logged ? `Продовжити, ${progress.logged} з ${progress.planned}` : 'Почати тренування'}</button>
-              <button type="button" className="tw-second" onClick={() => startLog('list')}>Внести списком</button>
+              <button type="button" className="tw-second" onClick={() => startLog('list')}>Записати всі підходи</button>
               {saved && personal && <button type="button" className="tw-second" onClick={() => setReportId(saved.id)}>Надіслати результат тренеру</button>}
             </div>
           </section>}
@@ -1194,6 +1245,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
             <button type="button" className="tk-action" disabled={review.empty.length > 0} aria-expanded={shareOpen} onClick={() => setShareOpen(!shareOpen)}><LinkArrow /> Поділитися</button>
             <button type="button" className="tk-action" aria-label="Експорт у Excel" onClick={exportXlsx} disabled={exporting || review.empty.length > 0}><span aria-hidden="true">↓</span> {exporting ? 'Готую файл…' : 'Excel'}</button>
             <button type="button" className="tk-action" disabled={review.empty.length > 0} onClick={copy}><span aria-hidden="true">▣</span> Копіювати</button>
+            <button type="button" className="tk-action" onClick={() => document.getElementById('muscle-map')?.focus()}>Карта навантаження</button>
             <button type="button" className="tk-action" onClick={editProfile}><span aria-hidden="true">⚙</span> Налаштувати</button>
             <button type="button" className="tk-action" onClick={variant}>Інший варіант</button>
             {startWeightItems(view).length > 0 && <button type="button" className="tk-action" onClick={() => { setWeightsOpen(true); toTop(); }}>Стартові ваги</button>}
@@ -1201,6 +1253,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           {shareOpen && review.empty.length === 0 && <SharePanel state={{ profile, anchors, coachEdits }} onShare={shareProgram} onClose={() => setShareOpen(false)} />}
         </section>
 
+        <PlanReasons plan={view} />
         <PlanReview review={review} profile={profile} edit={editProfile} />
         {alerts.length > 0 && (
           <div className="tk-alert">
@@ -1325,7 +1378,8 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           <section className="tk-card" aria-label="Дані">
             <h2 className="tk-h">Дані на цьому пристрої</h2>
             <p className="tk-p">Усе зберігається автоматично, лише в цьому браузері й без шифрування. За допомогою резервної копії можна перенести всіх людей на інший пристрій.</p>
-            <button type="button" className="tw-second" onClick={exportBackup}>Зберегти резервну копію</button>
+            <BackupTools key={clientId} onSave={exportBackup} allowSingle={others} />
+            <LockSettings />
             <button type="button" className="tw-second" onClick={() => importRef.current?.click()}>Імпортувати дані</button>
             {personal && <button type="button" className="tw-second" onClick={showClients}>Перейти до списку клієнтів</button>}
             <button type="button" className="tk-mini" onClick={() => setPersonal(!personal)}>{personal ? 'Відкрити інструменти тренера для цієї програми' : 'Це моя власна програма'}</button>
@@ -1333,7 +1387,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           </section>
           {importInput}
         <p className="tk-foot">Застосунок розрахований на людей від 14 до 70 років. Автоматичні програми не підходять під час вагітності й після пологів, для реабілітації, у разі остеопорозу або відомих захворювань серця й судин, нирок чи обміну речовин, навіть якщо це гіпертонія під контролем. Це навчальний застосунок, а не медична порада, і дані в ньому не зашифровані. Якщо з’явиться різкий біль, оніміння, біль у грудях, непритомність чи незвична задишка, припини тренування й звернися по медичну допомогу.</p>
-          <div className="tk-credit" aria-label="Developed by Ihor Samchenko"><span>developed by</span><strong>Ihor Samchenko</strong></div>
+          <div className="tk-credit" aria-label="Розробник Ihor Samchenko"><span>Розробник</span><strong>Ihor Samchenko</strong></div>
         </>}
       </main>
       <nav className="tw-nav" aria-label="Розділи">{TABS.map(([key, label, path]) => (
@@ -1356,7 +1410,7 @@ export default function TrainingConstructor() {
   const toggleTheme = () => setTheme((value) => value === 'dark' ? 'light' : 'dark');
   return (
     <ErrorBoundary theme={theme} onThemeToggle={toggleTheme}>
-      <TrainingConstructorInner theme={theme} onThemeToggle={toggleTheme} />
+      <ScreenGuard css={CSS} theme={theme}><TrainingConstructorInner theme={theme} onThemeToggle={toggleTheme} /></ScreenGuard>
     </ErrorBoundary>
   );
 }

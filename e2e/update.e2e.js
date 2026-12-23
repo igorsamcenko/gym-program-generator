@@ -16,7 +16,7 @@ test('під час запису тренування смужки немає, �
   await page.goto('./');
   await createProgram(page);
   await expect(notice(page)).toHaveCount(0);
-  await page.getByRole('button', { name: 'Внести списком', exact: true }).click();
+  await page.getByRole('button', { name: 'Записати всі підходи', exact: true }).click();
   await release(page);
   await expect(notice(page)).toHaveCount(0);
   await page.getByLabel('Повтори', { exact: true }).first().fill('9');
@@ -25,7 +25,7 @@ test('під час запису тренування смужки немає, �
   await Promise.all([page.waitForEvent('load'), notice(page).getByRole('button', { name: 'Оновити', exact: true }).click()]);
   await expect(page.getByRole('heading', { name: 'Сьогодні', exact: true })).toBeVisible();
   await expect(notice(page)).toHaveCount(0);
-  await page.getByRole('button', { name: 'Внести списком', exact: true }).click();
+  await page.getByRole('button', { name: 'Записати всі підходи', exact: true }).click();
   await expect(page.getByLabel('Повтори', { exact: true }).first()).toHaveValue('9');
 });
 

@@ -128,8 +128,11 @@ export function mergeBackup(current, raw) {
   const incoming = backupClients(raw);
   let clients = current, openId = null, added = 0, merged = 0;
   incoming.clients.forEach((client) => {
+    // A legacy file without any identifiers may only have one person's name.
+    // Never conflate different identified profiles even when demographics match.
+    const legacy = !raw.clientId && !raw.clients?.length;
     const local = clients.find((item) => item.id === client.id)
-      || (client.name !== UNNAMED && clients.find((item) => lower(item.name) === lower(client.name)
+      || (legacy && client.name !== UNNAMED && clients.find((item) => lower(item.name) === lower(client.name)
         && Number(item.state.profile?.age) === Number(client.state.profile?.age) && item.state.profile?.sex === client.state.profile?.sex));
     let id = client.id;
     if (local) {
