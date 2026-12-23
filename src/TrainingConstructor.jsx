@@ -10,6 +10,7 @@ import { reviewPlan } from './planReview.js';
 import { POSITIONS } from './data/positions.js';
 import './guide.css';
 import Clients from './components/Clients.jsx';
+import ReserveHelp from './components/ReserveHelp.jsx';
 import StartWeights from './components/StartWeights.jsx';
 import { ReportInbox, ReportPanel } from './components/Report.jsx';
 import { GuidedLog, ListLog, Scale, SessionSummary } from './components/WorkoutLog.jsx';
@@ -85,7 +86,7 @@ function ReadingGuide() {
   const terms = [
     ['Тренувальний блок', 'Послідовність тижнів програми: від входження в навантаження до важчих фаз і розвантаження. У спортивній термінології це мезоцикл, а не річний макроцикл.'],
     ['3 × 8–12', 'Три робочі підходи по 8–12 повторів. Розминочні та підвідні підходи сюди не входять.'],
-    ['RIR 2', 'Зупини підхід, коли відчуваєш, що зміг би виконати ще приблизно два чисті повтори. RIR 0 — повторів у запасі немає.'],
+    ['Запас 2 (RIR 2)', 'RIR (Reps In Reserve, повтори в запасі). Зупини підхід, коли відчуваєш, що зміг би виконати ще приблизно два чисті повтори. Запас 0 — повторів у запасі немає.'],
     ['Темп 3-0-2', 'Три секунди опускання, без паузи, дві секунди підйому. X означає швидкий контрольований підйом.'],
     ['База та ізоляція', 'Базова вправа навантажує кілька суглобів і груп; ізоляційна переважно спрямована на одну групу.'],
     ['Тижневий обсяг', 'Кількість робочих підходів на м’язову групу за тиждень. Висота стовпчика показує відносний обсяг, а не вагу.'],
@@ -99,7 +100,7 @@ function ReadingGuide() {
       <summary>
         <span className="tk-reading-heading">
           <strong>Як читати програму</strong>
-          <small>RIR, темп, підходи, делоад та інші позначення</small>
+          <small>Запас повторів, темп, підходи, делоад та інші позначення</small>
         </span>
         <span className="tk-reading-arrow" aria-hidden="true">⌄</span>
       </summary>
@@ -205,7 +206,7 @@ function ExRow({ item, unavailable, personal, idx, week, plan, heavy, tech, onSw
             <CoachTextField label={item.ex.u === 'time' ? 'Тривалість у секундах' : 'Повтори'} placeholder={repsFor(item, p.goal, week, heavy, plan)} value={item.coach?.reps}
               pattern={String.raw`\d{1,3}(?:(?:–|-)\d{1,3}|\s*с)?`} hint="Наприклад 8-12 або 30 с" onCommit={(value) => onCoachEdit('reps', value)} />
             {item.ex.u !== 'time' && <>
-            <label>RIR<input type="number" min="0" max="10" placeholder={String(rirFor(item, week, plan))} value={item.coach?.rir ?? ''} onChange={(e) => onCoachEdit('rir', e.target.value)} /></label>
+            <label>Запас повторів<input type="number" min="0" max="10" placeholder={String(rirFor(item, week, plan))} value={item.coach?.rir ?? ''} onChange={(e) => onCoachEdit('rir', e.target.value)} /></label>
             <CoachTextField label="Темп" placeholder={tempo} value={item.coach?.tempo}
               pattern="[0-9Xx—]-[0-9Xx—]-[0-9Xx—]" hint="Наприклад 2-1-X" onCommit={(value) => onCoachEdit('tempo', value)} />
             </>}
@@ -228,13 +229,13 @@ function ExRow({ item, unavailable, personal, idx, week, plan, heavy, tech, onSw
                 <input className="tk-wnum" aria-label="Повтори з орієнтирною вагою" type="number" step="1" min="1" max="30" placeholder="повтори"
                   value={anchor.reps || ''} onChange={(e) => onAnchor(item.ex.id, 'reps', e.target.value)} />
                 </label>
-                <label className="tk-logfield">RIR
-                <input className="tk-wnum" aria-label="RIR орієнтирного підходу" type="number" step="1" min="0" max="10" placeholder="RIR"
+                <label className="tk-logfield">Запас
+                <input className="tk-wnum" aria-label="Запас повторів орієнтирного підходу" type="number" step="1" min="0" max="10" placeholder="запас"
                   value={anchor.rir ?? ''} onChange={(e) => onAnchor(item.ex.id, 'rir', e.target.value)} />
                 </label>
                 {e1rm && <span style={{ fontSize: 11, color: 'var(--steel)' }}>орієнтовний 1ПМ ≈ {roundDisplay(e1rm)} кг · {e1rmQuality.label} · планова вага залежить від цілі й тижня</span>}
-                {e1rmQuality && !e1rmQuality.eligible && <span style={{ fontSize: 11, color: 'var(--hot)' }}>Цей підхід не є якірним для e1RM: автоматичний розрахунок не використовує понад 15 повторів або RIR понад 5.</span>}
-                {rawAnchor && typeof rawAnchor !== 'object' && <span style={{ fontSize: 11, color: 'var(--hot)' }}>старий орієнтир: підтвердь повтори або RIR, щоб перейти на розрахунок від орієнтовного 1ПМ</span>}
+                {e1rmQuality && !e1rmQuality.eligible && <span style={{ fontSize: 11, color: 'var(--hot)' }}>Цей підхід не є якірним для e1RM: автоматичний розрахунок не використовує понад 15 повторів або запас понад 5.</span>}
+                {rawAnchor && typeof rawAnchor !== 'object' && <span style={{ fontSize: 11, color: 'var(--hot)' }}>старий орієнтир: підтвердь повтори або запас, щоб перейти на розрахунок від орієнтовного 1ПМ</span>}
                 </div>
               </details>
             )}
@@ -323,7 +324,7 @@ function CoachTools({ days, revisions, onSaveRevision, onRestoreRevision, curren
           <label>Тип<select value={draft.type} onChange={(e) => change('type', e.target.value)}><option value="comp">базова</option><option value="iso">ізоляція</option></select></label>
           <label>Підходи<input type="number" min="1" max="12" value={draft.sets} onChange={(e) => change('sets', e.target.value)} /></label>
           <label>Повтори<input type="text" maxLength="12" value={draft.reps} onChange={(e) => change('reps', e.target.value)} /></label>
-          <label>RIR<input type="number" min="0" max="10" value={draft.rir} onChange={(e) => change('rir', e.target.value)} /></label>
+          <label>Запас повторів<input type="number" min="0" max="10" value={draft.rir} onChange={(e) => change('rir', e.target.value)} /></label>
           <button type="button" className="tk-mini" disabled={!draft.name.trim()} onClick={() => { onAddCustom(draft); change('name', ''); }}>Додати до програми</button>
         </div>
 
@@ -1170,14 +1171,15 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
             ))}
           </div>
           <div className="tk-wkmeta">
-            <span className="tk-rir">RIR {week.rb}<small>база</small></span>
-            <span className="tk-rir">RIR {week.ri}<small>ізоляція</small></span>
+            <span className="tk-rir">Запас {week.rb}<small>базові вправи</small></span>
+            <span className="tk-rir">Запас {week.ri}<small>ізоляція</small></span>
             <span style={{ fontSize: 13, color: 'var(--steel)' }}>
               Тиждень {wk + 1} з {weeks.length} — {week.tag} · темп {week.tempo}
               {week.mult !== 1 && ' · обсяг ' + (week.mult < 1 ? '−' : '+') + Math.round(Math.abs(week.mult - 1) * 100) + ' %'}
             </span>
           </div>
           <p className="tk-p" style={{ marginBottom: 0 }}>{week.note}</p>
+          <ReserveHelp />
         </div>
 
         <div className="tk-card tk-card-dense tk-current-workout">
@@ -1217,7 +1219,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
         <ReadingGuide />
         <details className="tw-fold"><summary>Правила програми<small>запас, темп, застій, прогрес</small></summary>
         <div>
-          <div className="tk-rule"><b>RIR як практичний орієнтир</b>Базові рухи — {week.rb}, ізоляція — {week.ri}. Це шаблон керування втомою, а не доведена єдина оптимальна дистанція до відмови; техніка й відновлення мають вищий пріоритет.</div>
+          <div className="tk-rule"><b>Запас як практичний орієнтир</b>Базові рухи — {week.rb}, ізоляція — {week.ri}. Це шаблон керування втомою, а не доведена єдина оптимальна дистанція до відмови; техніка й відновлення мають вищий пріоритет.</div>
           <div className="tk-rule"><b>Одна змінна за раз</b>Шаблон змінює обсяг або близькість до відмови окремо, щоб легше оцінювати реакцію. Це практичне правило контролю, а не обов’язкова умова прогресу.</div>
           <div className="tk-rule"><b>Ціль — {GOAL_LABEL[profile.goal]}</b>{GOAL_GUIDANCE[profile.goal]}</div>
           <div className="tk-rule"><b>Темп</b>Опускання, пауза й підйом у секундах. X означає намір підняти вагу швидко без ривка. Головне - зберігати контроль руху.</div>

@@ -94,3 +94,6 @@ export {
   WEEKDAYS, SLOW_RECOVERY, LIMIT_LABEL, LEVEL_LABEL, GOAL_LABEL, DAY_NAME, SPLIT_NOTE,
   PROGRAM_STYLE_LABEL, PROGRAM_STYLE_NOTE, programStyleNote,
 };
+
+// Повна назва для першої появи на екрані й у файлах; далі всюди коротко «запас».
+export const RESERVE_FULL = 'Запас, або RIR (Reps In Reserve, повтори в запасі),';

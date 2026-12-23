@@ -102,6 +102,21 @@ test('записує підходи по одній вправі натиска�
   await expect(page.getByRole('button', { name: new RegExp(`Продовжити, ${planned} з `) })).toBeVisible();
 });
 
+test('пояснює запас повторів одним дотиком і не заважає записати підхід', async ({ page }) => {
+  await createProgram(page);
+  await page.getByRole('button', { name: 'Почати тренування' }).click();
+  const term = page.getByRole('button', { name: 'Запас: що це' });
+  await term.click();
+  await expect(page.locator('.tw-reserve-panel')).toContainText('Reps In Reserve, повтори в запасі');
+  await term.click();
+  await expect(page.locator('.tw-reserve-panel')).toHaveCount(0);
+  await page.locator('.tw-reserve-help summary').click();
+  await expect(page.locator('.tw-reserve-help')).toContainText('Запас 0:');
+  await page.getByRole('textbox', { name: /^Вага, / }).fill('20');
+  await page.getByRole('button', { name: 'Запас 2, записати підхід' }).click();
+  await expect(page.getByRole('button', { name: 'Виправити підхід 1' })).toContainText('запас 2');
+});
+
 test('прив’язує корекцію до фактично розпочатої сесії та скасовує з джерелом', async ({ page }) => {
   await createProgram(page);
   await pick(page, 'Готовність до сесії', '2');

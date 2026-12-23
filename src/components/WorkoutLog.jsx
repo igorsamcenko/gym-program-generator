@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ExerciseStage } from './ExerciseStage.jsx';
 import { Technique } from './Technique.jsx';
+import ReserveHelp, { ReserveText } from './ReserveHelp.jsx';
 import { isLoadable, progressionSuggestion, restFor, restSec, rirFor, setsFor, tempoFor } from '../engine.js';
 import { uniLabel } from '../data/labels.js';
 import { fillFromPlan, isLogged, loggedCount, parseNumber, showNumber, suggestSet, writeSet } from '../sessionFlow.js';
@@ -56,7 +57,7 @@ function SetEditor({ row, index, start, editing, onSave, onCancel, onClear }) {
     </div>
     {row.timed
       ? <button type="button" className="tk-cta" onClick={() => save(null)}>Записати підхід</button>
-      : <div className="tw-reserve" role="group" aria-label="Повтори в запасі"><b>Скільки ще міг би зробити?</b>
+      : <div className="tw-reserve" role="group" aria-label="Повтори в запасі"><ReserveHelp label="Скільки ще міг би зробити?" />
         <div>{[0, 1, 2, 3, 4, 5].map((value) => <button type="button" key={value} aria-pressed={editing && start.rir === value}
           aria-label={`Запас ${value}${value === 5 ? ' або більше' : ''}, записати підхід`} onClick={() => save(value)}>{value}{value === 5 ? '+' : ''}</button>)}</div>
         <small>Натиснеш число, і підхід записано. Щоб виправити, торкнись його рядка.</small></div>}
@@ -92,6 +93,7 @@ export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, 
   const [at, setAt] = useState(start);
   const [edit, setEdit] = useState(null);
   const [technique, setTechnique] = useState(false);
+  const [reserve, setReserve] = useState(false);
   const active = useRef(null), head = useRef(null);
   const row = rows[at], { item, heavy } = row;
   const log = logs[row.id] || {}, sets = log.sets || [];
@@ -102,7 +104,7 @@ export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, 
   const hint = progressionSuggestion(log, item, week, plan, heavy);
   const finished = open < 0;
   const go = (index) => {
-    setEdit(null); setTechnique(false);
+    setEdit(null); setTechnique(false); setReserve(false);
     if (index >= rows.length) { onFinishStep(); return; }
     setAt(index);
     requestAnimationFrame(() => { window.scrollTo(0, 0); head.current?.focus({ preventScroll: true }); });
@@ -127,10 +129,11 @@ export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, 
       <h2 ref={head} tabIndex={-1}>{item.ex.n}</h2>
       <dl><div><dt>підходи</dt><dd>{row.sets}</dd></div>
         <div><dt>{row.timed ? 'тривалість' : 'повтори'}</dt><dd className="is-reps">{row.range}</dd></div>
-        {!row.timed && <div><dt>запас</dt><dd className="is-rir">{rirFor(item, week, plan)}</dd></div>}
+        {!row.timed && <div><dt><button type="button" className="tw-term" aria-expanded={reserve} aria-label="Запас: що це" onClick={() => setReserve(!reserve)}>запас<span className="tk-help-icon" aria-hidden="true" /></button></dt><dd className="is-rir">{rirFor(item, week, plan)}</dd></div>}
         <div><dt>пауза</dt><dd>{restFor(item, plan, heavy)}</dd></div></dl>
       <p>{[row.timed ? '' : 'Темп ' + tempoFor(item, week, heavy), uniLabel(item.ex), heavy ? 'важкий блок' : ''].filter(Boolean).join(' · ')}</p>
     </ExerciseStage>
+    {reserve && !row.timed && <div className="tw-reserve-panel" role="note"><ReserveText /></div>}
     <PreviousSets previous={last} item={item} />
     <button type="button" className="tk-mini tk-ex-action" aria-expanded={technique} onClick={() => setTechnique(!technique)}>{technique ? 'Згорнути техніку' : 'Техніка'}</button>
     {technique && <Technique ex={item.ex} />}
@@ -195,6 +198,7 @@ export function ListLog({ rows, logs, previous, plan, week, onLog }) {
   const done = rows.filter((row) => logs[row.id]?.done).length;
   return <>
     <p className="tk-p">Кнопка «Підставити вагу й повтори» бере числа з плану й минулого разу. Запас упиши сам: від нього залежить порада щодо ваги.</p>
+    <ReserveHelp />
     <div className="tk-journal-progress"><span><b>{done}/{rows.length}</b> вправ виконано</span><span>Зберігається саме</span></div>
     {rows.map((row, index) => <ListExercise key={row.id} row={row} index={index} log={logs[row.id] || {}} previous={previous.get(row.id)} plan={plan} week={week} onLog={(field, value) => onLog(row.id, field, value)} />)}
   </>;

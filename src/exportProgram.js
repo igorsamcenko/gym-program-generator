@@ -1,17 +1,19 @@
 // Експорт програми: книга Excel і текст для копіювання. Чиста логіка без стану React.
-import { REGION, MUSCLE, UNI_SIDE, uniLabel, WEEKDAYS, LEVEL_LABEL, GOAL_LABEL } from './data/labels.js';
+import { RESERVE_FULL, REGION, MUSCLE, UNI_SIDE, uniLabel, WEEKDAYS, LEVEL_LABEL, GOAL_LABEL } from './data/labels.js';
 import { isHeavy, loadFor, setsFor, repsFor, rirFor, weeklyVolume, frequency, targetFor } from './engine.js';
+
+const RESERVE_NOTE = `${RESERVE_FULL} показує, скільки ще чистих повторів вийшло б після останнього. Запас 2: зупинись, коли лишилося ще 2 повтори. Запас 0: більше жодного.`;
 
 export function programTextLines({ view, profile }) {
   const weeks = view.weeks;
-  const out = [`Тренувальний блок ${weeks.length} тижнів · ${LEVEL_LABEL[profile.level]} · ${profile.age} р. · ${GOAL_LABEL[profile.goal]} · ${profile.days} дн/тиж`];
+  const out = [`Тренувальний блок ${weeks.length} тижнів · ${LEVEL_LABEL[profile.level]} · ${profile.age} р. · ${GOAL_LABEL[profile.goal]} · ${profile.days} дн/тиж`, RESERVE_NOTE];
   weeks.forEach((w, wi) => {
-    out.push('', `ТИЖДЕНЬ ${wi + 1} — ${w.tag} · RIR база ${w.rb} / ізоляція ${w.ri} · темп ${w.tempo}`);
+    out.push('', `ТИЖДЕНЬ ${wi + 1} — ${w.tag} · запас: базові вправи ${w.rb}, ізоляція ${w.ri} · темп ${w.tempo}`);
     view.days.forEach((d, di) => {
       out.push(`  ${d.name}`);
       d.items.forEach((it, i) => {
         const h = isHeavy(di, i, w, view);
-        out.push(`   ${i + 1}. ${it.ex.n} — ${setsFor(it, w, view, h)} × ${repsFor(it, profile.goal, w, h, view)}${uniLabel(it.ex) ? ' ' + uniLabel(it.ex) : ''}${it.ex.u === 'time' ? '' : ' · RIR ' + rirFor(it, w, view)}${h ? ' · ВАЖКИЙ БЛОК' : ''}`);
+        out.push(`   ${i + 1}. ${it.ex.n} — ${setsFor(it, w, view, h)} × ${repsFor(it, profile.goal, w, h, view)}${uniLabel(it.ex) ? ' ' + uniLabel(it.ex) : ''}${it.ex.u === 'time' ? '' : ' · запас ' + rirFor(it, w, view)}${h ? ' · ВАЖКИЙ БЛОК' : ''}`);
       });
     });
   });
@@ -36,7 +38,7 @@ export async function downloadProgramXlsx({ view, profile, anchors }) {
     return ws;
   };
 
-  const per = [['Тиждень', 'Фаза', 'Обсяг', 'RIR база', 'RIR ізоляція', 'Темп', '% від робочої', 'Інструкція']];
+  const per = [['Тиждень', 'Фаза', 'Обсяг', 'Запас, база', 'Запас, ізоляція', 'Темп', '% від робочої', 'Інструкція']];
   weeks.forEach((w, i) => per.push([i + 1, w.tag, Math.round(w.mult * 100) + ' %', w.rb, w.ri, w.tempo, Math.round(w.load * 100) + ' %', w.note]));
   addSheet('Періодизація', per);
 
@@ -47,7 +49,7 @@ export async function downloadProgramXlsx({ view, profile, anchors }) {
         ...weeks.map((w) => {
           const h = isHeavy(di, i, w, view);
           const kg = loadFor(it, w, h, anchors, view);
-          return setsFor(it, w, view, h) + '×' + repsFor(it, profile.goal, w, h, view) + (it.ex.u === 'time' ? '' : ' RIR' + rirFor(it, w, view)) + (kg ? ' · ' + kg + (it.ex.eq === 'dumbbell' ? 'кг/гантель' : 'кг') : '');
+          return setsFor(it, w, view, h) + '×' + repsFor(it, profile.goal, w, h, view) + (it.ex.u === 'time' ? '' : ' запас ' + rirFor(it, w, view)) + (kg ? ' · ' + kg + (it.ex.eq === 'dumbbell' ? 'кг/гантель' : 'кг') : '');
         })]);
     });
     const nm = ((di + 1) + '. ' + (profile.weekdays.length === profile.days ? WEEKDAYS[profile.weekdays[di]] + ' ' : '') + d.name);
@@ -59,6 +61,7 @@ export async function downloadProgramXlsx({ view, profile, anchors }) {
   const vv = weeklyVolume(view, peak).byMuscle, fr = frequency(view);
   Object.keys(MUSCLE).forEach((k) => vol.push([MUSCLE[k], Math.round(vv[k] || 0), targetFor(profile.level, k, view.flags.teen, profile.sex, profile.goal)[1], fr[k] || 0]));
   addSheet('Обсяг', vol);
+  addSheet('Пояснення', [['Що таке запас повторів'], [RESERVE_NOTE]]);
 
   const buf = await wb.xlsx.writeBuffer();
   const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });

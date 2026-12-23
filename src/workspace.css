@@ -209,3 +209,14 @@ body{margin:0}
 @media(max-width:400px){.tk .tw-guided>.tw-foot{margin-inline:-8px;padding-inline:8px}}
 @media(max-width:350px){.tw-set{gap:8px;padding-inline:10px}.tw-set .tw-values{font-size:16px;gap:6px}.tw-set .tw-rir{font-size:13px;padding:4px 6px}}
 .tw-guided .tw-stage img{aspect-ratio:26/9}
+
+/* пояснення запасу повторів */
+.tw-term{font:inherit;color:inherit;background:none;border:0;padding:12px 10px 12px 0;margin:-12px 0;min-height:44px;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.tw-reserve-panel{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--rs);border-radius:14px;padding:12px 14px;margin-top:12px}
+.tw-reserve-text{font-size:15px;line-height:1.45;color:var(--ink)}
+.tk .tw-reserve-text p{margin:0}
+.tk .tw-reserve-text ul{margin:8px 0;padding:0;list-style:none;display:grid;gap:6px}
+.tk .tw-reserve-help{margin:0}
+.tk .tw-reserve-help summary{min-height:44px}
+.tw-active .tk-help-label{font-size:16px;font-weight:700}
+.tk .tw-reserve-help .tk-help-body{border-left-color:var(--rs)}

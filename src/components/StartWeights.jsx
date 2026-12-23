@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import ReserveHelp from './ReserveHelp.jsx';
 import { showNumber, parseNumber, startWeightItems } from '../sessionFlow.js';
 
 // Усі стартові ваги одним списком. Крок можна пропустити.
@@ -13,6 +14,7 @@ export default function StartWeights({ view, anchors, onAnchor, onClose }) {
   return <section className="tk-card" aria-labelledby="weights-title">
     <h2 className="tk-h" id="weights-title">Стартові ваги</h2>
     <p className="tk-p">Упиши знайомий підхід без болю: вагу, повтори й скільки повторів ще лишалось. Невідоме лиши порожнім: вага визначиться на першому тренуванні.</p>
+    <ReserveHelp />
     <ul className="tw-weights">{items.map(({ ex }) => <li key={ex.id}>
       <b>{ex.n}</b>
       <div>
