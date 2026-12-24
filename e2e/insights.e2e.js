@@ -100,3 +100,20 @@ test('анатомічна карта відкриває окремі ділян
   await expect(map.locator('.gm-zone-selected[data-region="chest_mid"]')).toHaveCount(2);
   expect(await overflow(page)).toBe(0);
 });
+
+test('градієнт карти прив’язаний до поточного тижня та значень кожної групи', async ({ page }) => {
+  await openTab(page, 'М’язи');
+  const map = page.getByRole('region', { name: 'Карта навантаження' });
+  const button = map.getByRole('button', { name: /^Груди ·/ });
+  const color = await button.locator('i').evaluate(el => el.style.getPropertyValue('--band'));
+  expect(color).toMatch(/^#[0-9a-f]{6}$/);
+  expect(await map.locator('[data-muscle="chest"]').first().evaluate(el => el.style.getPropertyValue('--band'))).toBe(color);
+  await button.click();
+  await expect(map.locator('.gm-detail')).toContainText('Орієнтир тижня');
+  await expect(map.locator('.gm-detail')).toContainText('Орієнтир найважчого тижня');
+  await expect(button.locator('small')).toHaveText(/^\d+%$/);
+  const colors = await map.locator('.gm-keys i').evaluateAll(nodes => nodes.map(node => node.style.getPropertyValue('--band')));
+  expect(new Set(colors).size).toBeGreaterThan(2);
+  expect(await map.locator('.gm-figure-labels').evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThan(100);
+  expect(await overflow(page)).toBe(0);
+});

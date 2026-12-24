@@ -28,6 +28,7 @@ import HealthPlanPanel from './components/HealthPlanPanel.jsx';
 import ProgressDashboard from './components/ProgressDashboard.jsx';
 import { healthWeekKey } from './healthPlan.ts';
 import { completedSetCount, sanitizeHistory } from './journalAnalytics.ts';
+import { weekVolumeGuide } from './muscleMapScale.js';
 import { applyCoachEdits, prescriptionKey, sanitizeCoachEdits } from './coachTools.ts';
 import { lowReadiness, reducedSession, trainingAdaptation } from './trainingAdaptation.ts';
 import { CSS } from './styles.js';
@@ -281,7 +282,8 @@ function VolumePanel({ plan, week }) {
       <details className="gm-table"><summary>Детальний розподіл за м’язами</summary>
       <div className="tk-vol">
         {Object.keys(MUSCLE).map((k) => {
-          const [lo, hi] = targetFor(plan.profile.level, k, plan.flags.teen, plan.profile.sex, plan.profile.goal);
+          const peakLimits = targetFor(plan.profile.level, k, plan.flags.teen, plan.profile.sex, plan.profile.goal);
+          const [lo, hi] = weekVolumeGuide(peakLimits, week, plan.weeks);
           const v = roundDisplay(byMuscle[k] || 0);
           const fr = freq[k] || 0;
           const cls = v < lo ? 'low' : v > hi ? 'over' : '';
@@ -290,7 +292,7 @@ function VolumePanel({ plan, week }) {
             <div className="tk-volrow" key={k}>
               <span>{MUSCLE[k]}</span>
               <span className="tk-track"><span className={'tk-fill ' + cls} style={{ width: Math.min(100, (v / (hi * 1.25)) * 100) + '%' }} /></span>
-              <span className="tk-volnum"><b>{direct[k] || 0} {plural(direct[k] || 0, 'прямий', 'прямі', 'прямих')} · {v.toLocaleString("uk-UA")} разом</b><small>Орієнтир у найважчий тиждень {lo}–{hi}</small></span>
+              <span className="tk-volnum"><b>{direct[k] || 0} {plural(direct[k] || 0, 'прямий', 'прямі', 'прямих')} · {v.toLocaleString("uk-UA")} разом</b><small>Орієнтир тижня {lo.toLocaleString("uk-UA")}–{hi.toLocaleString("uk-UA")} · пік {peakLimits.join("–")}</small></span>
               {direct[k] > 0 && fr < 2 && <span className="tk-split" style={{ color: 'var(--hot)' }}>{fr === 1 ? 'Ця група працює лише раз на тиждень' : 'Ця група працює рідше, ніж двічі на тиждень'}. Перевір, чи вдається якісно зробити всі підходи: якщо додати другий день, їх буде зручніше розподілити.</span>}
               {parts.length > 0 && <span className="tk-split">{parts.map(([rg, n]) => (REGION[rg].split(' · ')[1] || REGION[rg]) + ' ' + n).join(' · ')}</span>}
             </div>

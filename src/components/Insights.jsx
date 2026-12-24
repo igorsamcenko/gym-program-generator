@@ -3,6 +3,7 @@ import { GOAL_LABEL, LEVEL_LABEL, MUSCLE, PLACE_LABEL, REGION, WEEKDAYS } from '
 import { isHeavy, setsFor, targetFor, weeklyVolume } from '../engine.js';
 import './insights.css';
 import Figures, { anatomicalRegions } from './AnatomicalFigures.jsx';
+import { mapLoad, weekVolumeGuide } from '../muscleMapScale.js';
 
 const format = n => n.toLocaleString('uk-UA', { maximumFractionDigits: 1 });
 const legend = ['Без навантаження', 'Низьке', 'Помірне', 'Високе', 'Дуже високе'];
@@ -29,12 +30,10 @@ export function MuscleMap({ plan, week, direct, byMuscle, byRegion = {} }) {
     }
   };
   const { level, sex, goal } = plan.profile;
-  const limits = key => targetFor(level, key, plan.flags.teen, sex, goal);
-  const band = key => {
-    const [lo, hi] = limits(key);
-    const n = Math.round((byMuscle[key] || 0) * 10) / 10;
-    return !n ? 0 : n < lo ? 1 : n <= hi ? 2 : n <= hi * 1.25 ? 3 : 4;
-  };
+  const peakLimits = key => targetFor(level, key, plan.flags.teen, sex, goal);
+  const limits = key => weekVolumeGuide(peakLimits(key), week, plan.weeks);
+  const load = key => mapLoad(byMuscle[key], limits(key));
+  const band = key => load(key).band;
   const items = plan.days.flatMap((day, d) => day.items.flatMap((item, i) => {
     const main = item.ex.m === selected;
     if (selectedRegion ? !(main && item.ex.rg === selectedRegion) : !main && !item.ex.s?.includes(selected)) return [];
@@ -43,24 +42,25 @@ export function MuscleMap({ plan, week, direct, byMuscle, byRegion = {} }) {
   }));
   return <section className="gm" aria-label="Карта навантаження">
     <h2 id="muscle-map" tabIndex={-1} className="tk-h">Карта навантаження</h2>
-    <p>Обери м’яз на карті або в списку. Колір показує плановий тижневий обсяг усієї групи, а не виконані підходи чи сьогоднішнє полегшення. Орієнтир — найважчий тиждень. {week.deload ? 'На розвантаженні менший обсяг запланований.' : ''}</p>
+    <p>Колір і % показують плановий обсяг відносно нижньої межі орієнтира цього тижня. Орієнтир приблизний і залежить від фази циклу. Натисни на м’яз. {week.deload ? 'На розвантаженні менший обсяг запланований.' : ''}</p>
     <div className="gm-legend">{legend.map((text, i) => <span key={text}><i className={'gm-' + i}/>{text}</span>)}</div>
     <div className="gm-layout">
-      <Figures band={band} selected={selected} selectedRegion={selectedRegion} choose={choose} />
-      <div className="gm-keys">{Object.keys(MUSCLE).map(k => <button key={k} type="button" aria-label={MUSCLE[k] + ' · ' + format(byMuscle[k] || 0) + ' · ' + legend[band(k)]} aria-pressed={selected === k} onClick={() => choose(k)}>
-        <i className={'gm-' + band(k)} />{MUSCLE[k]}<b>{format(byMuscle[k] || 0)}</b></button>)}</div>
+      <Figures band={band} color={key => load(key).color} selected={selected} selectedRegion={selectedRegion} choose={choose} />
+      <div className="gm-keys">{Object.keys(MUSCLE).map(k => <button key={k} type="button" aria-label={MUSCLE[k] + ' · ' + format(byMuscle[k] || 0) + ' · ' + legend[band(k)] + ' · ' + load(k).percent + '% від нижньої межі'} aria-pressed={selected === k} onClick={() => choose(k)}>
+        <i className={'gm-' + band(k)} style={{ '--band': load(k).color }} />{MUSCLE[k]}<b>{format(byMuscle[k] || 0)}<small>{load(k).percent}%</small></b></button>)}</div>
     </div>
     <div id="muscle-detail" className="gm-detail" aria-live="polite">
       <b>{selectedRegion ? REGION[selectedRegion] : MUSCLE[selected]} · {legend[band(selected)]}{selectedRegion ? " (група)" : ""}</b>
       {selectedRegion && <div>Планові прямі підходи для ділянки — {byRegion[selectedRegion] || 0}.</div>}
-      <div>{selectedRegion ? MUSCLE[selected] + ': ' : ''}Прямі підходи — {direct[selected] || 0}. Разом із часткою допоміжних — {format(byMuscle[selected] || 0)}. Орієнтир — {limits(selected).join('–')}.</div>
+      <div>{selectedRegion ? MUSCLE[selected] + ': ' : ''}Прямі підходи — {direct[selected] || 0}. Разом із часткою допоміжних — {format(byMuscle[selected] || 0)}. Орієнтир тижня — {limits(selected).map(format).join('–')}. <strong>{load(selected).percent}%</strong> від нижньої межі.</div>
+      <small>Орієнтир найважчого тижня: {peakLimits(selected).join('–')}.</small>
       {anatomicalRegions[selected]?.length > 1 && <div className="gm-regions">
         <button type="button" aria-pressed={!selectedRegion} onClick={() => selectRegion(null)}>Уся група</button>
         {anatomicalRegions[selected].map(region => <button key={region} type="button" aria-pressed={selectedRegion === region} onClick={() => selectRegion(region)}>
           {REGION[region]} · {byRegion[region] || 0}
         </button>)}
       </div>}
-      <small>Окремі ділянки показують прямі підходи за класифікацією вправ; поверхнева карта умовна. Помірне — у межах орієнтира. Дуже високе — понад 125 % верхньої межі.</small>
+      <small>Карта не враховує полегшення окремого заняття та виконані підходи. Окремі ділянки показують прямі підходи за класифікацією вправ. Помірне — у межах орієнтира. Дуже високе — понад 125 % верхньої межі.</small>
       {items.length ? <ul>{items}</ul> : <p>{selectedRegion ? "Для цієї ділянки немає окремо класифікованих прямих підходів." : "На цьому тижні немає вправ для цієї групи."}</p>}
     </div>
   </section>;

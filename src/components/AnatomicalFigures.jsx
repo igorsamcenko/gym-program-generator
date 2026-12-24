@@ -12,7 +12,6 @@ const front = [
   ['biceps', 'bi', 'M313 270 Q281 278 260 308 Q240 342 244 373 Q251 387 263 383 Q291 365 305 327 Q314 294 313 270 Z'],
   ['core', 'core', 'M429 298 Q408 292 382 308 Q370 333 376 359 Q363 382 379 405 L388 441 L401 499 Q414 502 428 501 Z M373 310 Q337 310 323 338 Q336 381 333 417 L332 482 L383 494 Q366 437 365 410 Q354 380 373 310 Z'],
   ['quads', 'quad', 'M319 547 Q345 550 364 561 Q388 574 425 581 Q417 631 402 672 Q395 716 375 745 Q358 756 344 740 Q326 718 312 675 Q294 644 296 605 Q300 566 319 547 Z'],
-  ['calves', 'calf_gastro', 'M300 806 Q279 842 283 885 Q290 922 310 953 Q326 945 337 902 L354 865 Q358 839 344 818 Q333 842 319 843 Z'],
 ];
 const rear = [
   ['back', 'back_thick', 'M1019 116 Q1004 145 977 161 L933 190 Q960 191 979 213 Q1002 242 1019 284 Z M934 231 Q925 247 918 268 Q934 297 970 295 L997 314 Q991 273 977 238 Z'],
@@ -42,7 +41,7 @@ export const anatomicalRegions = {
 
 const visibleRegions = new Set([...front, ...rear].map(([, region]) => region));
 
-export default function AnatomicalFigures({ band, selected, selectedRegion, choose }) {
+export default function AnatomicalFigures({ band, color, selected, selectedRegion, choose }) {
   return <span className="gm-figures gm-anatomy" aria-hidden="true">
     <svg viewBox="96 0 1256 1086" preserveAspectRatio="xMidYMid meet">
       <image href={anatomy} width="1448" height="1086" />
@@ -53,7 +52,7 @@ export default function AnatomicalFigures({ band, selected, selectedRegion, choo
             const focused = group === selected && (!selectedRegion || !visibleRegions.has(selectedRegion) || region === selectedRegion);
             return <path key={region} data-muscle={group} data-region={region}
               className={'gm-zone gm-' + band(group) + (focused ? ' gm-zone-selected' : '')}
-              d={path} onClick={choose ? () => choose(group, region) : undefined}>
+              d={path} style={color ? { '--band': color(group) } : undefined} onClick={choose ? () => choose(group, region) : undefined}>
               <title>{REGION[region] || MUSCLE[group]}</title>
             </path>;
           })}

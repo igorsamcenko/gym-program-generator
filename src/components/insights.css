@@ -65,3 +65,12 @@
 .gm-preview .gm-anatomy{flex:0 0 clamp(86px,26vw,112px);padding:4px;border-radius:9px}
 .gm-preview .gm-anatomy svg{height:auto;max-height:110px}
 @media(max-width:740px){.gm-layout{grid-template-columns:1fr}.gm-anatomy svg{height:auto;max-height:420px}.gm-layout .gm-anatomy{width:100%}}
+
+.gm-figure-labels{width:100%}
+.gm-keys b{display:grid;justify-items:end;flex-shrink:0;line-height:1.2;font-variant-numeric:tabular-nums}
+.gm-keys b small{margin-top:3px;font-size:11px;font-weight:500;color:var(--steel)}
+.gm-legend span i.gm-1{background:linear-gradient(90deg,#60778f,#8ac6ae)}
+.gm-legend span i.gm-2{background:linear-gradient(90deg,#8ac6ae,#70b84f)}
+.gm-legend span i.gm-3{background:linear-gradient(90deg,#eac14f,#f29b39)}
+.gm-legend span i.gm-4{background:linear-gradient(90deg,#f29b39,#e34c40)}
+.gm-legend span i{flex-basis:20px;border-radius:4px}
