@@ -17,7 +17,31 @@ const zones = {
   calves: 'M30 199 L43 198 Q47 218 35 236 Q26 214 30 199',
 };
 const outline = 'M50 35 L41 34 L40 39 L23 44 Q14 47 13 66 L7 93 L2 122 L1 137 L7 139 L12 124 L22 96 L27 76 L33 105 Q22 136 28 174 L30 194 Q25 209 32 233 L32 249 L25 257 L41 257 L43 234 L46 207 L45 192 L50 147 Z';
-const legend = ['Без прямої роботи', 'Нижче орієнтира', 'В орієнтирі', 'Вище орієнтира', 'Понад 125 % верхньої межі'];
+const legend = ['Без навантаження', 'Низьке', 'Помірне', 'Високе', 'Дуже високе'];
+
+function Figures({ band, selected, choose }) {
+  return <span className="gm-figures" aria-hidden="true">
+    {[['delts','chest','biceps','core','quads'],['delts','back','triceps','glutes','hams','calves']].map((groups, side) =>
+      <span key={side}><svg viewBox="0 0 100 264">
+        <ellipse cx="50" cy="20" rx="13" ry="17" fill="var(--line)" />
+        {[false,true].map(mirror => <g key={String(mirror)} transform={mirror ? 'translate(100 0) scale(-1 1)' : undefined}>
+          <path d={outline} fill="var(--line)" />
+          {groups.map(k => <path key={k} className={'gm-zone gm-' + band(k)} d={zones[k]} stroke={selected === k ? 'var(--ink)' : 'var(--card)'} strokeWidth={selected === k ? 2 : 0.6} onClick={choose ? () => choose(k) : undefined}><title>{MUSCLE[k]}</title></path>)}
+        </g>)}
+      </svg>{choose && (side ? 'Ззаду' : 'Спереду')}</span>)}
+  </span>;
+}
+
+export function MusclePreview({ items, onOpen }) {
+  const primary = new Set(items.map(item => item.ex.m));
+  return <button type="button" className="gm-preview" onClick={onOpen}>
+    <Figures band={key => primary.has(key) ? 'active' : 0} />
+    <span><strong>Основні м’язи дня</strong>
+      <span>{[...primary].map(key => MUSCLE[key]).join(' · ')}</span>
+      <b>Карта за тиждень →</b>
+    </span>
+  </button>;
+}
 
 export function MuscleMap({ plan, week, direct, byMuscle }) {
   const [selected, select] = useState('back');
@@ -32,7 +56,7 @@ export function MuscleMap({ plan, week, direct, byMuscle }) {
   const band = key => {
     const [lo, hi] = limits(key);
     const n = Math.round((byMuscle[key] || 0) * 10) / 10;
-    return !direct[key] ? 0 : n < lo ? 1 : n <= hi ? 2 : n <= hi * 1.25 ? 3 : 4;
+    return !n ? 0 : n < lo ? 1 : n <= hi ? 2 : n <= hi * 1.25 ? 3 : 4;
   };
   const items = plan.days.flatMap((day, d) => day.items.flatMap((item, i) => {
     const main = item.ex.m === selected;
@@ -41,26 +65,18 @@ export function MuscleMap({ plan, week, direct, byMuscle }) {
     return [<li key={d + '-' + i}>День {d + 1} · {item.ex.n} × {sets}{main ? '' : ' (допоміжно)'}</li>];
   }));
   return <section className="gm" aria-label="Карта навантаження">
-    <h2 id="muscle-map" tabIndex={-1} className="tk-h">Карта навантаження · тиждень {plan.weeks.indexOf(week) + 1}</h2>
-    <p>Обери м’яз на схемі або в списку. Кольори порівнюють план із орієнтиром найважчого тижня. {week.deload ? 'На розвантаженні менший обсяг запланований.' : 'У легші тижні обсяг може бути нижчим.'}</p>
+    <h2 id="muscle-map" tabIndex={-1} className="tk-h">Карта навантаження</h2>
+    <p>Обери м’яз на схемі або в списку. Орієнтир — обсяг для найважчого тижня. {week.deload ? 'На розвантаженні менший обсяг запланований.' : ''}</p>
+    <div className="gm-legend">{legend.map((text, i) => <span key={text}><i className={'gm-' + i}/>{text}</span>)}</div>
     <div className="gm-layout">
-      <div className="gm-figures" aria-hidden="true">
-        {[['delts','chest','biceps','core','quads'],['delts','back','triceps','glutes','hams','calves']].map((groups, side) =>
-          <div key={side}><svg viewBox="0 0 100 264">
-            <ellipse cx="50" cy="20" rx="13" ry="17" fill="var(--line)" />
-            {[false,true].map(mirror => <g key={String(mirror)} transform={mirror ? 'translate(100 0) scale(-1 1)' : undefined}>
-              <path d={outline} fill="var(--line)" />
-              {groups.map(k => <path key={k} className={'gm-zone gm-' + band(k)} d={zones[k]} stroke={selected === k ? 'var(--ink)' : 'var(--card)'} strokeWidth={selected === k ? 2 : 0.6} onClick={() => choose(k)}><title>{MUSCLE[k]}</title></path>)}
-            </g>)}
-          </svg>{side ? 'Ззаду' : 'Спереду'}</div>)}
-      </div>
-      <div className="gm-keys">{Object.keys(MUSCLE).map(k => <button key={k} type="button" aria-pressed={selected === k} onClick={() => choose(k)}>
+      <Figures band={band} selected={selected} choose={choose} />
+      <div className="gm-keys">{Object.keys(MUSCLE).map(k => <button key={k} type="button" aria-label={MUSCLE[k] + ' · ' + format(byMuscle[k] || 0) + ' · ' + legend[band(k)]} aria-pressed={selected === k} onClick={() => choose(k)}>
         <i className={'gm-' + band(k)} />{MUSCLE[k]}<b>{format(byMuscle[k] || 0)}</b></button>)}</div>
     </div>
-    <div className="gm-legend">{legend.map((text, i) => <span key={text}><i className={'gm-' + i}/>{text}</span>)}</div>
     <div id="muscle-detail" className="gm-detail" aria-live="polite">
       <b>{MUSCLE[selected]} · {legend[band(selected)]}</b>
       <div>Прямі підходи — {direct[selected] || 0}. Разом із часткою допоміжних — {format(byMuscle[selected] || 0)}. Орієнтир — {limits(selected).join('–')}.</div>
+      <small>Помірне — у межах орієнтира. Дуже високе — понад 125 % верхньої межі.</small>
       {items.length ? <ul>{items}</ul> : <p>На цьому тижні немає вправ для цієї групи.</p>}
     </div>
   </section>;

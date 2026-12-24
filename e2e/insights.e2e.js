@@ -9,6 +9,7 @@ test.beforeEach(async ({page}) => {
 test('карта, пояснення, таймер і підсумок', async ({page}, info) => {
   await openTab(page, 'Програма');
   await page.getByText('Чому саме така програма?').click();
+  await page.getByRole('button', { name: 'Карта навантаження' }).click();
   const map = page.getByRole('region', { name: 'Карта навантаження' });
   await map.getByRole('button', { name: /^Груди/ }).click();
   await expect(map.locator('.gm-detail')).toContainText('Груди');
@@ -52,4 +53,29 @@ test('захищена копія, блокування й повторне ві
   await page.getByLabel('Імпорт резервної копії').setInputFiles(path);
   await enter(page.getByRole('dialog'), false);
   await expect(page.getByText('Спершу дай відповіді на запитання про здоров’я')).toBeVisible();
+});
+
+test('мінікарта й вкладка м’язів на смартфонах', async ({ page }, info) => {
+  const nav = page.getByRole('navigation', { name: 'Розділи' });
+  const preview = page.getByRole('button', { name: /Основні м’язи дня/ });
+  await expect(preview.locator('.gm-active').first()).toBeAttached();
+  await preview.click();
+  await expect(nav.locator('[aria-current]')).toHaveText('М’язи');
+  await expect(page.locator('.gm-legend span')).toHaveCount(5);
+  await page.getByRole('button', { name: 'Наступний тиждень' }).click();
+  for (const width of [320, 360, 375, 390, 412, 430]) {
+    await page.setViewportSize({ width, height: 780 });
+    expect(await overflow(page)).toBe(0);
+    expect(await nav.locator('button').evaluateAll(nodes => nodes.every(node =>
+      node.scrollWidth <= node.clientWidth && node.offsetHeight >= 44 && node.offsetWidth >= 44
+    ))).toBe(true);
+    if (width === 320 || width === 390) await page.screenshot({ scale: 'css', path: info.outputPath('map-' + width + '.png') });
+  }
+  await openTab(page, 'Сьогодні');
+  await expect(page.locator('.tw-week')).toContainText('Тиждень 2');
+  await preview.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  expect((await preview.boundingBox()).height).toBeLessThan(200);
+  await preview.screenshot({ scale: 'css', path: info.outputPath('mini.png') });
+  await openTab(page, 'М’язи');
+  await expect(page.locator('#muscle-map')).toBeVisible();
 });

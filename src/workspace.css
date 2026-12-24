@@ -33,8 +33,8 @@
 .tw-bar-title b{font-size:18px;letter-spacing:-.02em}
 .tw-bar-title small{font-size:13px;color:var(--steel)}
 .tk .tw-tabbed{padding-bottom:104px}
-.tw-nav{position:fixed;z-index:10;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding:4px max(4px,calc((100% - 640px)/2)) calc(6px + env(safe-area-inset-bottom))}
-.tw-nav button{font:inherit;font-size:13px;font-weight:600;border:0;background:none;color:var(--steel);display:grid;justify-items:center;align-content:center;gap:2px;min-height:56px;border-radius:12px;cursor:pointer;padding:4px 0}
+.tw-nav{position:fixed;z-index:10;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding:4px max(4px,calc((100% - 640px)/2)) calc(6px + env(safe-area-inset-bottom))}
+.tw-nav button{font:inherit;font-size:clamp(11px,3.4vw,13px);min-width:0;overflow-wrap:anywhere;font-weight:600;border:0;background:none;color:var(--steel);display:grid;justify-items:center;align-content:center;gap:2px;min-height:56px;border-radius:12px;cursor:pointer;padding:4px 0}
 .tw-nav button[aria-current]{color:var(--link);background:var(--accent-a-soft)}
 .tk .tk-toast{bottom:auto;top:72px;border-radius:14px;font-size:15px}
 .tw-tabbed .tk-credit{justify-content:center}

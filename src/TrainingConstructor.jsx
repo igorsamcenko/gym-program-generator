@@ -1,6 +1,6 @@
 import { BackupTools, LockSettings, ScreenGuard, UnlockBackup } from './components/Protection.jsx';
 import { FILE_TYPE, protect, unprotect } from './protectedData.js';
-import { MuscleMap, PlanReasons, Recap } from './components/Insights.jsx';
+import { MuscleMap, MusclePreview, PlanReasons, Recap } from './components/Insights.jsx';
 import PlanReview, { reviewSummary } from './components/PlanReview.jsx';
 import SharePanel from './components/SharePanel.jsx';
 import UpdateBar from './components/UpdateBar.jsx';
@@ -408,6 +408,7 @@ const blankState = (personal = false) => ({ profile: START_PROFILE, built: false
 const TABS = [
   ['today', 'Сьогодні', 'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4'],
   ['program', 'Програма', 'M4 6h16M4 12h16M4 18h10'],
+  ['muscles', 'М’язи', 'M6 5l4-2a2 2 0 0 0 4 0l4 2 4 6-4 2-2-3v10H8V10l-2 3-4-2zM8 10q4 3 8 0M12 12v5'],
   ['progress', 'Прогрес', 'M4 20V11M10 20V5M16 20v-7M21 20H3'],
   ['profile', 'Профіль', 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6'],
 ];
@@ -1131,6 +1132,11 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     </div>
   );
 
+  const weekPicker = <div className="tw-week" role="group" aria-label="Тиждень програми">
+      <button type="button" className="tw-icon" aria-label="Попередній тиждень" disabled={wk === 0} onClick={() => setWk(wk - 1)}>‹</button>
+      <span><b>Тиждень {wk + 1} з {weeks.length}</b><small>{week.tag}</small></span>
+      <button type="button" className="tw-icon" aria-label="Наступний тиждень" disabled={wk >= weeks.length - 1} onClick={() => setWk(wk + 1)}>›</button>
+    </div>;
   const dayTabs = <div className="tk-days">
     {view.days.map((d, i) => (
       <button key={i} type="button" className="tk-day" aria-pressed={i === day} onClick={() => setDay(i)}>{journal[`session:${wk}:${i}`]?.done ? '✓ ' : ''}{dayLabelFor(i)}{d.name}</button>
@@ -1175,11 +1181,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
       <main className="tk-main tw-tabbed">
         {tab === 'today' && <>
           <h1 className="tw-title">Сьогодні</h1>
-          <div className="tw-week" role="group" aria-label="Тиждень програми">
-            <button type="button" className="tw-icon" aria-label="Попередній тиждень" disabled={wk === 0} onClick={() => setWk(wk - 1)}>‹</button>
-            <span><b>Тиждень {wk + 1} з {weeks.length}</b><small>{week.tag}</small></span>
-            <button type="button" className="tw-icon" aria-label="Наступний тиждень" disabled={wk >= weeks.length - 1} onClick={() => setWk(wk + 1)}>›</button>
-          </div>
+          {weekPicker}
           {dayTabs}
           {reviewReason && <div className="tw-warning"><b>{reviewNote}</b><div>{reviewReason}</div><button type="button" className="tk-mini" onClick={() => openTab('program')}>Переглянути перевірку програми</button></div>}
           {saved && <Recap saved={saved} history={sessionHistory} next={nextDay} minutes={sessionLog.minutes} />}
@@ -1219,6 +1221,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
               {saved && personal && <button type="button" className="tw-second" onClick={() => setReportId(saved.id)}>Надіслати результат тренеру</button>}
             </div>
           </section>}
+          {first && <MusclePreview items={view.days[day].items} onOpen={() => openTab('muscles')} />}
           {reportSession && <ReportPanel session={reportSession} onSend={sendReport} onClose={() => setReportId(null)} />}
           {dayAlerts}
           {first && <>
@@ -1230,6 +1233,12 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           </>}
           {profile.goal === 'health' && <details className="tw-fold"><summary>План здоров’я на тиждень<small>аеробна активність, баланс, рухливість</small></summary>
             <HealthPlanPanel showJournal profile={profile} weekIndex={wk} log={journal[healthWeekKey(wk)] || {}} onChange={(field, value) => updateLog(healthWeekKey(wk), field, value)} /></details>}
+        </>}
+
+        {tab === 'muscles' && <>
+          <h1 className="tw-title">М’язи</h1>
+          {weekPicker}
+          <VolumePanel plan={view} week={week} />
         </>}
 
         {tab === 'program' && <>
@@ -1245,7 +1254,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
             <button type="button" className="tk-action" disabled={review.empty.length > 0} aria-expanded={shareOpen} onClick={() => setShareOpen(!shareOpen)}><LinkArrow /> Поділитися</button>
             <button type="button" className="tk-action" aria-label="Експорт у Excel" onClick={exportXlsx} disabled={exporting || review.empty.length > 0}><span aria-hidden="true">↓</span> {exporting ? 'Готую файл…' : 'Excel'}</button>
             <button type="button" className="tk-action" disabled={review.empty.length > 0} onClick={copy}><span aria-hidden="true">▣</span> Копіювати</button>
-            <button type="button" className="tk-action" onClick={() => document.getElementById('muscle-map')?.focus()}>Карта навантаження</button>
+            <button type="button" className="tk-action" onClick={() => openTab('muscles')}>Карта навантаження</button>
             <button type="button" className="tk-action" onClick={editProfile}><span aria-hidden="true">⚙</span> Налаштувати</button>
             <button type="button" className="tk-action" onClick={variant}>Інший варіант</button>
             {startWeightItems(view).length > 0 && <button type="button" className="tk-action" onClick={() => { setWeightsOpen(true); toTop(); }}>Стартові ваги</button>}
@@ -1313,7 +1322,6 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           </div>
         )}
 
-        <VolumePanel plan={view} week={week} />
         {!personal && <CoachTools days={view.days} revisions={programRevisions} onSaveRevision={saveRevision} onRestoreRevision={restoreRevision}
           currentSnapshot={currentSnapshot} onAddCustom={addCustomExercise} />}
         <ExerciseLibrary profile={profile} />
