@@ -276,8 +276,8 @@ function VolumePanel({ plan, week }) {
   });
   return (
     <div className="tk-card">
-      <div className="tk-eyebrow">Тижневий обсяг · робочі підходи</div>
-      <MuscleMap plan={plan} week={week} byMuscle={byMuscle} direct={direct} />
+      <div className="tk-eyebrow">Плановий обсяг тижня · робочі підходи</div>
+      <MuscleMap plan={plan} week={week} byMuscle={byMuscle} direct={direct} byRegion={byRegion} />
       <details className="gm-table"><summary>Детальний розподіл за м’язами</summary>
       <div className="tk-vol">
         {Object.keys(MUSCLE).map((k) => {

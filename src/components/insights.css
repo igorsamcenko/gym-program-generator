@@ -46,3 +46,22 @@
 .gm-preview b{color:var(--link)}
 .gm-preview:focus-visible,.gm-keys button:focus-visible{outline:3px solid var(--link);outline-offset:2px}
 .gm-legend{margin-top:12px}
+
+/* Реалістичне анатомічне полотно; інтерактивні зони повторюють контури м’язів. */
+.gm-layout{grid-template-columns:minmax(300px,3fr) minmax(180px,2fr);align-items:start}
+.gm-anatomy{display:flex;flex-direction:column;gap:8px;background:#191c1d;border:1px solid #4b5053;border-radius:14px;padding:10px;color:#f2f4f3;overflow:hidden}
+.gm-anatomy svg{display:block;width:100%;height:auto;max-height:480px;isolation:isolate}
+.gm-anatomy .gm-zone{fill:var(--band);fill-opacity:.67;stroke:transparent;stroke-width:1.5;mix-blend-mode:color}
+.gm-anatomy .gm-zone.gm-0{fill-opacity:0}
+.gm-anatomy .gm-zone-selected{stroke:#fff;stroke-width:3;stroke-opacity:.95;mix-blend-mode:normal;fill-opacity:.37}
+.gm-anatomy .gm-zone-selected.gm-0{fill-opacity:.12}
+.gm-anatomy .gm-zone:hover{stroke:#fff;stroke-width:2.5}
+.gm-figure-labels{display:grid;grid-template-columns:1fr 1fr;font-weight:650;font-size:13px;color:#f2f4f3}
+.gm-0{--band:#89949e}.gm-1{--band:#7b9cba}.gm-2{--band:#76b75d}.gm-3{--band:#f5a230}.gm-4{--band:#ed5a39}
+.gm-regions{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.gm-regions button{min-height:44px;font:inherit;font-size:13px;padding:7px 10px;cursor:pointer;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:9px}
+.gm-regions button[aria-pressed=true]{border-color:var(--link);box-shadow:inset 0 0 0 1px var(--link)}
+.gm-regions button:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+.gm-preview .gm-anatomy{flex:0 0 clamp(86px,26vw,112px);padding:4px;border-radius:9px}
+.gm-preview .gm-anatomy svg{height:auto;max-height:110px}
+@media(max-width:740px){.gm-layout{grid-template-columns:1fr}.gm-anatomy svg{height:auto;max-height:420px}.gm-layout .gm-anatomy{width:100%}}

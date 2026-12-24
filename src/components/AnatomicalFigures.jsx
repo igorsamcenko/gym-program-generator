@@ -1,0 +1,64 @@
+import anatomy from '../assets/anatomy-map.webp';
+import { MUSCLE, REGION } from '../data/labels.js';
+
+// Shapes are registered to the original 1448 × 1086 artwork. One half of
+// each figure is traced; its mirror selects the same anatomical zone.
+// The artwork stays neutral: the SVG overlays supply the plan-driven colors.
+const front = [
+  ['delts', 'delt_side', 'M251 279 Q250 228 287 204 Q309 191 332 197 L311 215 Q283 249 271 286 L260 298 Z'],
+  ['delts', 'delt_front', 'M332 196 Q309 216 302 241 L270 285 Q284 273 313 266 Q319 237 342 210 Z'],
+  ['chest', 'chest_up', 'M343 200 Q375 188 423 200 L425 234 Q392 221 351 233 L319 249 Q324 216 343 200 Z'],
+  ['chest', 'chest_mid', 'M320 249 Q366 220 425 234 L425 285 Q398 311 365 303 Q328 294 316 269 Z'],
+  ['biceps', 'bi', 'M313 270 Q281 278 260 308 Q240 342 244 373 Q251 387 263 383 Q291 365 305 327 Q314 294 313 270 Z'],
+  ['core', 'core', 'M429 298 Q408 292 382 308 Q370 333 376 359 Q363 382 379 405 L388 441 L401 499 Q414 502 428 501 Z M373 310 Q337 310 323 338 Q336 381 333 417 L332 482 L383 494 Q366 437 365 410 Q354 380 373 310 Z'],
+  ['quads', 'quad', 'M319 547 Q345 550 364 561 Q388 574 425 581 Q417 631 402 672 Q395 716 375 745 Q358 756 344 740 Q326 718 312 675 Q294 644 296 605 Q300 566 319 547 Z'],
+  ['calves', 'calf_gastro', 'M300 806 Q279 842 283 885 Q290 922 310 953 Q326 945 337 902 L354 865 Q358 839 344 818 Q333 842 319 843 Z'],
+];
+const rear = [
+  ['back', 'back_thick', 'M1019 116 Q1004 145 977 161 L933 190 Q960 191 979 213 Q1002 242 1019 284 Z M934 231 Q925 247 918 268 Q934 297 970 295 L997 314 Q991 273 977 238 Z'],
+  ['delts', 'delt_side', 'M852 277 Q838 237 869 212 Q899 189 928 195 L911 212 Q873 242 861 283 Z'],
+  ['delts', 'delt_rear', 'M928 195 Q950 197 968 216 Q974 239 971 257 L953 248 Q934 228 900 251 L861 283 Q880 225 928 195 Z'],
+  ['back', 'back_width', 'M904 285 Q927 299 957 298 L991 314 Q998 335 988 363 Q976 395 963 410 L939 381 Q913 344 903 311 Z'],
+  ['back', 'back_low', 'M938 381 Q952 398 963 410 L984 441 Q966 427 938 431 Q932 403 938 381 Z'],
+  ['back', 'erect', 'M1018 284 L1001 329 Q1009 361 1000 391 Q984 419 977 440 L1018 495 Z'],
+  ['triceps', 'tri', 'M906 270 Q878 279 849 310 Q829 348 833 375 L840 389 Q867 375 884 344 Q903 307 906 270 Z'],
+  ['glutes', 'glute', 'M948 458 Q974 450 1000 476 Q1016 491 1019 514 L1018 564 Q1005 580 976 583 Q938 580 923 545 Q916 500 948 458 Z'],
+  ['hams', 'ham', 'M930 570 Q955 588 979 584 L1018 575 Q1014 622 999 675 Q989 714 975 749 Q961 771 946 752 Q929 732 920 699 Q894 646 893 608 Q899 583 930 570 Z'],
+  ['calves', 'calf_gastro', 'M918 772 Q940 769 954 797 Q968 828 962 864 Q954 902 929 908 Q901 910 886 882 Q870 848 890 807 Z'],
+];
+
+export const anatomicalRegions = {
+  chest: ['chest_up', 'chest_mid'],
+  back: ['back_width', 'back_thick', 'back_low', 'erect'],
+  delts: ['delt_front', 'delt_side', 'delt_rear'],
+  biceps: ['bi'],
+  triceps: ['tri', 'tri_long'],
+  quads: ['quad'],
+  hams: ['ham'],
+  glutes: ['glute'],
+  calves: ['calf_gastro', 'calf_soleus'],
+  core: ['core'],
+};
+
+const visibleRegions = new Set([...front, ...rear].map(([, region]) => region));
+
+export default function AnatomicalFigures({ band, selected, selectedRegion, choose }) {
+  return <span className="gm-figures gm-anatomy" aria-hidden="true">
+    <svg viewBox="96 0 1256 1086" preserveAspectRatio="xMidYMid meet">
+      <image href={anatomy} width="1448" height="1086" />
+      {[[front, 428], [rear, 1020]].map(([areas, centre], side) =>
+        [false, true].map(mirror => <g key={side + '-' + String(mirror)}
+          transform={mirror ? 'translate(' + (centre * 2) + ' 0) scale(-1 1)' : undefined}>
+          {areas.map(([group, region, path]) => {
+            const focused = group === selected && (!selectedRegion || !visibleRegions.has(selectedRegion) || region === selectedRegion);
+            return <path key={region} data-muscle={group} data-region={region}
+              className={'gm-zone gm-' + band(group) + (focused ? ' gm-zone-selected' : '')}
+              d={path} onClick={choose ? () => choose(group, region) : undefined}>
+              <title>{REGION[region] || MUSCLE[group]}</title>
+            </path>;
+          })}
+        </g>))}
+    </svg>
+    {choose && <span className="gm-figure-labels"><span>Спереду</span><span>Ззаду</span></span>}
+  </span>;
+}

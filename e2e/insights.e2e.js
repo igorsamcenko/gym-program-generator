@@ -79,3 +79,24 @@ test('мінікарта й вкладка м’язів на смартфона
   await openTab(page, 'М’язи');
   await expect(page.locator('#muscle-map')).toBeVisible();
 });
+
+test('анатомічна карта відкриває окремі ділянки і не плутає прямі підходи з групою', async ({ page }) => {
+  await openTab(page, 'М’язи');
+  const map = page.getByRole('region', { name: 'Карта навантаження' });
+  await expect(map.locator('.gm-anatomy image')).toHaveCount(1);
+  await expect(map.locator('[data-region="delt_side"]')).toHaveCount(4);
+  await map.getByRole('button', { name: /^Дельти/ }).click();
+  await expect(map.locator('.gm-detail')).toContainText('Дельти');
+  await map.getByRole('button', { name: /^Дельта середня/ }).click();
+  await expect(map.locator('.gm-detail')).toContainText('Планові прямі підходи для ділянки');
+  await expect(map.locator('.gm-detail')).toContainText('Дельта середня');
+  await expect(map.locator('.gm-zone-selected[data-region="delt_side"]')).toHaveCount(4);
+  await map.getByRole('button', { name: 'Уся група' }).click();
+  await expect(map.locator('.gm-detail')).not.toContainText('Планові прямі підходи для ділянки');
+  // Tap an actual region on the anatomical image, not just the list.
+  const frontChest = map.locator('[data-region="chest_mid"]').first();
+  await frontChest.click();
+  await expect(map.locator('.gm-detail')).toContainText('Груди · середина');
+  await expect(map.locator('.gm-zone-selected[data-region="chest_mid"]')).toHaveCount(2);
+  expect(await overflow(page)).toBe(0);
+});
