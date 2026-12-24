@@ -49,14 +49,14 @@ describe('professional workflow safeguards', () => {
     expect(result).toBe(100);
   });
 
-  it('uses movement-specific secondary set credits', () => {
+  it('counts every secondary set as half a set', () => {
     const plan = {
       profile: { goal: 'hyper', level: 'int', fatigue: false },
       flags: { teen: false },
       days: [{ items: [{ base: 2, ex: { id: 'press', m: 'chest', s: ['triceps', 'delts'], rg: 'chest_mid', p: 'h_push', t: 'comp' } }] }],
     };
     const volume = weeklyVolume(plan, { rb: 3, ri: 2, mult: 1 });
-    expect(volume.byMuscle).toMatchObject({ chest: 2, triceps: 1, delts: 0.7 });
+    expect(volume.byMuscle).toMatchObject({ chest: 2, triceps: 1, delts: 1 });
   });
 
   it('builds concrete progressive aerobic sessions and counts actual minutes', () => {

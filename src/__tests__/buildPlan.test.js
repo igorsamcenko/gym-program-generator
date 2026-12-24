@@ -182,11 +182,12 @@ describe('buildPlan — захист від пошкоджених профіл�
   });
 });
 
-describe('ageFlags — лише підлітковий запобіжник', () => {
+describe('ageFlags — запобіжники для підлітків і від 65 років', () => {
   it('дорослий вік не перемикає вправи через довільні пороги', () => {
     expect(ageFlags(17).teen).toBe(true);
     expect(ageFlags(18).teen).toBe(false);
-    expect(ageFlags(35)).toEqual({ teen: false });
-    expect(ageFlags(70)).toEqual({ teen: false });
+    expect(ageFlags(35)).toEqual({ teen: false, senior: false });
+    expect(ageFlags(64).senior).toBe(false);
+    expect(ageFlags(70)).toEqual({ teen: false, senior: true });
   });
 });

@@ -1,7 +1,7 @@
 // Одне пояснення запасу повторів (RIR) для всіх екранів, щоб слова не розходилися.
 import { RESERVE_FULL } from '../data/labels.js';
 
-export function ReserveText() {
+export function ReserveText({ check = false }) {
   return <div className="tw-reserve-text">
     <p><b>{RESERVE_FULL}</b> показує, скільки ще повторів із правильною технікою вийшло б до відмови.</p>
     <ul>
@@ -10,13 +10,14 @@ export function ReserveText() {
       <li><b>Число в плані:</b> показує, з яким запасом закінчити підхід. Наприклад, «8–12, запас 2» означає: зроби від 8 до 12 повторів і зупинись за 2 повтори до відмови.</li>
       <li><b>Як прикинути:</b> наприкінці підходу спитай себе: «Скільки ще повторів вийде без ривків і чужої допомоги?» Якщо повтори мимоволі сповільнюються, запас зменшується.</li>
     </ul>
-    <p>Це приблизна оцінка. Якщо з’явився різкий біль, одразу зупини підхід, хоч би який був запас.</p>
+    {check && <p><b>Як перевірити себе:</b> раз на два тижні останній підхід ізоляційної вправи на тренажері доведи до відмови й порівняй, скільки повторів вийшло насправді. Не роби цього, якщо щось болить.</p>}
+    <p>Це приблизна оцінка: помилитися на один повтор цілком нормально, і зазвичай сил лишається трохи більше, ніж здається. Якщо з’явився різкий біль, одразу зупини підхід, хоч би який був запас.</p>
   </div>;
 }
 
-export default function ReserveHelp({ label = 'Що таке запас повторів (RIR)?' }) {
+export default function ReserveHelp({ label = 'Що таке запас повторів (RIR)?', check = false }) {
   return <details className="tk-help tw-reserve-help">
     <summary><span className="tk-help-label">{label}</span><span className="tk-help-icon" aria-hidden="true" /></summary>
-    <div className="tk-help-body"><ReserveText /></div>
+    <div className="tk-help-body"><ReserveText check={check} /></div>
   </details>;
 }

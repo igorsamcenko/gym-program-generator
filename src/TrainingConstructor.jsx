@@ -40,7 +40,7 @@ import {
 import {
   SEX, FOCUS, CUSTOM_FOCUS, AVOID, GOAL_GUIDANCE, loadFor, loadStepFor, estimated1RM, e1rmConfidence, isLoadable, PROGRESSION, canSwap,
   buildPlan, isHeavy, setsFor, rirFor, repsFor, tempoFor, restFor, targetFor,
-  weeklyVolume, sessionMinutes, scheduleWarnings, frequency, techMarks, warmup, warmupMinutes, applySwapsToPlan,
+  weeklyVolume, sessionMinutes, scheduleWarnings, frequency, techMarks, RULES, MIN_WEEKLY_SETS, warmup, warmupMinutes, applySwapsToPlan,
   sanitizeProfile,
 } from './engine.js';
 import {
@@ -309,6 +309,12 @@ function VolumePanel({ plan, week }) {
       {Object.keys(plan.volumeAdded || {}).length > 0 && (
         <p className="tk-hint">Програма додала підходи там, де їх бракувало, не виходячи за верхню межу й обраний час.</p>
       )}
+      {Object.keys(plan.volumeMinimum || {}).length > 0 && (
+        <p className="tk-hint" style={{ color: 'var(--hot)' }}>
+          Замало для помітного росту: {Object.entries(plan.volumeMinimum).map(([muscle, value]) => MUSCLE[muscle] + ' ' + value.toLocaleString('uk-UA')).join(', ')}.
+          Кожній групі зазвичай потрібно щонайменше {MIN_WEEKLY_SETS} підходи на тиждень, а в обраний розклад вони не вміщуються. Щоб додати їх, обери довше тренування або більше днів.
+        </p>
+      )}
       {Object.keys(plan.volumeBelowFloor || {}).length > 0 && (
         <p className="tk-hint" style={{ color: 'var(--hot)' }}>
           Навіть у найважчий тиждень нижче орієнтира: {Object.entries(plan.volumeBelowFloor).map(([muscle, value]) => MUSCLE[muscle] + ' ' + value.value + ' із ' + value.lo).join(', ')}.
@@ -549,9 +555,11 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
 
   const keepChanges = next => screeningRequired || (beforeEdit &&
     JSON.stringify(sanitizeProfile(beforeEdit.profile)) === JSON.stringify(sanitizeProfile(next.profile)));
+  // Та сама анкета лишає ту саму програму, нова анкета будується за новими правилами.
+  const profileToBuild = () => (keepChanges({ profile }) ? profile : { ...profile, rules: RULES });
   const previewBuild = () => {
     try {
-      const next = buildPlan(profile);
+      const next = buildPlan(profileToBuild());
       const candidate = applyCoachEdits(applySwapsToPlan(next, keepChanges(next) ? swaps : {}), coachEdits);
       const result = reviewPlan(candidate);
       return { ...reviewSummary(result), empty: result.empty.length > 0 };
@@ -559,7 +567,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   };
   const build = () => {
     try {
-      const nextPlan = buildPlan(profile);
+      const nextPlan = buildPlan(profileToBuild());
       const firstBuild = !sessionHistory.length && !Object.keys(anchors).length && !screeningRequired;
       const unchanged = keepChanges(nextPlan);
       let nextJournal = journal;
@@ -584,7 +592,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
         at: revisionAt,
         id: 'revision-' + revisionAt,
         summary: screeningRequired ? 'Отриману програму відкрито після опитування про здоров’я' : 'Створено нову версію програми',
-        snapshot: makeProgramSnapshot({ profile, anchors, swaps: keepSwaps ? swaps : {}, coachEdits }),
+        snapshot: makeProgramSnapshot({ profile: nextPlan.profile, anchors, swaps: keepSwaps ? swaps : {}, coachEdits }),
       }].slice(-30));
       setWk(place.week); setDay(place.day); setBuildErr(null); setBeforeEdit(null); setTab('today');
       setWeightsOpen(firstBuild && startWeightItems(nextPlan).length > 0);
@@ -594,7 +602,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   const editProfile = () => { setBeforeEdit(packState(live)); setPlan(null); setMode(null); setWizardVersion((current) => current + 1); toTop(); };
   const variant = () => {
     try {
-      const prof = { ...profile, seed: (profile.seed || 0) + 1 };
+      const prof = { ...profile, seed: (profile.seed || 0) + 1, rules: RULES };
       setProfile(prof); setPlan(buildPlan(prof)); setSwaps({}); setPendingAdaptation(null); setBuildErr(null);
     } catch (e) { setBuildErr(e.message || String(e)); }
   };
@@ -1233,6 +1241,10 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
               <span>{row.item.ex.n}</span><span className="tw-values">{row.sets} × <span className="tw-reps">{row.range}</span>{row.load ? <span className="tw-kg">{String(row.load).replace('.', ',')}<small>кг</small></span> : null}</span></li>)}</ol>
               {!Object.keys(anchors).length && startWeightItems(view).length > 0 && <button type="button" className="tk-mini" onClick={() => { setWeightsOpen(true); toTop(); }}>Вказати стартові ваги</button>}</section>
           </>}
+          {view.flags.senior && profile.goal !== 'health' && <section className="tk-card" aria-label="Вправи на рівновагу">
+            <div className="tk-eyebrow">Щотижня</div>
+            <p className="tk-p"><b>Тричі на тиждень тренуй рівновагу.</b> Досить 10–15 хвилин: постій на одній нозі, пройдися, ставлячи п’яту до носка, або плавно перенось вагу з ноги на ногу. Тримайся поруч зі стійкою опорою.</p>
+          </section>}
           {profile.goal === 'health' && <details className="tw-fold"><summary>План здоров’я на тиждень<small>аеробна активність, баланс, рухливість</small></summary>
             <HealthPlanPanel showJournal profile={profile} weekIndex={wk} log={journal[healthWeekKey(wk)] || {}} onChange={(field, value) => updateLog(healthWeekKey(wk), field, value)} /></details>}
         </>}
@@ -1291,7 +1303,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
             </span>
           </div>
           <p className="tk-p" style={{ marginBottom: 0 }}>{week.note}</p>
-          <ReserveHelp />
+          <ReserveHelp check={!view.flags.teen && !view.flags.senior} />
         </div>
 
         <div className="tk-card tk-card-dense tk-current-workout">
@@ -1339,7 +1351,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           <div className="tk-rule"><b>Акцент програми — {(FOCUS[profile.focus] || CUSTOM_FOCUS).label}</b>{(FOCUS[profile.focus] || CUSTOM_FOCUS).note}</div>
           {profile.avoid.length > 0 && <div className="tk-rule"><b>Особисті виключення</b>Цих вправ не буде ні в програмі, ні серед замін: {profile.avoid.map((key) => AVOID[key].label.toLowerCase()).join(', ')}.</div>}
           {!view.flags.teen && week.tech && !week.deload && <div className="tk-rule"><b>Інтенсивні прийоми</b>Дроп-сети й часткові повтори в розтягнутому положенні роби не більше ніж у 2 підходах за тренування, лише в ізоляції й ніколи в базових вправах. На розвантажувальних тижнях прибери їх повністю. Ці прийоми необов’язкові.</div>}
-          {(view.flags.teen || profile.balance !== 'steady') && <div className="tk-rule"><b>Індивідуальний вибір вправ</b>{ageNote(profile)}</div>}
+          {(view.flags.teen || view.flags.senior || profile.balance !== 'steady') && <div className="tk-rule"><b>Індивідуальний вибір вправ</b>{ageNote(profile)}</div>}
         </div>
         </details>
         </>}

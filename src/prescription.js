@@ -1,6 +1,13 @@
 /* Чиста модель дозування: не залежить від генератора вправ або React. */
 const HEAVY_LOAD = 1.12; // лише міграція старих числових орієнтирів
 
+// Версія правил, за якою програма добирає вправи й паузи. Збережені раніше програми
+// її не мають, тож їхні вправи не змінюються посеред циклу після оновлення застосунку.
+const RULES = 2;
+
+// Стеля ваги для підлітка-новачка в перші тижні, частка від розрахункового максимуму.
+const ENTRY_LOAD = 0.6;
+
 const DEFAULT_LOAD_STEP = { barbell: 2.5, dumbbell: 1, machine: 5, cable: 2.5, dipstation: 2.5 };
 const roundToStep = (x, step = 2.5) => {
   const safeStep = Number(step) > 0 ? Number(step) : 2.5;
@@ -13,13 +20,13 @@ const loadStepFor = (item) => Number(item?.coach?.loadStep) > 0
 const GOAL_CONFIG = {
   hyper: { setFactor: 1, compRest: '2–3 хв', isoRest: '60–90 с', compPct: 0.72, isoPct: 0.65 },
   strength: { setFactor: 0.85, compRest: '3–4 хв', isoRest: '90–120 с', compPct: 0.82, isoPct: 0.68 },
-  fatloss: { setFactor: 0.85, compRest: '90–120 с', isoRest: '45–75 с', compPct: 0.65, isoPct: 0.58 },
+  fatloss: { setFactor: 0.85, compRest: '90–120 с', isoRest: '60–90 с', compPct: 0.65, isoPct: 0.58 },
   health: { setFactor: 0.75, compRest: '90–120 с', isoRest: '60–90 с', compPct: 0.6, isoPct: 0.55 },
 };
 const GOAL_GUIDANCE = {
   hyper: 'Головне — робити достатньо підходів за тиждень і робити їх якісно. Частіші тренування допомагають зручно їх розподілити, але самі собою кращого росту не гарантують.',
   strength: 'Головне — важчі базові підходи на початку тренування. Робочу вагу програма рахує з твоїх записаних підходів: ваги, повторів і запасу.',
-  fatloss: 'Силові вправи допомагають зберегти м’язи, а завдяки коротшим паузам тренування щільніше. Вага знижується насамперед тоді, коли витрачаєш більше калорій, ніж з’їдаєш. Додай посильну аеробну активність.',
+  fatloss: 'Силові вправи допомагають зберегти м’язи, а завдяки помірним паузам тренування щільніше. Вага знижується насамперед тоді, коли витрачаєш більше калорій, ніж з’їдаєш. Додай посильну аеробну активність.',
   health: 'Це силова частина плану здоров’я. Аеробну активність, баланс і рухливість можна відмічати в тижневому плані, він враховує вік.',
 };
 function normalizeAnchor(raw) {
@@ -68,8 +75,10 @@ function loadFor(item, week, heavy, anchors, plan) {
   const range = repsFor(item, plan?.profile?.goal || 'hyper', week, heavy, plan);
   const targetReps = prescriptionMidpoint(range, 8);
   const targetRir = rirFor(item, week, plan);
-  const repMatchedPct = 1 / (1 + (targetReps + targetRir) / 30);
-  const deloadFactor = week.deload ? 0.75 : 1;
+  const matched = 1 / (1 + (targetReps + targetRir) / 30);
+  const repMatchedPct = week.entry ? Math.min(matched, ENTRY_LOAD) : matched;
+  // Разом із більшим запасом це дає вагу приблизно на чверть легшу за робочу.
+  const deloadFactor = week.deload ? 0.8 : 1;
   const e1rm = estimated1RM(anchor);
   return e1rm == null ? null : roundToStep(e1rm * repMatchedPct * deloadFactor * adaptationFactor, step);
 }
@@ -101,18 +110,18 @@ function setsFor(item, week, plan, heavy) {
   // запобіжник: обсяг зрізається з ізоляції, база не чіпається
   if (plan.profile.fatigue && item.ex.t === 'iso' && !week.deload) n = Math.max(1, n - 1);
   if (plan.adaptation?.setFactor < 1 && !week.deload) n = Math.max(1, Math.floor(n * plan.adaptation.setFactor));
-  return n;
+  return week.entry && !manual ? Math.min(2, n) : n;
 }
 function rirFor(item, week, plan) {
   const raw = Number.isFinite(Number(item.coach?.rir)) ? Number(item.coach.rir) : item.ex.t === 'comp' ? week.rb : week.ri;
-  const floor = plan.flags.teen || plan.profile.level === 'beg' ? 2 : 0;
+  const floor = plan.flags.teen || plan.flags.senior || plan.profile.level === 'beg' ? 2 : 0;
   return Math.max(raw, floor);
 }
 function repsFor(item, goal, week, heavy, plan) {
   if (item.coach?.reps) return item.coach.reps;
   if (heavy && goal !== 'strength') return '3–6';
   if (item.ex.u === 'time') return week.deload ? '20–40 с' : '30–60 с';
-  if (plan?.flags?.teen && goal === 'strength' && item.ex.t === 'comp') return '8–12';
+  if (item.ex.t === 'comp' && (week.entry || plan?.flags?.senior || (plan?.flags?.teen && goal === 'strength'))) return '8–12';
   if (goal === 'strength' && item.ex.t === 'comp') {
     if (plan?.profile?.level === 'beg') return '6–8';
     if (plan?.profile?.level === 'int') return '4–6';
@@ -130,6 +139,9 @@ function restFor(item, plan, heavy) {
   if (item.coach?.rest) return item.coach.rest;
   if (heavy) return '3–4 хв';
   const config = GOAL_CONFIG[plan.profile.goal] || GOAL_CONFIG.hyper;
+  if (plan.profile.rules !== RULES && plan.profile.goal === 'fatloss' && item.ex.t === 'iso') return '45–75 с';
+  // Новачкам вистачає коротшої паузи, ніж тренованим.
+  if (plan.profile.rules === RULES && plan.profile.goal === 'strength' && plan.profile.level === 'beg' && item.ex.t === 'comp') return '2–3 хв';
   return item.ex.t === 'iso' ? config.isoRest : config.compRest;
 }
 function progressionSuggestion(log, item, week, plan, heavy) {
@@ -146,7 +158,7 @@ function progressionSuggestion(log, item, week, plan, heavy) {
   const plannedRir = rirFor(item, week, plan);
   if (log.sets.every((set) => Number(set.reps) >= high && Number(set.rir) >= plannedRir)) {
     if (Number(log.pain) > 0) return 'Поки є біль, не збільшуй навантаження. Спершу перевір, чи рух комфортний і чи підходить амплітуда.';
-    if (plan.flags.teen) return 'Обговори наступний крок із тренером після перевірки техніки.';
+    if (plan.flags.teen) return 'Нехай тренер перевірить техніку. Якщо все гаразд, вагу можна збільшити на 5–10 %.';
     if (item.coach?.fixedLoad) return 'Цю вагу встановив тренер. Якщо хочеш її змінити, спершу порадься з ним.';
     if (item.ex.eq === 'band') return 'Якщо всі підходи були під контролем, спробуй трохи тугішу резинку й почни знову з нижньої межі повторів.';
     if (!isLoadable(item.ex)) return 'Спробуй трохи складніший варіант вправи або зменш допомогу, але залиш той самий запас повторів.';
@@ -161,4 +173,4 @@ function progressionSuggestion(log, item, week, plan, heavy) {
   return 'Залиш цю вагу й спробуй зробити більше повторів, не виходячи за верхню межу.';
 }
 
-export { HEAVY_LOAD, DEFAULT_LOAD_STEP, roundToStep, round2, loadStepFor, GOAL_CONFIG, GOAL_GUIDANCE, normalizeAnchor, estimated1RM, e1rmConfidence, loadFor, isLoadable, REPS, PROGRESSION, setsFor, rirFor, repsFor, tempoFor, restFor, progressionSuggestion };
+export { RULES, HEAVY_LOAD, DEFAULT_LOAD_STEP, roundToStep, round2, loadStepFor, GOAL_CONFIG, GOAL_GUIDANCE, normalizeAnchor, estimated1RM, e1rmConfidence, loadFor, isLoadable, REPS, PROGRESSION, setsFor, rirFor, repsFor, tempoFor, restFor, progressionSuggestion };

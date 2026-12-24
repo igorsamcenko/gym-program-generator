@@ -5,7 +5,7 @@
 import { EX } from './data/exercises.js';
 import { REGION, MUSCLE, EQUIP_SETS, WEEKDAYS, SLOW_RECOVERY, LIMIT_LABEL } from './data/labels.js';
 import {
-  HEAVY_LOAD, DEFAULT_LOAD_STEP, roundToStep, round2, loadStepFor, GOAL_CONFIG, GOAL_GUIDANCE, normalizeAnchor, estimated1RM, e1rmConfidence, loadFor, isLoadable, REPS, PROGRESSION,
+  RULES, HEAVY_LOAD, DEFAULT_LOAD_STEP, roundToStep, round2, loadStepFor, GOAL_CONFIG, GOAL_GUIDANCE, normalizeAnchor, estimated1RM, e1rmConfidence, loadFor, isLoadable, REPS, PROGRESSION,
   setsFor, rirFor, repsFor, tempoFor, restFor, progressionSuggestion, prescriptionMidpoint,
 } from './prescription.js';
 
@@ -152,7 +152,7 @@ const MACRO = {
     { tag: 'Додаємо вагу', mult: 1.0, rb: 3, ri: 3, tempo: '3-0-2', note: 'Коли в усіх запланованих підходах виходить верхня межа повторів із запланованим запасом, додай найменший доступний крок ваги.' },
     { tag: 'Додаємо підходи', mult: 1.15, rb: 3, ri: 3, tempo: '3-0-2', note: 'Вага й запас повторів ті самі, додається лише підхід. Так видно, на що саме реагує тіло.' },
     { tag: 'Додаємо вагу', mult: 1.15, rb: 3, ri: 3, tempo: '3-0-2', note: 'Кількість підходів і запас ті самі, змінюється лише робоча вага. Техніка має лишатися такою самою чистою.' },
-    { tag: 'Розвантаження', mult: 0.5, rb: 4, ri: 4, tempo: '3-1-3', deload: true, note: 'Підходів удвічі менше, вага легша на 40 %. Це запланована частина програми, а не пропуск.' },
+    { tag: 'Розвантаження за потреби', mult: 0.5, rb: 4, ri: 4, tempo: '3-1-3', deload: true, note: 'Легкий тиждень: підходів удвічі менше, вага приблизно на чверть легша. Якщо сил повно й результати ростуть, його можна пропустити та почати нову програму.' },
   ],
   int: [
     { tag: 'Плавний вхід', mult: 0.85, rb: 3, ri: 3, tempo: '3-0-2', note: 'Початок програми. Бери приблизно 85 % робочої ваги й відточуй нові рухи.' },
@@ -161,16 +161,16 @@ const MACRO = {
     { tag: 'Додаємо підходи II', mult: 1.3, rb: 3, ri: 2, tempo: '3-0-2', tech: true, note: 'Цього тижня підходів найбільше. Якщо сон або настрій погіршилися вже два тижні поспіль, зупинись тут і переходь до розвантаження.' },
     { tag: 'Менший запас повторів I', mult: 1.15, rb: 2, ri: 1, tempo: '2-1-2', tech: true, note: 'Підходів знову менше. Змінюється лише запас: тепер зупиняйся ближче до відмови.' },
     { tag: 'Менший запас повторів II', mult: 1.15, rb: 2, ri: 1, tempo: '2-1-2', tech: true, note: 'Залиш один повтор у запасі в ізоляції та два в базових вправах. Доходити до відмови необов’язково.' },
-    { tag: 'Розвантаження', mult: 0.5, rb: 4, ri: 4, tempo: '3-1-3', deload: true, note: 'Запланований легкий тиждень. Скільки він триватиме, вирішуй за відновленням і результатами.' },
+    { tag: 'Розвантаження', mult: 0.5, rb: 4, ri: 4, tempo: '3-1-3', deload: true, note: 'Запланований легкий тиждень: підходів удвічі менше, вага приблизно на чверть легша. Скільки він триватиме, вирішуй за відновленням і результатами.' },
   ],
   adv: [
-    { tag: 'Розвантаження на старті', mult: 0.55, rb: 4, ri: 4, tempo: '3-1-3', deload: true, note: 'Програма починається з розвантаження, а не з піка. Вага 60–65 % від робочої. Здаватиметься, що сил забагато, але це пастка: не додавай.' },
-    { tag: 'Плавний вхід', mult: 0.75, rb: 3, ri: 3, tempo: '3-0-2', note: 'Бери приблизно 85–90 % робочої ваги. Відточуй техніку вправ, які змінилися порівняно з минулою програмою.' },
+    { tag: 'Плавний вхід', mult: 0.75, rb: 3, ri: 3, tempo: '3-0-2', note: 'Початок програми: підходів менше, а запас більший. Відточуй техніку вправ, які змінилися порівняно з минулою програмою.' },
+    { tag: 'Повертаємо обсяг', mult: 0.9, rb: 3, ri: 3, tempo: '3-0-2', note: 'Підходів уже майже як зазвичай, а запас повторів той самий. Наступного тижня почнеться повна робота.' },
     { tag: 'Базовий обсяг', mult: 1.0, rb: 3, ri: 1, tempo: '3-0-2', note: 'Повна робоча вага. У базових вправах запас більший, ніж в ізоляції: підхід присідань до відмови втомлює в рази сильніше, ніж підхід махів, а користі додає непропорційно мало.' },
     { tag: 'Обсяг', mult: 1.0, rb: 3, ri: 1, tempo: '3-0-2', tech: true, note: 'За бажанням додай дроп-сети чи інші інтенсивні прийоми, але не більше ніж у двох ізоляційних підходах за тренування.' },
     { tag: 'Важкий блок I', mult: 1.0, rb: 3, ri: 1, tempo: '2-1-X', tech: true, heavy: 'A', note: 'Першу базову вправу дня роби важче: 2 підходи по 3–6 повторів. Це підходить, лише якщо стажу вистачає, техніка стабільна й навантаження переноситься добре. Перевіряти максимум тут не потрібно.' },
     { tag: 'Важкий блок II', mult: 1.0, rb: 2, ri: 1, tempo: '2-1-X', tech: true, heavy: 'A', note: 'Важка вправа та сама. Коли впевнено виконуєш заплановані повтори, додай найменший доступний крок ваги. Перед важкою вправою обовʼязково повноцінно розімнися.' },
-    { tag: 'Розвантаження', mult: 0.55, rb: 4, ri: 4, tempo: '3-1-3', deload: true, note: 'Заплановане розвантаження перед останнім відрізком програми. Дроп-сети та інші інтенсивні прийоми прибери повністю.' },
+    { tag: 'Розвантаження', mult: 0.55, rb: 4, ri: 4, tempo: '3-1-3', deload: true, note: 'Заплановане розвантаження перед останнім відрізком програми: підходів майже вдвічі менше, вага приблизно на чверть легша. Дроп-сети та інші інтенсивні прийоми прибери повністю.' },
     { tag: 'Додаємо підходи', mult: 1.2, rb: 3, ri: 1, tempo: '3-0-2', tech: true, note: 'Змінюється лише одне: додаються підходи. Запас повторів такий, як на третьому тижні, інакше не зрозумієш, що саме спрацювало.' },
     { tag: 'Менший запас повторів I', mult: 1.0, rb: 1, ri: 1, tempo: '2-1-2', tech: true, heavy: 'B', note: 'Після найважчого тижня зроби менше підходів. Залишай один повтор у запасі й стеж за технікою.' },
     { tag: 'Менший запас повторів II + контрольний підхід', mult: 1.0, rb: 1, ri: 1, tempo: '2-1-X', tech: true, heavy: 'B', test: true, note: 'За бажанням зроби контрольний робочий підхід і порівняй його з попередньою програмою. Техніка й запас мають бути такі самі.' },
@@ -182,9 +182,9 @@ const MACRO = {
    виконуєш свій цільовий діапазон повторів. Важкий блок множиться додатково:
    3–6 повторів вимагають більше, ніж 6–10. */
 const LOADS = {
-  beg: [0.85, 0.9, 0.9, 0.95, 0.6],
-  int: [0.87, 1.0, 1.0, 1.0, 1.02, 1.02, 0.6],
-  adv: [0.6, 0.875, 1.0, 1.0, 1.0, 1.02, 0.6, 1.0, 1.02, 1.04, 0.6],
+  beg: [0.85, 0.9, 0.9, 0.95, 0.75],
+  int: [0.87, 1.0, 1.0, 1.0, 1.02, 1.02, 0.75],
+  adv: [0.875, 0.95, 1.0, 1.0, 1.0, 1.02, 0.75, 1.0, 1.02, 1.04, 0.75],
 };
 Object.keys(MACRO).forEach((k) => MACRO[k].forEach((w, i) => { w.n = i + 1; w.load = LOADS[k][i]; }));
 
@@ -192,15 +192,21 @@ Object.keys(MACRO).forEach((k) => MACRO[k].forEach((w, i) => { w.n = i + 1; w.lo
 // Різні цілі мають різний бюджет силової роботи: health/fatloss не повинні
 // повторно роздуватися до гіпертрофійних меж після застосування setFactor.
 const VOLUME_TARGET = {
-  hyper: { beg: [8, 14], int: [11, 19], adv: [14, 23] },
+  hyper: { beg: [8, 14], int: [10, 19], adv: [10, 23] },
   strength: { beg: [6, 12], int: [8, 15], adv: [10, 18] },
   fatloss: { beg: [5, 10], int: [7, 12], adv: [8, 14] },
   health: { beg: [4, 8], int: [5, 10], adv: [6, 12] },
 };
+// До цієї кількості генератор добирає підходи, якщо вистачає часу. Недобором
+// вважається лише менше за нижню межу з VOLUME_TARGET.
+const VOLUME_FILL = { hyper: { int: 11, adv: 14 } };
+// Найменша тижнева доза з помітним ростом (препринт Pelland et al.).
+const MIN_WEEKLY_SETS = 4;
 const MUSCLE_CAP = { back: 1.45, quads: 1.35, delts: 1.25, glutes: 1.2, chest: 1.05, hams: 1.0, triceps: 1.05, biceps: 0.95, calves: 0.85, core: 0.85 };
 function ageFlags(age) {
   return {
     teen: age < 18,
+    senior: age >= 65,
   };
 }
 
@@ -645,21 +651,35 @@ function buildPlan(pRaw) {
   });
 
   // Підліткова безпека має діяти на рівні даних тижня, які UI показує напряму.
+  const youngBeginner = fl.teen && p.level === 'beg';
   const baseWeeks = fl.teen
-    ? MACRO[p.level].map((week) => ({
+    ? MACRO[p.level].map((week, index) => ({
         ...week, heavy: undefined, test: undefined, tech: false,
         tag: week.deload ? 'Легкий тиждень' : 'Техніка й контроль',
         note: 'Тренуйся під наглядом. Залишай щонайменше два повтори в запасі й вивчай рухи з посильною вагою.',
         rb: Math.max(week.rb, 2), ri: Math.max(week.ri, 2),
+        ...(youngBeginner && index < 2 ? {
+          entry: true, tag: 'Вчимося рухатися',
+          note: 'Тренуйся під наглядом. Перші два тижні бери легку вагу, з якою підхід дається без зусиль. Якщо після останнього повтору сил лишається ще багато, так і має бути: зараз важлива техніка.',
+        } : {}),
       }))
-    : MACRO[p.level];
+    : fl.senior
+      ? MACRO[p.level].map((week) => ({
+          ...week, heavy: undefined, test: undefined, tech: false,
+          rb: Math.max(week.rb, 2), ri: Math.max(week.ri, 2),
+          ...(week.heavy || week.tech ? {
+            tag: week.mult > 1 ? 'Додаємо підходи' : 'Базовий обсяг',
+            note: 'Залишай щонайменше два повтори в запасі й контролюй кожен рух. Дроп-сетів і важких підходів на кілька повторів у цій програмі немає.',
+          } : week.ri < 2 ? { note: 'Повна кількість підходів. Залишай щонайменше два повтори в запасі й контролюй кожен рух.' } : {}),
+        }))
+      : MACRO[p.level];
   const weeks = baseWeeks.map((week) => {
-    if (p.goal === 'hyper') return { ...week };
+    if (p.goal === 'hyper' || week.entry) return { ...week };
     const tag = week.deload ? 'Легкий тиждень' : ({ strength: 'Силова робота', fatloss: 'Силова робота', health: 'Здоров’я' })[p.goal];
     if (week.deload) return { ...week, tag, heavy: undefined, test: undefined, tech: false };
     if (p.goal === 'strength') return {
       ...week, tag, heavy: undefined, test: undefined, tech: false,
-      note: 'Силовий тиждень. Кількість повторів у базових вправах відповідає твоєму рівню, а вага розрахована з твоїх записаних підходів. Якщо техніка або запас не відповідають плану, не додавай навантаження.',
+      note: 'Силовий тиждень. Кількість повторів у базових вправах підібрано за стажем і віком, а вага розрахована з твоїх записаних підходів. Якщо техніка або запас не відповідають плану, не додавай навантаження.',
     };
     if (p.goal === 'fatloss') return {
       ...week, tag, heavy: undefined, test: undefined, tech: false,
@@ -693,9 +713,17 @@ function buildPlan(pRaw) {
       // the only stimulus for a major group on one of its two weekly days.
       const keepGroups = p.mode === 'auto' ? ['chest','back','quads','hams'].filter(group =>
         days.filter(other => other.items.some(it => exerciseCoversGroup(it.ex, group))).length <= 2) : [];
-      const lastRemovable = (predicate) => {
+      // Єдину за тиждень вправу на групу не прибираємо, поки можна скоротити щось інше:
+      // без неї литки чи прес лишилися б майже без роботи.
+      const onlyWork = (item) => {
+        if (p.mode !== 'auto' || p.rules !== RULES) return false;
+        const all = days.flatMap((other) => other.items);
+        const helping = all.reduce((sum, it) => sum + ((it.ex.s || []).includes(item.ex.m) ? it.base * SECONDARY_SET_CREDIT : 0), 0);
+        return helping < MIN_WEEKLY_SETS && all.filter((it) => it.ex.m === item.ex.m).length === 1;
+      };
+      const lastRemovable = (predicate, protect = true) => {
         for (let i = d.items.length - 1; i >= 0; i--) {
-          if (predicate(d.items[i]) && removalPreservesGroups(d, i) &&
+          if (predicate(d.items[i]) && !(protect && onlyWork(d.items[i])) && removalPreservesGroups(d, i) &&
               !keepGroups.some(group => exerciseCoversGroup(d.items[i].ex, group) &&
                 !d.items.some((other, j) => i !== j && exerciseCoversGroup(other.ex, group)))) return i;
         }
@@ -731,7 +759,8 @@ function buildPlan(pRaw) {
 
         if (d.items.length > 3) {
           let cutAt = lastRemovable((it) => !p.priority.includes(it.ex.m));
-          if (cutAt < 0) cutAt = lastRemovable(() => true);
+          if (cutAt < 0) cutAt = lastRemovable((it) => !p.priority.includes(it.ex.m), false);
+          if (cutAt < 0) cutAt = lastRemovable(() => true, false);
           if (cutAt >= 0) {
             d.items.splice(cutAt, 1); markHeavy(d); trimmed++; continue;
           }
@@ -783,26 +812,16 @@ function targetFor(level, muscle, teen, _sex, goal = 'hyper') {
   const targets = VOLUME_TARGET[goal] || VOLUME_TARGET.hyper;
   const [lo, hi] = targets[level] || targets.int;
   const k = (MUSCLE_CAP[muscle] || 1) * (teen ? 0.8 : 1);
-  return [Math.round(lo * k), Math.round(hi * k)];
+  // Для великих груп множник піднімає лише верхню межу: нижній орієнтир для всіх однаковий.
+  return [Math.round(lo * Math.min(k, teen ? 0.8 : 1)), Math.round(hi * k)];
 }
-function secondarySetCredit(ex, muscle) {
-  if (ex.volumeCredit && Number.isFinite(Number(ex.volumeCredit[muscle]))) return Number(ex.volumeCredit[muscle]);
-  if (['h_push', 'v_push'].includes(ex.p)) {
-    if (muscle === 'triceps') return 0.5;
-    if (muscle === 'delts') return 0.35;
-    if (muscle === 'chest') return 0.3;
-  }
-  if (['h_pull', 'v_pull'].includes(ex.p)) {
-    if (muscle === 'biceps') return 0.5;
-    if (muscle === 'delts') return 0.25;
-  }
-  if (['squat', 'lunge'].includes(ex.p)) return muscle === 'glutes' || muscle === 'quads' ? 0.55 : 0.3;
-  if (ex.p === 'hinge') {
-    if (muscle === 'glutes' || muscle === 'hams') return 0.6;
-    if (muscle === 'back') return 0.25;
-  }
-  return ex.t === 'comp' ? 0.33 : 0.2;
+function volumeFill(level, muscle, teen, goal) {
+  const lo = VOLUME_FILL[goal]?.[level] ?? (VOLUME_TARGET[goal] || VOLUME_TARGET.hyper)[level][0];
+  return Math.round(lo * (MUSCLE_CAP[muscle] || 1) * (teen ? 0.8 : 1));
 }
+// Допоміжний підхід рахуємо за половину: такий облік найкраще пояснює
+// результати досліджень тижневого обсягу (Pelland et al., 2026).
+const SECONDARY_SET_CREDIT = 0.5;
 function weeklyVolume(plan, week) {
   const byMuscle = {}, byRegion = {}, direct = {};
   plan.days.forEach((d, di) =>
@@ -812,11 +831,56 @@ function weeklyVolume(plan, week) {
       byMuscle[it.ex.m] = (byMuscle[it.ex.m] || 0) + s;
       byRegion[it.ex.rg] = (byRegion[it.ex.rg] || 0) + s;
       (it.ex.s || []).forEach((sec) => {
-        byMuscle[sec] = (byMuscle[sec] || 0) + s * secondarySetCredit(it.ex, sec);
+        byMuscle[sec] = (byMuscle[sec] || 0) + s * SECONDARY_SET_CREDIT;
       });
     })
   );
   return { byMuscle, byRegion, direct };
+}
+
+/* Кожна група має отримати щонайменше MIN_WEEKLY_SETS у звичайний тиждень. Якщо час
+   уже вичерпано, підхід переходить від групи з найбільшим запасом обсягу того ж дня.
+   Повертає групи, для яких це не вдалося. */
+function ensureMinimumDose(plan, requiredMinutes, bounds, peak) {
+  const usual = plan.weeks.find((week) => !week.deload && !week.entry && week.mult >= 1) || peak;
+  const custom = plan.profile.mode === 'custom';
+  const groups = Object.keys(MUSCLE).filter((muscle) => !custom || plan.days.some((day) => day.requestedGroups.includes(muscle)));
+  const volumeOf = (muscle, volume = weeklyVolume(plan, usual).byMuscle) => volume[muscle] || 0;
+  const tooMuch = () => {
+    const volume = weeklyVolume(plan, peak).byMuscle;
+    return Object.keys(MUSCLE).some((key) => Math.round(volume[key] || 0) > bounds[key][1]);
+  };
+  const missing = {};
+  groups.forEach((muscle) => {
+    const own = plan.days.flatMap((day, dayIndex) => day.items.filter((item) => item.ex.m === muscle).map((item) => ({ item, day, dayIndex })));
+    let guard = 0;
+    while (volumeOf(muscle) < MIN_WEEKLY_SETS && guard++ < 12) {
+      const start = weeklyVolume(plan, usual).byMuscle;
+      const met = groups.filter((key) => volumeOf(key, start) >= MIN_WEEKLY_SETS);
+      const done = own.filter(({ item }) => item.base < 6).sort((a, b) => a.item.base - b.item.base).some(({ item, day, dayIndex }) => {
+        const saved = day.items.map((entry) => entry.base);
+        const fits = () => !plan.effectiveTimeCap || requiredMinutes(day, dayIndex) <= plan.effectiveTimeCap;
+        item.base += 1;
+        let swaps = 0;
+        while (!fits() && swaps++ < 4) {
+          const volume = weeklyVolume(plan, usual).byMuscle;
+          const spare = (entry) => volumeOf(entry.ex.m, volume) / Math.max(1, bounds[entry.ex.m][0]);
+          const donor = day.items.filter((entry) => entry.ex.m !== muscle && !plan.profile.priority.includes(entry.ex.m)
+            && entry.base > (entry.ex.t === 'comp' ? 2 : 1) && volumeOf(entry.ex.m, volume) - 1 >= MIN_WEEKLY_SETS)
+            .sort((a, b) => spare(b) - spare(a))[0];
+          if (!donor) break;
+          donor.base -= 1;
+        }
+        const after = weeklyVolume(plan, usual).byMuscle;
+        if (fits() && !tooMuch() && met.every((key) => volumeOf(key, after) >= MIN_WEEKLY_SETS)) return true;
+        day.items.forEach((entry, index) => { entry.base = saved[index]; });
+        return false;
+      });
+      if (!done) break;
+    }
+    if (volumeOf(muscle) < MIN_WEEKLY_SETS) missing[muscle] = Math.round(volumeOf(muscle) * 10) / 10;
+  });
+  return missing;
 }
 
 function normalizePeakVolume(plan, requiredMinutes) {
@@ -868,7 +932,7 @@ function normalizePeakVolume(plan, requiredMinutes) {
   while (guard++ < 200) {
     const volume = weeklyVolume(plan, peak).byMuscle;
     const below = groups.map((muscle) => {
-      const [lo] = bounds[muscle];
+      const lo = volumeFill(plan.profile.level, muscle, plan.flags.teen, plan.profile.goal);
       return { muscle, value: Math.round(volume[muscle] || 0), lo };
     }).filter((entry) => entry.value < entry.lo && !floorBlocked.has(entry.muscle))
       .sort((a, b) => (b.lo - b.value) - (a.lo - a.value));
@@ -894,6 +958,8 @@ function normalizePeakVolume(plan, requiredMinutes) {
     }
     added[muscle] = (added[muscle] || 0) + 1;
   }
+
+  plan.volumeMinimum = ensureMinimumDose(plan, requiredMinutes, bounds, peak);
 
   const finalVolume = weeklyVolume(plan, peak).byMuscle;
   const unresolved = {}, belowFloor = {};
@@ -967,7 +1033,7 @@ function frequency(plan) {
 }
 // ліміт інтенсивних технік: максимум 2 підходи на сесію, лише ізоляція
 function techMarks(day, week, plan) {
-  if (!week.tech || week.deload || plan?.profile.fatigue || plan?.adaptation || plan?.flags.teen) return new Set();
+  if (!week.tech || week.deload || plan?.profile.fatigue || plan?.adaptation || plan?.flags.teen || plan?.flags.senior) return new Set();
   const out = new Set();
   day.items.forEach((it, i) => { if (out.size < 2 && it.ex.t === 'iso' && it.ex.u !== 'time' && it.ex.tech) out.add(i); });
   return out;
@@ -1137,6 +1203,7 @@ function sanitizeProfile(saved) {
     fatigue: typeof saved.fatigue === 'boolean' ? saved.fatigue : false,
     seed: safeInteger(saved.seed, 0, 0, 1000000),
     customDays: [],
+    ...(saved.rules === RULES ? { rules: RULES } : {}),
   };
   if ((safe.programStyle === 'fullbody' && days > 4) || (safe.programStyle === 'split' && days < 3)) safe.programStyle = 'auto';
   if (safe.weekdays.length !== days) safe.weekdays = DEFAULT_WEEKDAYS[days].slice();
@@ -1157,10 +1224,10 @@ export {
   STABLE_VARIANTS, AXIAL_HEAVY, REQUIRES_FOUNDATION, ADVANCED_ONLY, BALANCE, FOCUS, CUSTOM_FOCUS, AVOID, DAY_SLOTS, SPLITS, FULLBODY_SPLITS, BODY_PART_SPLITS, splitForProfile, SEX,
   GROUP_SLOTS, GROUP_WEIGHT, GROUP_CAP, customSlots, dayLabel,
   PRIORITY_PATTERN, FALLBACK, MACRO, LOADS, HEAVY_LOAD, DEFAULT_LOAD_STEP, roundToStep, loadStepFor, GOAL_CONFIG, GOAL_GUIDANCE, normalizeAnchor, estimated1RM, e1rmConfidence, round2, loadFor, isLoadable,
-  REPS, VOLUME_TARGET, MUSCLE_CAP, PROGRESSION, ageFlags, stableBias,
+  REPS, VOLUME_TARGET, MIN_WEEKLY_SETS, MUSCLE_CAP, PROGRESSION, ageFlags, stableBias,
   focusForPriority, isAvoidedExercise, exercisePreferenceScore, preferExercises, maxDifficultyFor, meetsExperienceGate, HOME_EQUIPMENT, allowedEquipmentFor, isExerciseAllowed, isAutoSelectable,
   slotCount, baseSets, LAST_IN_DAY, orderScore, HEAVY_RANK, markHeavy, canSwap, applySwapsToPlan, buildPlan,
   isHeavy, setsFor, rirFor, repsFor, tempoFor, restFor, progressionSuggestion, targetFor, weeklyVolume,
   restSec, sessionMinutes, scheduleWarnings, frequency, techMarks, WARMUP_GUIDES, warmup, warmupMinutes,
-  DEFAULT_PROFILE, sanitizeProfile, isProfileBuildable,
+  RULES, DEFAULT_PROFILE, sanitizeProfile, isProfileBuildable,
 };
