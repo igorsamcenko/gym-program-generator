@@ -2,6 +2,7 @@ import { sanitizeHistory } from './journalAnalytics.ts';
 import { sanitizeClientProfiles, sanitizeCoachEdits } from './coachTools.ts';
 import { DEFAULT_PROFILE, sanitizeProfile } from './engine.js';
 import { cleanProgram } from './savedProgram.js';
+import { cleanBody } from './bodyLog.js';
 
 export const START_PROFILE = { ...DEFAULT_PROFILE, level: 'beg', sex: 'x' };
 export const APP_STATE_VERSION = 8;
@@ -12,7 +13,7 @@ const isObject = (value) => value && typeof value === 'object' && !Array.isArray
 export function hasSavedWork(state) {
   if (!state) return false;
   return state.built !== false || !!state.screeningRequired || !!state.clientName || state.autoAdjust === false
-    || !!state.pendingAdaptation || [state.anchors, state.swaps, state.journal, state.history, state.clients,
+    || !!state.pendingAdaptation || [state.anchors, state.swaps, state.journal, state.history, state.body, state.clients,
       state.revisions, state.coachEdits?.prescriptions, state.coachEdits?.customExercises]
       .some((value) => value && Object.keys(value).length > 0)
     || ![START_PROFILE, DEFAULT_PROFILE].some(base =>
@@ -269,11 +270,12 @@ export function cancelPendingAdaptation(value, sourceId) {
   return current?.sourceId && current.sourceId === sourceId ? null : current;
 }
 
-export function makeBackupPayload({ profile, anchors, swaps, coachEdits, program, journal, history, revisions, clientName, clients, autoAdjust, pendingAdaptation, built }) {
+export function makeBackupPayload({ profile, anchors, swaps, coachEdits, program, journal, body, history, revisions, clientName, clients, autoAdjust, pendingAdaptation, built }) {
   return {
     ...makeSharePayload({ profile, anchors, swaps, coachEdits, program }),
     journal: cleanJournal(journal),
     history: sanitizeHistory(history),
+    body: cleanBody(body),
     revisions: cleanRevisions(revisions),
     clientName: typeof clientName === 'string' ? clientName.trim().slice(0, 120) : '',
     clients: sanitizeClientProfiles(clients),

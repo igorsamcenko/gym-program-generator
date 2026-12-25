@@ -5,6 +5,7 @@ export type ExerciseSnapshot = {
   name: string;
   sets: SetLog[];
   pain?: number;
+  note?: string;
 };
 
 export type SessionSnapshot = {
@@ -64,7 +65,7 @@ export function sanitizeHistory(value: unknown): SessionSnapshot[] {
           })
         : [];
       const pain = numberOrUndefined(exercise.pain);
-      return [{ exerciseId: exercise.exerciseId.slice(0, 100), name: exercise.name.slice(0, 160), sets, ...(pain === undefined ? {} : { pain }) }];
+      return [{ exerciseId: exercise.exerciseId.slice(0, 100), name: exercise.name.slice(0, 160), sets, ...(pain === undefined ? {} : { pain }), ...(typeof exercise.note === 'string' && exercise.note.trim() ? { note: exercise.note.trim().slice(0, 1000) } : {}) }];
     });
     const volume = snapshotVolume(exercises);
     const readiness = numberOrUndefined(item.readiness);
@@ -89,13 +90,17 @@ export function sanitizeHistory(value: unknown): SessionSnapshot[] {
 }
 
 export function attendanceSummary(history: SessionSnapshot[] = [], plannedSessionsPerWeek = 0, now = Date.now()) {
-  const since = now - 28 * 24 * 60 * 60 * 1000;
-  const completed = sanitizeHistory(history).filter((session) => {
+  const day = 24 * 60 * 60 * 1000, since = now - 28 * day;
+  const sessions = sanitizeHistory(history);
+  const completed = sessions.filter((session) => {
     const timestamp = new Date(session.completedAt).getTime();
     return Number.isFinite(timestamp) && timestamp >= since && timestamp <= now;
   }).length;
-  const planned = Math.max(0, Math.round(Number(plannedSessionsPerWeek) || 0) * 4);
-  return { completed, planned, percent: planned ? Math.min(100, Math.round(completed / planned * 100)) : null };
+  // Хто почав тиждень тому, має й план за тиждень, а не за весь місяць.
+  const first = Math.min(...sessions.map((session) => Date.parse(session.completedAt)).filter(Number.isFinite), now);
+  const days = first <= since ? 28 : Math.min(28, Math.floor((now - first) / day) + 1);
+  const planned = Math.ceil(Math.max(0, Math.round(Number(plannedSessionsPerWeek) || 0)) * days / 7);
+  return { completed, planned, days, percent: planned ? Math.min(100, Math.round(completed / planned * 100)) : null };
 }
 
 export function historySummary(history: SessionSnapshot[] = []) {

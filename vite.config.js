@@ -18,7 +18,6 @@ export default defineConfig({
         start_url: ".",
         scope: ".",
         display: "standalone",
-        orientation: "portrait-primary",
         background_color: "#E9EDEA",
         theme_color: "#14181A",
         icons: [
@@ -31,6 +30,17 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,ico,png,svg,webp,jpg,jpeg}"],
         globIgnores: ["assets/exceljs*.js", "exercise-media/bw-curl-row.webp", "exercise-media/band-calf-v2.webp", "exercise-media/band-leg-ext.webp", "exercise-media/band-calf-thigh.webp", "exercise-media/machine-pullover-v2.webp", "exercise-media/bw-lat-hold.webp", "exercise-media/band-leg-ext-anchor.webp"],
         runtimeCaching: [
+          // Ролики вправ із програми застосунок кладе сюди сам (src/offlineMotion.js), тож рух видно й без інтернету.
+          {
+            urlPattern: /\/exercise-motion\/[^/]+\.mp4$/,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "exercise-motion-v1",
+              rangeRequests: true,
+              expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 90 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
           {
             urlPattern: /\/assets\/exceljs[^/]*\.js$/,
             handler: "CacheFirst",
