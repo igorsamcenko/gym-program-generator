@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createProgram, finishByList, openTab, overflow } from './helpers.js';
+import { MUSCLE } from '../src/data/labels.js';
 
 test.beforeEach(async ({page}) => {
   await page.goto('./');
@@ -61,6 +62,9 @@ test('мінікарта й вкладка м’язів на смартфона
   await expect(preview.locator('.gm-active').first()).toBeAttached();
   await preview.click();
   await expect(nav.locator('[aria-current]')).toHaveText('М’язи');
+  await expect(page.locator('.gm-modes button').first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.gm-legend')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Навантаження', exact: true }).click();
   await expect(page.locator('.gm-legend span')).toHaveCount(5);
   await page.getByRole('button', { name: 'Наступний тиждень' }).click();
   for (const width of [320, 360, 375, 390, 412, 430]) {
@@ -104,6 +108,7 @@ test('анатомічна карта відкриває окремі ділян
 test('градієнт карти прив’язаний до поточного тижня та значень кожної групи', async ({ page }) => {
   await openTab(page, 'М’язи');
   const map = page.getByRole('region', { name: 'Карта навантаження' });
+  await map.getByRole('button', { name: 'Навантаження', exact: true }).click();
   const button = map.getByRole('button', { name: /^Груди ·/ });
   const color = await button.locator('i').evaluate(el => el.style.getPropertyValue('--band'));
   expect(color).toMatch(/^#[0-9a-f]{6}$/);
@@ -115,5 +120,48 @@ test('градієнт карти прив’язаний до поточног�
   const colors = await map.locator('.gm-keys i').evaluateAll(nodes => nodes.map(node => node.style.getPropertyValue('--band')));
   expect(new Set(colors).size).toBeGreaterThan(2);
   expect(await map.locator('.gm-figure-labels').evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThan(100);
+  expect(await overflow(page)).toBe(0);
+});
+
+test('анатомія виділяє лише вибрані м’язи, перемикання режиму не змінює обсяг', async ({ page }, info) => {
+  await openTab(page, 'М’язи');
+  const map = page.getByRole('region', { name: 'Карта навантаження' });
+  await expect(map.locator('.gm-view-anatomy')).toBeVisible();
+  await expect(map.locator('.gm-zone.gm-active:not([data-muscle="back"])')).toHaveCount(0);
+  const groups = Object.keys(MUSCLE);
+  const cards = map.locator('.gm-keys button');
+  expect(await cards.count()).toBe(groups.length);
+  for (const group of groups) {
+    // The actual drawing tap is covered by the separate region test above.
+    // Every card must highlight only its own paired anatomical regions.
+    await map.getByRole('button', { name: new RegExp('^' + MUSCLE[group] + ' ·') }).click();
+    await expect(map.locator('.gm-zone.gm-active:not([data-muscle="' + group + '"])')).toHaveCount(0);
+    expect(await map.locator('.gm-zone.gm-active[data-muscle="' + group + '"]').count()).toBeGreaterThan(0);
+    await expect(map.locator('.gm-keys button[aria-pressed="true"]')).toHaveCount(1);
+  }
+  const back = map.locator('.gm-keys').getByRole('button', { name: /^Спина ·/ });
+  await back.click();
+  await expect(map.locator('.gm-selection strong')).toHaveText('Спина');
+  const orange = map.locator('.gm-zone.gm-active');
+  expect(await orange.count()).toBeGreaterThan(2);
+  expect(await orange.first().evaluate(el => getComputedStyle(el).stroke)).toBe('none');
+  expect(await map.locator('.gm-orange-art').count()).toBe(1);
+  await expect(map.locator('.gm-zone[data-muscle="chest"]').first()).toHaveClass(/gm-neutral/);
+  const volume = await back.locator('b').textContent();
+  await map.getByRole('button', { name: 'Навантаження', exact: true }).click();
+  await expect(map.locator('.gm-view-load')).toBeVisible();
+  await expect(map.locator('.gm-orange-art')).toHaveCount(0);
+  await expect(back.locator('b')).toHaveText(volume);
+  await expect(back).toHaveAttribute('aria-pressed', 'true');
+  await map.getByRole('button', { name: 'Анатомія', exact: true }).click();
+  await expect(map.locator('.gm-zone.gm-active:not([data-muscle="back"])')).toHaveCount(0);
+  await expect(back.locator('b')).toHaveText(volume);
+  await page.getByRole('button', { name: 'Темна тема' }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await map.locator('.gm-map-panel').screenshot({path: info.outputPath('anatomy-orange.png')});
+  await cards.filter({ hasText: 'Трицепс' }).click();
+  await map.getByRole('button', { name: /^Трицепс · довга головка/ }).click();
+  await expect(map.locator('.gm-selection-note')).toHaveText('На малюнку показано всю групу.');
+  await expect(map.locator('.gm-zone.gm-active:not([data-muscle="triceps"])')).toHaveCount(0);
   expect(await overflow(page)).toBe(0);
 });

@@ -25,8 +25,8 @@ export function mapLoad(sets, [lo, hi]) {
   const relative = lo > 0 ? n / lo : 0;
   const percent = Math.round(relative * 100);
   if (!n) return { band: 0, color: '#89949e', percent };
-  if (n < lo) return { band: 1, color: blend('#60778f', '#8ac6ae', relative), percent };
-  if (n <= hi) return { band: 2, color: blend('#8ac6ae', '#70b84f', (n - lo) / Math.max(hi - lo, 0.1)), percent };
-  if (n <= hi * 1.25) return { band: 3, color: blend('#eac14f', '#f29b39', (n - hi) / Math.max(hi * 0.25, 0.1)), percent };
-  return { band: 4, color: blend('#f29b39', '#e34c40', (n - hi * 1.25) / Math.max(hi * 0.35, 0.1)), percent };
+  if (n < lo) return { band: 1, color: blend('#3b6fd1', '#37b4f1', relative), percent };
+  if (n <= hi) return { band: 2, color: blend('#25bb62', '#75d33b', (n - lo) / Math.max(hi - lo, 0.1)), percent };
+  if (n <= hi * 1.25) return { band: 3, color: blend('#ffd34b', '#f99a18', (n - hi) / Math.max(hi * 0.25, 0.1)), percent };
+  return { band: 4, color: blend('#ef4654', '#c91c43', (n - hi * 1.25) / Math.max(hi * 0.35, 0.1)), percent };
 }

@@ -74,3 +74,34 @@
 .gm-legend span i.gm-3{background:linear-gradient(90deg,#eac14f,#f29b39)}
 .gm-legend span i.gm-4{background:linear-gradient(90deg,#f29b39,#e34c40)}
 .gm-legend span i{flex-basis:20px;border-radius:4px}
+
+/* Selection and training volume describe different things. The anatomical
+   view uses the same orange highlight as exercise previews. */
+.gm-modes{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--card);margin:10px 0}
+.gm-modes button{min-height:44px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--ink);font:inherit;font-size:14px;font-weight:650;cursor:pointer}
+.gm-modes button[aria-pressed=true]{background:#ff8a1f;color:#241000;border-color:#ff8a1f}
+.gm-modes button:focus-visible,.gm-selection button:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+.gm-map-panel{min-width:0;scroll-margin-top:110px}
+.gm-selection{display:flex;align-items:center;gap:8px;min-height:44px;padding:5px 3px;font-size:15px}
+.gm-selection-dot{width:11px;height:11px;border-radius:50%;background:#ff8a1f;flex-shrink:0}
+.gm-selection strong{min-width:0}
+.gm-selection button{margin-left:auto;flex-shrink:0;font:inherit;font-size:13px;color:var(--link);padding:8px 0;min-height:44px;border:0;background:transparent;cursor:pointer}
+.gm-view-anatomy .gm-base-art{filter:grayscale(1) brightness(.73)}
+.gm-view-anatomy .gm-zone,.gm-view-anatomy .gm-zone.gm-zone-selected,.gm-view-anatomy .gm-zone:hover{fill:transparent;fill-opacity:1;stroke:none;mix-blend-mode:normal;pointer-events:all}
+.gm-view-load .gm-zone{fill-opacity:.92;mix-blend-mode:color;stroke:none}
+.gm-view-load .gm-zone.gm-0{fill-opacity:0}
+.gm-view-load .gm-zone-selected,.gm-view-load .gm-zone:hover{stroke:#332418;stroke-width:1.8;stroke-opacity:.85;mix-blend-mode:color}
+.gm-view-load .gm-zone-selected.gm-0{fill-opacity:0}
+.gm-keys button[aria-pressed=true],.gm-regions button[aria-pressed=true]{border-color:#ff8a1f;box-shadow:inset 0 0 0 1px #ff8a1f}
+.gm-key-name{display:grid;gap:5px;min-width:0;flex:1}
+.gm-key-track{display:block;height:4px;background:var(--line);border-radius:8px;overflow:hidden}
+.gm-key-track>span{display:block;height:100%;border-radius:inherit}
+.gm-keys button{gap:6px;min-height:54px}
+.gm-keys b small{font-size:12px}
+#muscle-detail{scroll-margin-top:100px}
+.gm-legend span i.gm-0{background:#89949e}
+.gm-legend span i.gm-1{background:linear-gradient(90deg,#3b6fd1,#37b4f1)}
+.gm-legend span i.gm-2{background:linear-gradient(90deg,#25bb62,#75d33b)}
+.gm-legend span i.gm-3{background:linear-gradient(90deg,#ffd34b,#f99a18)}
+.gm-legend span i.gm-4{background:linear-gradient(90deg,#ef4654,#c91c43)}
+.gm-selection-note{display:block;margin-bottom:6px;color:var(--ink);font-size:12px}

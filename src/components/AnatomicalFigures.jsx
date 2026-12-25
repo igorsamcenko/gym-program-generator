@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import anatomy from '../assets/anatomy-map.webp';
 import { MUSCLE, REGION } from '../data/labels.js';
 
@@ -40,23 +41,47 @@ export const anatomicalRegions = {
 };
 
 const visibleRegions = new Set([...front, ...rear].map(([, region]) => region));
+export const hasRegionOutline = region => visibleRegions.has(region);
 
-export default function AnatomicalFigures({ band, color, selected, selectedRegion, choose }) {
-  return <span className="gm-figures gm-anatomy" aria-hidden="true">
+export default function AnatomicalFigures({ band, color, selected, selectedRegion, choose, mode = 'load' }) {
+  const id = useId();
+  const isAnatomy = mode === 'anatomy';
+  const parts = [[front, 428], [rear, 1020]].flatMap(([areas, centre], side) =>
+    [false, true].map(mirror => ({
+      key: side + '-' + String(mirror),
+      transform: mirror ? 'translate(' + (centre * 2) + ' 0) scale(-1 1)' : undefined,
+      areas,
+    }))
+  );
+  const focused = (group, region) => group === selected &&
+    (!selectedRegion || !visibleRegions.has(selectedRegion) || region === selectedRegion);
+  const highlighted = (group, region) => isAnatomy &&
+    (focused(group, region) || (!choose && band(group) === 'active'));
+  return <span className={'gm-figures gm-anatomy gm-view-' + mode} aria-hidden="true">
     <svg viewBox="96 0 1256 1086" preserveAspectRatio="xMidYMid meet">
-      <image href={anatomy} width="1448" height="1086" />
-      {[[front, 428], [rear, 1020]].map(([areas, centre], side) =>
-        [false, true].map(mirror => <g key={side + '-' + String(mirror)}
-          transform={mirror ? 'translate(' + (centre * 2) + ' 0) scale(-1 1)' : undefined}>
-          {areas.map(([group, region, path]) => {
-            const focused = group === selected && (!selectedRegion || !visibleRegions.has(selectedRegion) || region === selectedRegion);
-            return <path key={region} data-muscle={group} data-region={region}
-              className={'gm-zone gm-' + band(group) + (focused ? ' gm-zone-selected' : '')}
-              d={path} style={color ? { '--band': color(group) } : undefined} onClick={choose ? () => choose(group, region) : undefined}>
-              <title>{REGION[region] || MUSCLE[group]}</title>
-            </path>;
-          })}
-        </g>))}
+      {isAnatomy && <defs>
+        <clipPath id={id + '-active'}>
+          {parts.flatMap(({ key, transform, areas }) => areas
+            .filter(([group, region]) => highlighted(group, region))
+            .map(([, region, path]) => <path key={key + '-' + region} d={path} transform={transform} />))}
+        </clipPath>
+        {/* Tint the original texture, rather than paint a flat polygon over it. */}
+        <filter id={id + '-orange'} colorInterpolationFilters="sRGB">
+          <feColorMatrix type="matrix" values=".19 .38 .07 0 .48  .10 .26 .04 0 .12  .025 .05 .01 0 .012  0 0 0 1 0" />
+        </filter>
+      </defs>}
+      <g className="gm-base-art"><image id={id + '-art'} href={anatomy} width="1448" height="1086" /></g>
+      {isAnatomy && <use href={'#' + id + '-art'} clipPath={'url(#' + id + '-active)'}
+        filter={'url(#' + id + '-orange)'} className="gm-orange-art" pointerEvents="none" />}
+      {parts.map(({ key, transform, areas }) => <g key={key} transform={transform}>
+        {areas.map(([group, region, path]) => <path key={region} data-muscle={group} data-region={region}
+          className={'gm-zone gm-' + (isAnatomy ? (highlighted(group, region) ? 'active' : 'neutral') : band(group)) +
+            (focused(group, region) ? ' gm-zone-selected' : '')}
+          d={path} style={!isAnatomy && color ? { '--band': color(group) } : undefined}
+          onClick={choose ? () => choose(group, region) : undefined}>
+          <title>{REGION[region] || MUSCLE[group]}</title>
+        </path>)}
+      </g>)}
     </svg>
     {choose && <span className="gm-figure-labels"><span>Спереду</span><span>Ззаду</span></span>}
   </span>;
