@@ -298,3 +298,4 @@ body{margin:0}
 .tw-body{display:grid;gap:4px;max-width:420px}
 .tw-filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .tk .tw-filters .tk-opt{min-height:44px}
+.tk .tw-pair{margin-top:12px}
