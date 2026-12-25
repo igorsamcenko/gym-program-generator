@@ -38,7 +38,7 @@ describe('звичні вправи замість маловідомих', () =
     expect(isExerciseAllowed(chinup, { ...home, level: 'beg' })).toBe(false);
     expect(isExerciseAllowed(chinup, { ...home, limits: ['shoulder'] })).toBe(false);
     expect(isExerciseAllowed(chinup, { ...home, avoid: ['pullups'] })).toBe(false);
-    expect(isLoadable(chinup)).toBe(false);
+    expect(isLoadable(chinup)).toBe(true);
   });
 
   it('віджимання на брусах вагою тіла доступні з базовою підготовкою, а не лише просунутим', () => {
@@ -50,7 +50,7 @@ describe('звичні вправи замість маловідомих', () =
     expect(isExerciseAllowed(dips, { ...gym, avoid: ['dips'] })).toBe(false);
     expect(isExerciseAllowed(dips, { ...gym, balance: 'support' })).toBe(false);
     expect(isExerciseAllowed(dips, profile({ place: 'home', homeEquipment: ['dumbbell', 'pullupbar'] }))).toBe(false);
-    expect(isLoadable(dips)).toBe(false);
+    expect(isLoadable(dips)).toBe(true);
     expect(isAutoSelectable(byId('weighted_dips'), gym)).toBe(false);
   });
 

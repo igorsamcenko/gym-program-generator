@@ -45,7 +45,7 @@ export function snapshotVolume(exercises: ExerciseSnapshot[] = []): number {
 
 export function sanitizeHistory(value: unknown): SessionSnapshot[] {
   if (!Array.isArray(value)) return [];
-  return value.slice(-200).flatMap((raw): SessionSnapshot[] => {
+  return value.slice(-1000).flatMap((raw): SessionSnapshot[] => {
     if (!raw || typeof raw !== 'object') return [];
     const item = raw as Record<string, unknown>;
     if (typeof item.completedAt !== 'string' || !Array.isArray(item.exercises)) return [];

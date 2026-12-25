@@ -3,19 +3,19 @@ import { useEffect, useRef, useState } from 'react';
 import { ExerciseStage } from './ExerciseStage.jsx';
 import { Technique } from './Technique.jsx';
 import ReserveHelp, { ReserveText } from './ReserveHelp.jsx';
-import { isLoadable, progressionSuggestion, restFor, restSec, rirFor, setsFor, tempoFor } from '../engine.js';
+import { isAddedLoad, isLoadable, progressionSuggestion, restFor, restSec, rirFor, setsFor, tempoFor } from '../engine.js';
 import { keepAwake, prepareSound, restSignal } from '../restSignal.js';
 import { plural, uniLabel } from '../data/labels.js';
-import { fillFromPlan, isLogged, loggedCount, parseNumber, reserveGoal, showNumber, suggestSet, writeSet } from '../sessionFlow.js';
+import { fillFromPlan, isLogged, loggedCount, pairMate, pairStep, parseNumber, reserveGoal, showNumber, suggestSet, writeSet } from '../sessionFlow.js';
 
-const unit = (item) => (item.ex.eq === 'dumbbell' ? 'кг на гантель' : 'кг');
-const weightLabel = (item) => (item.ex.eq === 'dumbbell' ? 'Вага гантелі, кг' : 'Вага, кг');
+const unit = (item) => (isAddedLoad(item.ex) ? 'кг додатково' : item.ex.eq === 'dumbbell' ? 'кг на гантель' : 'кг');
+const weightLabel = (item) => (isAddedLoad(item.ex) ? 'Додаткова вага, кг' : item.ex.eq === 'dumbbell' ? 'Вага гантелі, кг' : 'Вага, кг');
 
 // Вага темна, повтори сині, запас помаранчевий - однаково в усіх екранах.
 export function SetValues({ set, item }) {
   const timed = item.ex.u === 'time';
   return <span className="tw-values">
-    {set.weight > 0 && <span className="tw-kg">{showNumber(set.weight)}<small>кг</small></span>}
+    {set.weight > 0 && <span className="tw-kg">{isAddedLoad(item.ex) ? '+' : ''}{showNumber(set.weight)}<small>кг</small></span>}
     <span className="tw-reps">{set.weight > 0 ? '× ' : ''}{set.reps}<small>{timed ? 'с' : plural(set.reps, 'повтор', 'повтори', 'повторів')}</small></span>
   </span>;
 }
@@ -119,6 +119,7 @@ export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, 
   const options = optionsFor?.(at) || [];
   const finished = open < 0;
   const hint = finished ? progressionSuggestion(log, item, week, plan, heavy, upcomingFor?.(row.id, log)) : '';
+  const mate = pairMate(rows, at), partner = rows[mate];
   const seconds = restSec(restFor(item, plan, heavy));
   const startRest = () => { prepareSound(); setRestOver(false); setRest({ until: Date.now() + seconds * 1000, seconds }); };
   const stopRest = () => { setRestOver(false); setRest({ until: 0, seconds: 0 }); };
@@ -130,18 +131,21 @@ export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, 
     requestAnimationFrame(() => { window.scrollTo(0, 0); head.current?.focus({ preventScroll: true }); });
   };
   const save = (value) => {
-    if (edit == null) { if (autoTimer) startRest(); else setRestOver(false); }
-    setUndo({ index: current, sets, done: !!log.done });
     const next = writeSet(sets, current, value, row.sets);
+    const step = edit == null ? pairStep(rows, { ...logs, [row.id]: { sets: next } }, at) : { to: at, rest: false };
+    if (edit == null) { if (step.rest && autoTimer) startRest(); else stopRest(); }
+    setUndo({ index: current, sets, done: !!log.done, at, id: row.id });
     onLog(row.id, 'sets', next);
     if (!log.done && Array.from({ length: row.sets }).every((_, index) => isLogged(next[index]))) onLog(row.id, 'done', true);
     setEdit(null);
+    if (step.to !== at) { setTechnique(false); setReserve(false); setSwapping(false); setAt(step.to); }
     requestAnimationFrame(() => active.current?.scrollIntoView({ block: 'center' }));
   };
   const undoSave = () => {
     stopRest();
-    onLog(row.id, 'sets', undo.sets);
-    onLog(row.id, 'done', undo.done);
+    onLog(undo.id, 'sets', undo.sets);
+    onLog(undo.id, 'done', undo.done);
+    setAt(undo.at);
     setUndo(null);
   };
   const clear = () => {
@@ -162,6 +166,7 @@ export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, 
       <p>{[row.timed ? '' : 'Темп ' + tempoFor(item, week, heavy), uniLabel(item.ex), heavy ? 'важкий блок' : ''].filter(Boolean).join(' · ')}</p>
     </ExerciseStage>
     {reserve && !row.timed && <div className="tw-reserve-panel" role="note"><ReserveText /></div>}
+    {partner && <p className="tw-tip"><b>Вправа в парі.</b> Після кожного підходу переходь до вправи «{partner.item.ex.n}» без паузи, а відпочивай після обох.</p>}
     <PreviousSets previous={last} item={item} />
     <button type="button" className="tk-mini tk-ex-action" aria-expanded={technique} onClick={() => setTechnique(!technique)}>{technique ? 'Згорнути техніку' : 'Техніка'}</button>
     {options.length > 0 && !finished && <button type="button" className="tk-mini tk-ex-action" aria-expanded={swapping} onClick={() => setSwapping(!swapping)}>Замінити на сьогодні</button>}
@@ -179,7 +184,7 @@ export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, 
     <div role="status">
       {restOver && <p className="tw-tip">Пауза скінчилася, час наступного підходу.</p>}
       {undo && <div className="tw-undo">
-        Підхід {undo.index + 1} записано
+        {undo.id === row.id ? '' : `${partner?.item.ex.n || 'Попередня вправа'}: `}{undo.id === row.id ? 'Підхід' : 'підхід'} {undo.index + 1} записано
         <button type="button" className="tk-mini" onClick={undoSave}>Скасувати запис</button>
       </div>}
     </div>

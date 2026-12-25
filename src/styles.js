@@ -139,6 +139,7 @@ export const CSS = `
 .tk-exname{font-weight:700;font-size:19px;line-height:1.4;margin-bottom:14px;}
 .tk-badge{font-family:ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace;font-size:10px;letter-spacing:.06em;padding:2px 6px;border-radius:2px;margin-left:6px;white-space:nowrap;}
 .tk-b-heavy{background:var(--hot);color:#fff;}
+.tk-b-pair{background:var(--line);color:var(--ink);}
 .tk-b-prio{background:var(--deep);color:#fff;}
 .tk-b-tech{background:var(--surf);color:var(--steel);border:1px solid var(--line);}
 

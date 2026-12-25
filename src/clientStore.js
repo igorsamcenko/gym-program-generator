@@ -4,12 +4,13 @@
 // Стан у сховищі лишається у форматі версії 8: угорі відкрита людина, у clients - усі.
 // Додано лише clientId, тож старі записи відкриваються, а старий застосунок прочитає нові.
 import { EX } from './data/exercises.js';
-import { applySwapsToPlan, buildPlan, isHeavy, sanitizeProfile, setsFor } from './engine.js';
+import { applySwapsToPlan, isHeavy, sanitizeProfile, setsFor } from './engine.js';
+import { packProgram, restorePlan } from './savedProgram.js';
 import { applyCoachEdits, sanitizeClientProfiles, sanitizeCoachEdits } from './coachTools.ts';
 import { completedSetCount, sanitizeHistory } from './journalAnalytics.ts';
 import { replacedLogs, sessionExercises, sessionSnapshot } from './journalSession.js';
 import {
-  APP_STATE_VERSION, cleanAnchors, cleanJournal, cleanPendingAdaptation, cleanRevisions, hasSavedWork, hydrateSwaps, serializeSwaps,
+  APP_STATE_VERSION, cleanAnchors, cleanJournal, cleanPendingAdaptation, cleanRevisions, hasSavedWork, hydrateSwaps, programPart, serializeSwaps,
 } from './appState.js';
 
 export const UNNAMED = 'Без імені';
@@ -34,6 +35,7 @@ export function packState(live) {
     built: !!live.built,
     screeningRequired: live.screeningRequired === true,
     ageConfirmed: live.ageConfirmed !== false,
+    ...programPart(live.program),
     ...(live.coachRef ? { coachRef: text(live.coachRef, 100) } : {}),
   };
 }
@@ -71,12 +73,22 @@ function covers(live, stored) {
     && Number(a.profile?.age) === Number(b.profile?.age) && a.profile?.sex === b.profile?.sex;
 }
 
+// Записи, зроблені до появи готової програми: складаємо її один раз і далі не змінюємо.
+export function keepProgram(state) {
+  if (!state?.profile || state.built === false || state.program) return state;
+  try { return { ...state, program: packProgram(restorePlan(sanitizeProfile(state.profile))) }; }
+  catch { return state; }
+}
+
 // Відкриває запис зі сховища. У старому форматі відкрита людина не мала id і могла
 // розійтися зі збереженим профілем із тим самим іменем: тоді лишаємо обидва записи.
 export function openWorkspace(saved) {
-  const clients = sanitizeClientProfiles(saved?.clients);
+  const clients = sanitizeClientProfiles(saved?.clients).map((client) => {
+    const state = keepProgram(client.state);
+    return state === client.state ? client : { ...client, state };
+  });
   if (!saved) return { clients, clientId: newClientId(), live: null };
-  const live = { ...saved, clients: undefined };
+  const live = keepProgram({ ...saved, clients: undefined });
   if (typeof saved.clientId === 'string' && saved.clientId) {
     const id = saved.clientId.slice(0, 100);
     return { clients: syncClient(clients, id, live), clientId: id, live };
@@ -95,7 +107,7 @@ const lastTouch = (client) => {
   const times = [client.savedAt, ...(state.history || []).map((session) => session.completedAt), ...Object.values(state.journal || {}).map((entry) => entry?.updatedAt)];
   return Math.max(0, ...times.map((value) => Date.parse(value)).filter(Number.isFinite));
 };
-const program = (state) => JSON.stringify([sanitizeProfile(state.profile), serializeSwaps(state.swaps)]);
+const program = (state) => JSON.stringify([sanitizeProfile(state.profile), serializeSwaps(state.swaps), keepProgram(state).program?.days]);
 const byDate = (a, b) => Date.parse(a.completedAt) - Date.parse(b.completedAt);
 
 // Дві версії тієї самої людини: основа новіша, завершені тренування беремо з обох.
@@ -153,7 +165,7 @@ export function mergeBackup(current, raw) {
 // Програма людини так, як її бачить журнал: із замінами й правками тренера.
 export function programView(state) {
   if (!state?.profile || (state.built === false && !state.screeningRequired)) return null;
-  const plan = buildPlan(sanitizeProfile(state.profile));
+  const plan = restorePlan(sanitizeProfile(state.profile), state.program);
   return applyCoachEdits(applySwapsToPlan(plan, hydrateSwaps(state.swaps, EX)), state.coachEdits);
 }
 

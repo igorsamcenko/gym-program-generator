@@ -3,7 +3,11 @@ const HEAVY_LOAD = 1.12; // лише міграція старих числов�
 
 // Версія правил, за якою програма добирає вправи й паузи. Збережені раніше програми
 // її не мають, тож їхні вправи не змінюються посеред циклу після оновлення застосунку.
-const RULES = 2;
+// 2 - звірка з дослідженнями (24.12.2026); 3 - розподіл підходів за часом, порядок базових
+// вправ, вправи в парі, повтори для ваги тіла та еспандера (26.12.2026).
+const RULES = 3;
+const followsRules = (plan, version) => (plan?.profile?.rules || 0) >= version;
+const isFreeLoad = (ex) => ex.eq === 'bodyweight' || ex.eq === 'band';
 
 // Стеля ваги для підлітка-новачка в перші тижні, частка від розрахункового максимуму.
 const ENTRY_LOAD = 0.6;
@@ -74,15 +78,17 @@ export function nextStep(sets, { item, week, heavy, plan }) {
   if (item.ex.u === 'time' || !isLoadable(item.ex) || Number(item.coach?.load) > 0) return null;
   const [low, high] = rangeNumbers(repsFor(item, plan.profile.goal, week, heavy, plan));
   if (!high) return null;
-  const rated = (sets || []).filter((set) => Number(set.weight) > 0 && Number(set.reps) > 0 && set.rir != null)
-    .map((set) => ({ weight: Number(set.weight), reps: Number(set.reps), rir: Math.min(5, Number(set.rir)) }));
+  const added = isAddedLoad(item.ex);
+  const rated = (sets || []).filter((set) => (added || Number(set.weight) > 0) && Number(set.reps) > 0 && set.rir != null)
+    .map((set) => ({ weight: Number(set.weight) || 0, reps: Number(set.reps), rir: Math.min(5, Number(set.rir)) }));
   if (!rated.length) return null;
-  const power = (set) => set.weight * capacity(set.reps, set.rir);
+  const power = (set) => (added ? set.weight + 75 : set.weight) * capacity(set.reps, set.rir);
   const best = rated.reduce((top, set) => (power(set) > power(top) ? set : top));
   const { weight } = best, rir = rirFor(item, week, plan), step = loadStepFor(item);
   const result = (kind, value, extra) => ({ kind, weight: value, low, high, rir, ...extra });
   const full = sets.length >= setsFor(item, week, plan, heavy) && rated.length === sets.length
     && rated.every((set) => set.weight === weight && set.reps >= high && Number(set.rir) >= rir);
+  if (full && added && !plan.flags.teen) return result('up', roundLoad(weight + step));
   if (full && !plan.flags.teen) {
     // Крок доречний, коли з новою вагою вийде хоча б нижня межа повторів із тим самим запасом.
     const weakest = Math.min(...rated.map((set) => set.reps));
@@ -93,6 +99,7 @@ export function nextStep(sets, { item, week, heavy, plan }) {
   }
   // Один повтор різниці - звичайна похибка в оцінці запасу, через неї вагу не знижуємо.
   if (best.reps + best.rir < low + rir - 1) {
+    if (added) return weight > 0 ? result('down', Math.max(0, roundLoad(weight - step))) : result('keep', 0);
     const fits = Math.floor(weight * capacity(best.reps, best.rir) / capacity(low, rir) / step + 1e-9) * step;
     const lower = Math.min(fits, weight - step);
     if (lower > 0) return result('down', roundLoad(lower));
@@ -124,6 +131,7 @@ function loadFor(item, week, heavy, anchors, plan) {
   if (!anchor) return null;
   if (anchor.legacy) return roundToStep(anchor.weight * week.load * (heavy ? HEAVY_LOAD : 1) * adaptationFactor, step);
   const next = anchors[item.ex.id].next;
+  if (isAddedLoad(item.ex)) return week.deload || week.entry || adaptationFactor < 1 ? null : next?.weight ?? anchor.weight;
   if (next && !week.entry && item.ex.u !== 'time') return loadFromStep(next, item, week, heavy, plan, step, adaptationFactor);
   const range = repsFor(item, plan?.profile?.goal || 'hyper', week, heavy, plan);
   const targetReps = prescriptionMidpoint(range, 8);
@@ -136,7 +144,10 @@ function loadFor(item, week, heavy, anchors, plan) {
   return e1rm == null ? null : roundToStep(e1rm * repMatchedPct * deloadFactor * adaptationFactor, step);
 }
 // вправи, для яких має сенс вести робочу вагу
-const isLoadable = (ex) => !ex.noLoad && ['barbell', 'dumbbell', 'machine', 'cable', 'dipstation'].includes(ex.eq);
+// Вага на поясі: власну вагу застосунок не знає, тому рахує лише додаткові кілограми.
+const ADDED_LOAD = new Set(['pullup', 'chinup', 'dips', 'weighted_dips']);
+const isAddedLoad = (ex) => ADDED_LOAD.has(ex?.id);
+const isLoadable = (ex) => isAddedLoad(ex) || !ex.noLoad && ['barbell', 'dumbbell', 'machine', 'cable', 'dipstation'].includes(ex.eq);
 
 const REPS = {
   strength: { comp: '3–6', iso: '8–12' },
@@ -165,6 +176,8 @@ function plannedSets(item, week, plan, heavy) {
   let n = manual > 0
     ? Math.max(1, Math.round(manual * (item.coach?.fixedSets ? 1 : week.mult) * m))
     : Math.max(1, Math.round(item.base * week.mult * m * goalFactor));
+  // Стеля підходів, з якою найважчий тиждень ще вкладається у вибраний час.
+  if (item.max > 0 && !(manual > 0)) n = Math.min(n, item.max);
   // запобіжник: обсяг зрізається з ізоляції, база не чіпається
   if (plan.profile.fatigue && item.ex.t === 'iso' && !week.deload) n = Math.max(1, n - 1);
   if (plan.adaptation?.setFactor < 1 && !week.deload) n = Math.max(1, Math.floor(n * plan.adaptation.setFactor));
@@ -173,14 +186,22 @@ function plannedSets(item, week, plan, heavy) {
 function rirFor(item, week, plan) {
   const raw = Number.isFinite(Number(item.coach?.rir)) ? Number(item.coach.rir) : item.ex.t === 'comp' ? week.rb : week.ri;
   const floor = plan.flags.teen || plan.flags.senior || plan.profile.level === 'beg' ? 2 : 0;
+  if (followsRules(plan, 3) && isFreeLoad(item.ex) && !week.deload && !week.entry && !item.coach?.rir) return Math.max(Math.min(raw, 2), floor);
   return Math.max(raw, floor);
 }
 function repsFor(item, goal, week, heavy, plan) {
   if (item.coach?.reps) return item.coach.reps;
   if (heavy && goal !== 'strength') return '3–6';
   if (item.ex.u === 'time') return week.deload ? '20–40 с' : '30–60 с';
+  // Без ваги, яку можна додати, стимул дає лише підхід майже до відмови, тому діапазон ширший.
+  if (followsRules(plan, 3) && isFreeLoad(item.ex) && !week.entry && !(plan.flags.teen && plan.profile.level === 'beg')) {
+    if (plan.flags.senior) return '8–20';
+    return item.ex.t === 'comp' ? '8–25' : '12–25';
+  }
   if (item.ex.t === 'comp' && (week.entry || plan?.flags?.senior || (plan?.flags?.teen && goal === 'strength'))) return '8–12';
   if (goal === 'strength' && item.ex.t === 'comp') {
+    // Випади, зашагування та вправи з гантелями обмежує рівновага й хват, а не сила.
+    if (followsRules(plan, 3) && (item.ex.p === 'lunge' || item.ex.eq === 'dumbbell')) return '6–10';
     if (plan?.profile?.level === 'beg') return '6–8';
     if (plan?.profile?.level === 'int') return '4–6';
   }
@@ -197,9 +218,9 @@ function restFor(item, plan, heavy) {
   if (item.coach?.rest) return item.coach.rest;
   if (heavy) return '3–4 хв';
   const config = GOAL_CONFIG[plan.profile.goal] || GOAL_CONFIG.hyper;
-  if (plan.profile.rules !== RULES && plan.profile.goal === 'fatloss' && item.ex.t === 'iso') return '45–75 с';
+  if (!followsRules(plan, 2) && plan.profile.goal === 'fatloss' && item.ex.t === 'iso') return '45–75 с';
   // Новачкам вистачає коротшої паузи, ніж тренованим.
-  if (plan.profile.rules === RULES && plan.profile.goal === 'strength' && plan.profile.level === 'beg' && item.ex.t === 'comp') return '2–3 хв';
+  if (followsRules(plan, 2) && plan.profile.goal === 'strength' && plan.profile.level === 'beg' && item.ex.t === 'comp') return '2–3 хв';
   return item.ex.t === 'iso' ? config.isoRest : config.compRest;
 }
 const kilos = (value) => String(value).replace('.', ',') + ' кг';
@@ -234,7 +255,8 @@ function progressionSuggestion(log, item, week, plan, heavy, upcoming) {
     if (plan.flags.teen) return 'Нехай тренер перевірить техніку. Якщо все гаразд, вагу можна збільшити на 5–10 %: впиши її на наступному тренуванні.' + planned;
     if (item.ex.eq === 'band') return 'Якщо всі підходи були під контролем, спробуй трохи тугішу резинку й почни знову з нижньої межі повторів.';
     if (!isLoadable(item.ex)) return 'Спробуй трохи складніший варіант вправи або зменш допомогу, але залиш той самий запас повторів.';
-    if (new Set(log.sets.map((set) => set.weight)).size > 1) return 'Вага в підходах була різна. Щоб побачити прогрес, порівнюй повтори й запас з однаковою вагою.' + planned;
+    if (new Set(log.sets.map((set) => Number(set.weight) || 0)).size > 1) return 'Вага в підходах була різна. Щоб побачити прогрес, порівнюй повтори й запас з однаковою вагою.' + planned;
+    if (isAddedLoad(item.ex) && step?.kind === 'up') return `Усі повтори й запас на місці, час додати ${kilos(loadStepFor(item))} на пояс.` + planned;
     if (!(log.sets[0].weight > 0)) return 'Щоб оцінити прогрес, додай у журнал вагу кожного підходу.';
     if (week.entry) return 'Перші тижні вага навмисно легка: спершу закріпи техніку.' + planned;
     const unit = item.ex.eq === 'dumbbell' ? ' на кожну гантель' : '', size = kilos(loadStepFor(item));
@@ -249,4 +271,4 @@ function progressionSuggestion(log, item, week, plan, heavy, upcoming) {
   return 'Залиш цю вагу й спробуй зробити більше повторів, не виходячи за верхню межу.' + planned;
 }
 
-export { RULES, HEAVY_LOAD, DEFAULT_LOAD_STEP, roundToStep, round2, loadStepFor, GOAL_CONFIG, GOAL_GUIDANCE, normalizeAnchor, estimated1RM, e1rmConfidence, loadFor, isLoadable, REPS, PROGRESSION, setsFor, rirFor, repsFor, tempoFor, restFor, progressionSuggestion };
+export { RULES, HEAVY_LOAD, DEFAULT_LOAD_STEP, roundToStep, round2, loadStepFor, GOAL_CONFIG, GOAL_GUIDANCE, normalizeAnchor, estimated1RM, e1rmConfidence, loadFor, isLoadable, isAddedLoad, REPS, PROGRESSION, setsFor, rirFor, repsFor, tempoFor, restFor, progressionSuggestion };

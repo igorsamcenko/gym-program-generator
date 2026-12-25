@@ -1,10 +1,12 @@
 // Run the same script from the project root on both revisions. Count schedule
 // items once per day template and time limits once per day of every week.
 import {
-  buildPlan, DEFAULT_PROFILE as base, frequency, sessionMinutes, isExerciseAllowed, warmup, rirFor, isHeavy,
+  buildPlan, DEFAULT_PROFILE, RULES, frequency, sessionMinutes, isExerciseAllowed, warmup, rirFor, isHeavy,
 } from '../src/engine.js';
 import { homeFeasibility } from '../src/homeFeasibility.js';
 
+// Нові програми складаються за поточними правилами.
+const base = { ...DEFAULT_PROFILE, rules: RULES };
 const counts = {
   profiles: 0, sessions: 0, timeOver: 0, disallowed: 0, duplicates: 0, empty: 0,
   noBack: 0, incomplete: 0, unwarned: 0, noEquipmentFix: 0, incompleteAfterFix: 0, noScheduleFix: 0, belowTwoGym: 0, gym: 0, floor: 0, deadBug: 0, balance: 0, bench: 0, teen: 0,
