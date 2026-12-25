@@ -35,7 +35,7 @@ export default function LineChart({ points, label, unit, describe = () => '' }) 
   };
   return <div className="tw-chart">
     <p className="tw-chart-now" aria-live="polite"><b>{comma(point.value)} {unit}</b> <span>{full(point.at)}{describe(point) ? ' · ' + describe(point) : ''}</span></p>
-    <svg viewBox={`0 0 ${W} ${H}`} role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={points.length - 1} aria-valuenow={at}
+    {points.length < 2 ? <p className="tk-hint">Графік з’явиться після другого запису.</p> : <svg viewBox={`0 0 ${W} ${H}`} role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={points.length - 1} aria-valuenow={at}
       aria-valuetext={`${full(point.at)}: ${comma(point.value)} ${unit}`} onPointerDown={nearest} onPointerMove={nearest} onKeyDown={key}>
       {scale.map((value) => <g key={value}><line className="is-grid" x1={LEFT} x2={W - RIGHT} y1={y(value)} y2={y(value)} />
         <text x={LEFT - 6} y={y(value) + 4} textAnchor="end">{comma(value)}</text></g>)}
@@ -45,6 +45,6 @@ export default function LineChart({ points, label, unit, describe = () => '' }) 
       <polyline points={points.map((item, index) => `${x(index)},${y(item.value)}`).join(' ')} />
       {(points.length <= 20 ? points : [points.at(-1)]).map((item) => <circle key={item.id || item.at} cx={x(points.indexOf(item))} cy={y(item.value)} r="4" />)}
       <circle className="is-picked" cx={x(at)} cy={y(point.value)} r="6" />
-    </svg>
+    </svg>}
   </div>;
 }

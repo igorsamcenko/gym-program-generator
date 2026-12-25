@@ -52,3 +52,26 @@ for (const [button, same] of [['Почати з тими самими вправ
     await expect(page.getByText('Ще немає')).toHaveCount(0);
   });
 }
+
+test('у парі підходи чергуються, а пауза починається після обох вправ', async ({ page }) => {
+  const profile = { age: 35, sex: 'm', level: 'adv', days: 4, timeCap: 60, place: 'gym', goal: 'hyper', rules: 3 };
+  await page.addInitScript((value) => { if (!sessionStorage.getItem('seeded')) { indexedDB.deleteDatabase('training-constructor'); localStorage.setItem('tk-state', value); sessionStorage.setItem('seeded', '1'); } },
+    JSON.stringify({ version: 8, personal: true, profile, anchors: {}, swaps: {}, journal: {}, history: [], built: true }));
+  await page.goto('./');
+  const list = page.locator('.tw-brief li').filter({ hasText: 'пара 1' });
+  await expect(list).toHaveCount(2);
+  const names = (await list.locator('> span:first-child').allInnerTexts()).map((text) => text.split(' · ')[0].trim());
+  await page.getByRole('button', { name: 'Почати тренування' }).click();
+  await page.getByRole('navigation', { name: 'Вправи тренування' }).getByRole('button', { name: names[0] }).click();
+  const heading = page.locator('.tw-guided h2'), rest = page.getByRole('button', { name: /Пауза .*зупинити/ });
+  await expect(heading).toHaveText(names[0]);
+  await page.getByRole('button', { name: /^Запас 3, записати/ }).click();
+  await expect(heading).toHaveText(names[1]);
+  await expect(rest).toHaveCount(0);
+  await page.getByRole('button', { name: /^Запас 3, записати/ }).click();
+  await expect(heading).toHaveText(names[0]);
+  await expect(rest).toBeVisible();
+  await page.getByRole('button', { name: 'Скасувати запис' }).click();
+  await expect(heading).toHaveText(names[1]);
+  await expect(page.locator('.tw-bar-title')).toContainText('записано 1 з');
+});

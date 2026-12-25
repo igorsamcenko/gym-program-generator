@@ -138,7 +138,12 @@ export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, 
     onLog(row.id, 'sets', next);
     if (!log.done && Array.from({ length: row.sets }).every((_, index) => isLogged(next[index]))) onLog(row.id, 'done', true);
     setEdit(null);
-    if (step.to !== at) { setTechnique(false); setReserve(false); setSwapping(false); setAt(step.to); }
+    if (step.to !== at) {
+      // Інша вправа пари: показуємо її з назвою й рухом, а не лише поле підходу.
+      setTechnique(false); setReserve(false); setSwapping(false); setAt(step.to);
+      requestAnimationFrame(() => { window.scrollTo(0, 0); head.current?.focus({ preventScroll: true }); });
+      return;
+    }
     requestAnimationFrame(() => active.current?.scrollIntoView({ block: 'center' }));
   };
   const undoSave = () => {
@@ -166,7 +171,7 @@ export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, 
       <p>{[row.timed ? '' : 'Темп ' + tempoFor(item, week, heavy), uniLabel(item.ex), heavy ? 'важкий блок' : ''].filter(Boolean).join(' · ')}</p>
     </ExerciseStage>
     {reserve && !row.timed && <div className="tw-reserve-panel" role="note"><ReserveText /></div>}
-    {partner && <p className="tw-tip"><b>Вправа в парі.</b> Після кожного підходу переходь до вправи «{partner.item.ex.n}» без паузи, а відпочивай після обох.</p>}
+    {partner && <p className="tw-tip tw-pair"><b>Вправа в парі.</b> Після кожного підходу переходь до вправи «{partner.item.ex.n}» без паузи, а відпочивай після обох.</p>}
     <PreviousSets previous={last} item={item} />
     <button type="button" className="tk-mini tk-ex-action" aria-expanded={technique} onClick={() => setTechnique(!technique)}>{technique ? 'Згорнути техніку' : 'Техніка'}</button>
     {options.length > 0 && !finished && <button type="button" className="tk-mini tk-ex-action" aria-expanded={swapping} onClick={() => setSwapping(!swapping)}>Замінити на сьогодні</button>}
@@ -205,7 +210,7 @@ export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, 
         <p className="tk-hint">0 означає, що болю немає. Якщо біль 4 або більше, вагу не підвищуй. Якщо біль різкий, припини вправу.</p>
         <label className="tk-lbl">Нотатка до вправи<input className="tw-input" type="text" maxLength="1000" value={log.note ?? ''} onChange={(e) => onLog(row.id, 'note', e.target.value)} /></label></div>
     </details>
-    {rows[at + 1] && <p className="tk-hint">Далі — {rows[at + 1].item.ex.n}</p>}
+    {rows[at + 1] && mate <= at && <p className="tk-hint">Далі — {rows[at + 1].item.ex.n}</p>}
     <label className="tk-check"><input type="checkbox" checked={autoTimer} onChange={event => {
       const enabled = event.target.checked;
       setAutoTimer(enabled);
