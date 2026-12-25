@@ -1,9 +1,10 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { BACKUP_KEY } from '../progress.js';
 import { protect, unprotect } from '../protectedData.js';
 
 const Lock = createContext(null);
 const LOCK_KEY = 'tk-screen-lock';
-const stampKey = 'tk-backup-at';
+const stampKey = BACKUP_KEY;
 const read = key => { try { return localStorage.getItem(key); } catch { return null; } };
 
 function SecretForm({ title, create, submit, cancel, children }) {

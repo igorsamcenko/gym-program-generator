@@ -5,6 +5,7 @@
 // Додано лише clientId, тож старі записи відкриваються, а старий застосунок прочитає нові.
 import { EX } from './data/exercises.js';
 import { applySwapsToPlan, isHeavy, sanitizeProfile, setsFor } from './engine.js';
+import { cleanBody, mergeBody } from './bodyLog.js';
 import { packProgram, restorePlan } from './savedProgram.js';
 import { applyCoachEdits, sanitizeClientProfiles, sanitizeCoachEdits } from './coachTools.ts';
 import { completedSetCount, sanitizeHistory } from './journalAnalytics.ts';
@@ -27,6 +28,7 @@ export function packState(live) {
     swaps: serializeSwaps(live.swaps),
     journal: cleanJournal(live.journal),
     history: sanitizeHistory(live.history),
+    body: cleanBody(live.body),
     coachEdits: sanitizeCoachEdits(live.coachEdits),
     revisions: cleanRevisions(live.revisions),
     clientName: text(live.clientName, 120),
@@ -68,7 +70,8 @@ export function uniqueName(clients, name) {
 function covers(live, stored) {
   const a = packState(live), b = packState(stored);
   const sessions = new Set(a.history.map((session) => session.id));
-  return b.history.every((session) => sessions.has(session.id))
+  const days = new Set(a.body.map((entry) => entry.date));
+  return b.history.every((session) => sessions.has(session.id)) && b.body.every((entry) => days.has(entry.date))
     && Object.keys(b.journal).every((key) => key in a.journal)
     && Number(a.profile?.age) === Number(b.profile?.age) && a.profile?.sex === b.profile?.sex;
 }
@@ -119,7 +122,7 @@ export function mergeClient(local, incoming) {
   const journal = program(base.state) === program(other.state)
     ? { ...cleanJournal(other.state.journal), ...cleanJournal(base.state.journal) }
     : cleanJournal(base.state.journal);
-  return { ...base, id: local.id, state: { ...base.state, history, journal } };
+  return { ...base, id: local.id, state: { ...base.state, history, journal, body: mergeBody(base.state.body, other.state.body) } };
 }
 
 // Люди з файлу резервної копії разом із тією, що була відкрита вгорі.

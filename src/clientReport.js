@@ -23,11 +23,12 @@ export function makeReport({ ref, sessions, journal = {}, isLight = () => false 
     v: 1, kind: 'training-report', ...(ref ? { ref } : {}),
     sessions: sessions.slice(-MAX_SESSIONS).flatMap((session) => {
       const current = journal[`session:${session.week - 1}:${session.day - 1}`]?.sessionId === session.id;
-      const texts = notes && current ? Object.fromEntries(session.exercises.flatMap(({ exerciseId }) => {
-        const note = journal[journalKey(session.week - 1, session.day - 1, exerciseId)]?.note;
+      const texts = notes ? Object.fromEntries(session.exercises.flatMap(({ exerciseId, note: old }) => {
+        const note = (current && journal[journalKey(session.week - 1, session.day - 1, exerciseId)]?.note) || old;
         return note ? [[exerciseId, note]] : [];
       })) : {};
-      const copy = { ...session, light: isLight(session), notes: texts };
+      const exercises = session.exercises.map((exercise) => { const copy = { ...exercise }; delete copy.note; return copy; });
+      const copy = { ...session, exercises, light: isLight(session), notes: texts };
       if (!notes) delete copy.note;
       return cleanSession(copy);
     }),
@@ -72,7 +73,8 @@ export function applyReport(state, report, { view = null, replace = false } = {}
   let changed = null;
   const targetsOf = (session) => (sameDay(view, session) ? sessionTargets(view, session.week - 1, session.day - 1) : undefined);
   [...report.sessions].sort(byDate).forEach((session) => {
-    const { light, notes = {}, ...snapshot } = session;
+    const { light, notes = {}, ...plain } = session;
+    const snapshot = { ...plain, exercises: plain.exercises.map((exercise) => (notes[exercise.exerciseId] ? { ...exercise, note: notes[exercise.exerciseId] } : exercise)) };
     const known = history.find((item) => item.id === session.id);
     if (known && JSON.stringify(known) === JSON.stringify(snapshot)) { result.unchanged += 1; return; }
     if (conflicts.has(session.id) && !replace) { result.skipped += 1; return; }

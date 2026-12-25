@@ -273,3 +273,28 @@ body{margin:0}
 .tw-light-option small{font-size:14px;color:var(--steel)}
 .tk .tw-light-option .tw-second{margin:6px 0 0;white-space:normal;min-height:48px}
 .tk .tk-adaptation[role="status"]{margin:0 0 14px;padding:12px 16px;background:var(--accent-a-soft);border-color:var(--deep);font-size:15px;line-height:1.5}
+
+/* графіки, історія, обміри */
+.tw-chart svg{display:block;width:100%;max-width:560px;height:auto;touch-action:pan-y;cursor:crosshair}
+.tw-chart svg:focus-visible{outline:2px solid var(--link);outline-offset:3px;border-radius:6px}
+.tw-chart text{font-size:11px;fill:var(--steel);font-variant-numeric:tabular-nums}
+.tw-chart .is-grid{stroke:var(--line);stroke-width:1}
+.tw-chart .is-cursor{stroke:var(--steel);stroke-width:1}
+.tw-chart polyline{fill:none;stroke:var(--link);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.tw-chart circle{fill:var(--link);stroke:var(--card);stroke-width:2}
+.tk .tw-more-list>summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--link);padding:12px 0}
+.tw-chart-now{margin:12px 0 4px;font-size:14px;line-height:1.45;color:var(--steel)}
+.tw-chart-now b{font-size:22px;color:var(--ink);margin-right:6px}
+.tk .tw-sessions{list-style:none;margin:8px 0;padding:0;display:grid;gap:10px;font-size:14px;line-height:1.45}
+.tk .tw-sessions li{display:grid;gap:2px;justify-items:start}
+.tk .tw-session{margin:0;border-top:1px solid var(--line)}
+.tk .tw-session>summary{min-height:48px;padding:10px 0;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;font-size:15px;font-weight:400}
+.tk .tw-session>summary small{color:var(--steel);font-size:13px}
+.tk .tw-session>.tk-mini{margin-right:14px;min-height:44px}
+.tw-session-edit fieldset{border:0;padding:0;margin:0 0 14px;min-width:0}
+.tw-session-edit legend{font-size:15px;font-weight:700;margin-bottom:6px;padding:0}
+.tw-edit-set{display:grid;grid-template-columns:18px repeat(3,minmax(0,1fr));gap:8px;align-items:end;margin-bottom:8px;font-size:13px}
+.tw-edit-set>span{padding-bottom:12px;font-weight:700}
+.tw-body{display:grid;gap:4px;max-width:420px}
+.tw-filters{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.tk .tw-filters .tk-opt{min-height:44px}

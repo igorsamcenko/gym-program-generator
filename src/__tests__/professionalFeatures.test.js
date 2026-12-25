@@ -125,6 +125,9 @@ describe('professional workflow safeguards', () => {
     const history = Array.from({ length: 6 }, (_, index) => ({
       id: 's' + index, completedAt: new Date(now - index * 86400000).toISOString(), week: 1, day: 1, dayName: 'A', goal: 'health', exercises: [],
     }));
-    expect(attendanceSummary(history, 3, now)).toEqual({ completed: 6, planned: 12, percent: 50 });
+    const old = { ...history[0], id: 'old', completedAt: new Date(now - 40 * 86400000).toISOString() };
+    expect(attendanceSummary([old, ...history], 3, now)).toEqual({ completed: 6, planned: 12, days: 28, percent: 50 });
+    // Хто почав шість днів тому, не винен місячного плану.
+    expect(attendanceSummary(history, 3, now)).toEqual({ completed: 6, planned: 3, days: 6, percent: 100 });
   });
 });

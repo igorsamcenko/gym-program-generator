@@ -22,6 +22,7 @@ export function sessionExercises({ items, journal, week, day }) {
     name,
     sets: Array.isArray(log.sets) ? log.sets.filter((set) => Object.keys(set).length) : [],
     ...(log.pain == null ? {} : { pain: log.pain }),
+    ...(log.note ? { note: log.note } : {}),
   });
   return [
     ...replacedLogs({ items, journal, week, day }).map(({ id, name, log }) => entry(id, name, log)),
