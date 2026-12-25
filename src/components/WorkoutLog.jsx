@@ -138,13 +138,10 @@ export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, 
     onLog(row.id, 'sets', next);
     if (!log.done && Array.from({ length: row.sets }).every((_, index) => isLogged(next[index]))) onLog(row.id, 'done', true);
     setEdit(null);
-    if (step.to !== at) {
-      // Інша вправа пари: показуємо її з назвою й рухом, а не лише поле підходу.
-      setTechnique(false); setReserve(false); setSwapping(false); setAt(step.to);
-      requestAnimationFrame(() => { window.scrollTo(0, 0); head.current?.focus({ preventScroll: true }); });
-      return;
-    }
-    requestAnimationFrame(() => active.current?.scrollIntoView({ block: 'center' }));
+    // Інша вправа пари: показуємо її з назвою й рухом, а не лише поле підходу.
+    const moved = step.to !== at;
+    if (moved) { setTechnique(false); setReserve(false); setSwapping(false); setAt(step.to); }
+    requestAnimationFrame(() => (moved ? window.scrollTo(0, 0) : active.current?.scrollIntoView({ block: 'center' })));
   };
   const undoSave = () => {
     stopRest();
