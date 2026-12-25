@@ -5,10 +5,10 @@ import PlanReview, { reviewSummary } from './components/PlanReview.jsx';
 import SharePanel from './components/SharePanel.jsx';
 import UpdateBar from './components/UpdateBar.jsx';
 import { downloadProgramXlsx, programTextLines } from './exportProgram.js';
-import { anchorsAfterEdit, anchorsFromSession, sessionExercises, sessionSnapshot } from './journalSession.js';
+import { anchorsAfterEdit, anchorsFromSession, replacedLogs, sessionExercises, sessionSnapshot, sessionTargets, upcomingLoad } from './journalSession.js';
 import { archiveJournal, hasSessionLogs, mergeBackup, newClientId, openWorkspace, packState, programView, syncClient } from './clientStore.js';
 import { REPORT_PREFIX, applyReport, decodeReport, encodeReport, makeReport } from './clientReport.js';
-import { nextSession, previousSets, recentlyActive, sessionPrescription, sessionProgress, startWeightItems } from './sessionFlow.js';
+import { missedSessions, nextSession, previousSets, recentlyActive, sessionPrescription, sessionProgress, sessionView, startWeightItems, swapOptions } from './sessionFlow.js';
 import Wizard, { ageNote } from './components/Questionnaire.jsx';
 import { reviewPlan } from './planReview.js';
 import { POSITIONS } from './data/positions.js';
@@ -49,6 +49,8 @@ import {
 } from './appState.js';
 
 const STATE_KEY = 'tk-state';
+const BEFORE_VARIANT = 'Програма до кнопки «Інший варіант»';
+const emptyDay = (plan) => (index) => !plan.days[index].items.length;
 const roundDisplay = (value) => Math.round(value * 10) / 10;
 
 
@@ -501,7 +503,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     const needsScreening = raw.screeningRequired === true;
     const restoredPlan = needsScreening || raw.built === false ? null : buildPlan(safe);
     const cleanedJournal = cleanJournal(raw.journal);
-    const place = restoredPlan ? nextSession(cleanedJournal, restoredPlan.weeks.length, restoredPlan.days.length) : { week: 0, day: 0 };
+    const place = restoredPlan ? nextSession(cleanedJournal, restoredPlan.weeks.length, restoredPlan.days.length, emptyDay(restoredPlan)) : { week: 0, day: 0 };
     startedAt.current.clear();
     setProfile(safe);
     setPersonal(raw.personal === true);
@@ -580,7 +582,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
         setJournal(archived.journal);
         setSessionHistory(archived.history);
       }
-      const place = nextSession(nextJournal, nextPlan.weeks.length, nextPlan.days.length);
+      const place = nextSession(nextJournal, nextPlan.weeks.length, nextPlan.days.length, emptyDay(nextPlan));
       const keepSwaps = unchanged;
       startedAt.current.clear();
       setProfile(nextPlan.profile);
@@ -601,9 +603,24 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   };
   const editProfile = () => { setBeforeEdit(packState(live)); setPlan(null); setMode(null); setWizardVersion((current) => current + 1); toTop(); };
   const variant = () => {
+    if (!window.confirm('Скласти інший варіант програми? Вправи зміняться в усіх тижнях, а зроблені заміни зникнуть. Записані тренування залишаться, і попередню програму можна буде повернути.')) return;
     try {
+      saveSnapshotRevision(BEFORE_VARIANT);
       const prof = { ...profile, seed: (profile.seed || 0) + 1, rules: RULES };
       setProfile(prof); setPlan(buildPlan(prof)); setSwaps({}); setPendingAdaptation(null); setBuildErr(null);
+    } catch (e) { setBuildErr(e.message || String(e)); }
+  };
+  // Повертає програму, але не чіпає журналу й робочих ваг, набраних після зміни варіанта.
+  const undoVariant = (revision) => {
+    try {
+      const safe = sanitizeProfile({ ...revision.snapshot.profile, fatigue: profile.fatigue }), restored = buildPlan(safe);
+      setProfile(safe); setPlan(restored);
+      setSwaps(hydrateSwaps(revision.snapshot.swaps, EX));
+      setCoachEdits(sanitizeCoachEdits(revision.snapshot.coachEdits));
+      setAnchors((current) => ({ ...cleanAnchors(revision.snapshot.anchors), ...current }));
+      setProgramRevisions((current) => current.filter((item) => item !== revision));
+      setPendingAdaptation(null); setBuildErr(null);
+      showToast('Попередню програму повернуто');
     } catch (e) { setBuildErr(e.message || String(e)); }
   };
   const setFatigue = (v) => {
@@ -816,7 +833,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
         const value = Number(raw);
         if (Number.isFinite(value) && value >= 0) entry[field] = value;
       }
-      const hasData = entry.done || entry.manualLight || entry.weight != null || entry.reps != null || entry.rir != null
+      const hasData = entry.done || entry.manualLight || entry.swaps || entry.weight != null || entry.reps != null || entry.rir != null
         || entry.pain != null || entry.sessionRpe != null || entry.readiness != null
         || entry.moderateMinutes != null || entry.vigorousMinutes != null
         || entry.balanceSessions != null || entry.mobilitySessions != null
@@ -1033,11 +1050,14 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   const automatic = autoAdjust && pendingAdaptation?.week === wk && pendingAdaptation?.day === day;
   const adjustment = manualLight ? reducedSession : automatic ? pendingAdaptation.decision : null;
   const appliesHere = !!adjustment;
-  const sessionPlan = adjustment ? { ...view, adaptation: adjustment } : view;
+  // today - та сама програма, але із замінами, зробленими лише на це тренування.
+  const today = sessionView({ view, plan, swaps, coachEdits, journal, week: wk, day });
+  const todayItems = today.days[day].items;
+  const sessionPlan = adjustment ? { ...today, adaptation: adjustment } : today;
   const marks = techMarks(view.days[day], week, sessionPlan);
-  const warm = warmup(view, view.days[day]);
+  const warm = warmup(view, today.days[day]);
   const alerts = scheduleWarnings(view);
-  const mins = sessionMinutes(view.days[day], week, sessionPlan, day);
+  const mins = sessionMinutes(today.days[day], week, sessionPlan, day);
   const dayLabelFor = (i) => (profile.weekdays.length === profile.days ? WEEKDAYS[profile.weekdays[i]] + ' · ' : (i + 1) + '. ');
   const saved = sessionLog.done && (sessionHistory.find((session) => session.id === sessionLog.sessionId)
     || (!sessionLog.sessionId && sessionHistory.findLast((session) => session.week === wk + 1 && session.day === day + 1))) || null;
@@ -1048,13 +1068,25 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   const started = Object.values(logs).some(log => log.done || log.sets?.length || log.reps != null || log.weight != null || log.rir != null);
   const previewLight = lowReadiness(sessionLog.readiness) && !started && !sessionLog.done
     && !appliesHere && !week.deload && !profile.fatigue;
-  const comparison = previewLight ? { ...view, adaptation: reducedSession } : appliesHere ? view : null;
+  const comparison = previewLight ? { ...today, adaptation: reducedSession } : appliesHere ? today : null;
   const comparisonRows = comparison && sessionPrescription({ view: comparison, weekIndex: wk, day, anchors });
   const comparedSets = comparisonRows?.reduce((total, row) => total + row.sets, 0);
-  const comparedMinutes = comparison && sessionMinutes(view.days[day], week, comparison, day);
+  const comparedMinutes = comparison && sessionMinutes(today.days[day], week, comparison, day);
   const changedLoad = comparisonRows?.some((row, i) => row.load !== rows[i].load);
   const previous = previousSets(sessionHistory, saved?.id);
   const logExercise = (id, field, value) => updateLog(journalKey(wk, day, id), field, value);
+  const isLight = !!(week.deload || appliesHere || profile.fatigue);
+  const laterExists = !!saved && sessionHistory.some((session) => Date.parse(session.completedAt) > Date.parse(saved.completedAt));
+  const upcomingFor = (id, log) => (laterExists ? null
+    : upcomingLoad({ view: today, weekIndex: wk, day, id, log, anchors, skip: saved ? sessionLog.light === true : isLight }));
+  const replaced = replacedLogs({ items: todayItems, journal, week: wk, day });
+  const swapToday = (index, id) => {
+    const original = plan.days[day].items[index].ex.id;
+    setJournal((current) => {
+      const entry = current[sessionKey] || {};
+      return { ...current, [sessionKey]: { ...entry, done: !!entry.done, swaps: { ...entry.swaps, [original]: [...(entry.swaps?.[original] || []), id].slice(-12) }, updatedAt: new Date().toISOString() } };
+    });
+  };
   const logSession = (field, value) => updateLog(sessionKey, field, String(value));
 
   const copy = async () => {
@@ -1065,7 +1097,8 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   const unavailable = new Set([...plan.days[day].items, ...view.days[day].items].map((item) => item.ex.id));
   // Перше збереження додає сесію в історію, повторне виправляє той самий запис.
   const completeSession = () => {
-    const exercises = sessionExercises({ items: view.days[day].items, journal, week: wk, day });
+    const exercises = sessionExercises({ items: todayItems, journal, week: wk, day });
+    const targetsOf = (session) => (session.id === saved?.id ? sessionTargets(today, wk, day) : sessionTargets(view, session.week - 1, session.day - 1));
     const completedSets = completedSetCount(exercises);
     if (!completedSets) {
       showToast('Впиши повтори хоча б в одному підході, щоб завершити тренування', 'bad');
@@ -1084,11 +1117,11 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     const rest = sessionHistory.filter((session) => session.id !== snapshot.id);
     const later = rest.some((session) => Date.parse(session.completedAt) > at);
     const nextHistory = sanitizeHistory([...rest, snapshot].sort((a, b) => Date.parse(a.completedAt) - Date.parse(b.completedAt)));
-    const light = saved ? sessionLog.light === true : !!(week.deload || appliesHere || profile.fatigue);
+    const light = saved ? sessionLog.light === true : isLight;
     setSessionHistory(nextHistory);
     setAnchors((current) => (saved
-      ? anchorsAfterEdit(current, saved, later ? [] : exercises, rest.filter((session) => Date.parse(session.completedAt) < at), light)
-      : anchorsFromSession(current, exercises, light)));
+      ? anchorsAfterEdit(current, saved, later ? [] : exercises, rest.filter((session) => Date.parse(session.completedAt) < at), light, targetsOf)
+      : anchorsFromSession(current, exercises, light, sessionTargets(today, wk, day))));
     const decision = trainingAdaptation(nextHistory);
     if (!later) {
       if (autoAdjust && decision.level !== 'normal') setPendingAdaptation({ week: null, day: null, sourceId: snapshot.id, decision });
@@ -1107,14 +1140,19 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     toTop();
   };
   // Виправлення завершеної сесії не губляться, навіть якщо вийти без кнопки.
-  const savedChanged = () => JSON.stringify(sessionExercises({ items: view.days[day].items, journal, week: wk, day })) !== JSON.stringify(saved.exercises)
+  // Порівнюємо лише записане: порожні вправи могли змінитися разом із програмою.
+  const written = (exercises) => JSON.stringify(exercises.filter((exercise) => exercise.sets.length || exercise.pain != null)
+    .sort((a, b) => a.exerciseId.localeCompare(b.exerciseId)));
+  const savedChanged = () => written(sessionExercises({ items: todayItems, journal, week: wk, day })) !== written(saved.exercises)
     || ['readiness', 'sessionRpe', 'note'].some((field) => (sessionLog[field] ?? '') !== (saved[field] ?? ''));
   const closeLog = () => { if (saved && savedChanged() && !completeSession()) return; setMode(null); toTop(); };
   const finishLog = () => { if (!completeSession()) return; setMode(null); setTab('today'); toTop(); };
   const name = clientName.trim() || (personal ? 'Моя програма' : 'Без імені');
-  const first = view.days[day].items[0];
-  const nextDay = saved && weeks.flatMap((_, w) => view.days.map((d, i) =>
-    !journal[`session:${w}:${i}`]?.done && d.items.length ? `тиждень ${w + 1}, ${dayLabelFor(i)}${d.name}` : null)).find(Boolean);
+  const first = todayItems[0];
+  const placeLabel = (item) => `тиждень ${item.week + 1}, ${dayLabelFor(item.day)}${view.days[item.day].name}`;
+  const upNext = nextSession(journal, weeks.length, view.days.length, emptyDay(view));
+  const nextDay = saved && !journal[`session:${upNext.week}:${upNext.day}`]?.done ? placeLabel(upNext) : null;
+  const missed = missedSessions(journal, weeks.length, view.days.length, emptyDay(view)).filter((item) => item.week !== wk || item.day !== day);
   const reportSession = sessionHistory.find((session) => session.id === reportId);
   const { title: reviewNote, reason: reviewReason } = reviewSummary(review);
 
@@ -1130,12 +1168,13 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
       <WorkBar title={name} note={`${view.days[day].name} · записано ${progress.logged} з ${progress.planned}`} backLabel="Вийти з журналу" onBack={closeLog} theme={theme} onToggle={onThemeToggle} quiet />
       <Toast toast={toast} />
       <main className="tk-main tw-log">
-        {mode === 'guided' && <GuidedLog key={sessionKey} rows={rows} logs={logs} previous={previous} plan={sessionPlan} week={week} start={startAt}
+        {mode === 'guided' && <GuidedLog key={sessionKey} rows={rows} logs={logs} previous={previous} plan={sessionPlan} week={week} start={startAt} upcomingFor={upcomingFor}
+          onSwap={swapToday} optionsFor={(index) => (saved ? [] : swapOptions({ view: today, plan, day, index }))}
           onLog={logExercise} onFinishStep={() => { setMode('summary'); toTop(); }} />}
         {mode === 'list' && <>
           <h1 className="tw-title">{view.days[day].name}</h1>
-          <ListLog rows={rows} logs={logs} previous={previous} plan={sessionPlan} week={week} onLog={logExercise} /></>}
-        {(mode === 'list' || mode === 'summary') && <SessionSummary rows={rows} logs={logs} plan={sessionPlan} week={week} session={sessionLog} progress={progress} reopened={!!saved}
+          <ListLog rows={rows} logs={logs} previous={previous} plan={sessionPlan} week={week} onLog={logExercise} upcomingFor={upcomingFor} /></>}
+        {(mode === 'list' || mode === 'summary') && <SessionSummary rows={rows} logs={logs} plan={sessionPlan} week={week} session={sessionLog} progress={progress} reopened={!!saved} replaced={replaced} upcomingFor={upcomingFor}
           onSession={logSession} onFinish={finishLog} />}
         {mode === 'summary' && <button type="button" className="tw-second" onClick={() => startLog('guided')}>Повернутися до вправ</button>}
       </main>
@@ -1195,11 +1234,14 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           {dayTabs}
           {reviewReason && <div className="tw-warning"><b>{reviewNote}</b><div>{reviewReason}</div><button type="button" className="tk-mini" onClick={() => openTab('program')}>Переглянути перевірку програми</button></div>}
           {saved && <Recap saved={saved} history={sessionHistory} next={nextDay} minutes={sessionLog.minutes} />}
+          {missed.length > 0 && <div className="tw-warning"><b>{missed.length === 1 ? 'Є пропущене тренування' : 'Є пропущені тренування'}</b>
+            <div>Його можна надолужити або рухатися далі за планом.</div>
+            {missed.map((item) => <button type="button" className="tk-mini" key={item.week + ':' + item.day} onClick={() => { setWk(item.week); setDay(item.day); toTop(); }}>Відкрити: {placeLabel(item)}</button>)}</div>}
           {adaptationNote}
           {first && <section className="tk-card tw-hero" id="current-workout" aria-label="Тренування дня">
             <ExerciseStage key={first.ex.id} media={first.ex.media} alt={'Перша вправа: ' + first.ex.n}>
               <h2>{view.days[day].name}</h2>
-              <p>{view.days[day].items.length} {plural(view.days[day].items.length, 'вправа', 'вправи', 'вправ')}, {progress.planned} {plural(progress.planned, 'підхід', 'підходи', 'підходів')}, близько {mins} хв</p>
+              <p>{todayItems.length} {plural(todayItems.length, 'вправа', 'вправи', 'вправ')}, {progress.planned} {plural(progress.planned, 'підхід', 'підходи', 'підходів')}, близько {mins} хв</p>
               {progress.planned > 0 && <progress className="tw-completion" aria-label="Записано підходів"
                 value={progress.logged} max={progress.planned} aria-valuetext={`${progress.logged} з ${progress.planned}`} />}
             </ExerciseStage>
@@ -1231,7 +1273,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
               {saved && personal && <button type="button" className="tw-second" onClick={() => setReportId(saved.id)}>Надіслати результат тренеру</button>}
             </div>
           </section>}
-          {first && <MusclePreview items={view.days[day].items} onOpen={() => openTab('muscles')} />}
+          {first && <MusclePreview items={todayItems} onOpen={() => openTab('muscles')} />}
           {reportSession && <ReportPanel session={reportSession} onSend={sendReport} onClose={() => setReportId(null)} />}
           {dayAlerts}
           {first && <>
@@ -1262,7 +1304,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
               <h1 className="tk-h tk-program-title" id="program-title">Тренувальна програма</h1>
               <p className="tk-p tk-program-lead">{GOAL_LABEL[profile.goal]} · {profile.days} {plural(profile.days, 'день', 'дні', 'днів')} на тиждень · {profile.timeCap || 120} хв. Обери день, переглянь вправи й за потреби заміни їх.</p>
             </div>
-            <span className={'tk-program-status' + (reviewReason ? ' has-warning' : '')}><i aria-hidden="true" /> {reviewNote}</span>
+            <span className={'tk-program-status' + (reviewReason || review.thin.length ? ' has-warning' : '')}><i aria-hidden="true" /> {reviewNote}</span>
           </div>
           <div className="tk-actions" aria-label="Дії з програмою">
             <button type="button" className="tk-action" disabled={review.empty.length > 0} aria-expanded={shareOpen} onClick={() => setShareOpen(!shareOpen)}><LinkArrow /> Поділитися</button>
@@ -1271,6 +1313,8 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
             <button type="button" className="tk-action" onClick={() => openTab('muscles')}>Карта навантаження</button>
             <button type="button" className="tk-action" onClick={editProfile}><span aria-hidden="true">⚙</span> Налаштувати</button>
             <button type="button" className="tk-action" onClick={variant}>Інший варіант</button>
+            {programRevisions.at(-1)?.summary === BEFORE_VARIANT && programRevisions.at(-1).snapshot
+              && <button type="button" className="tk-action" onClick={() => undoVariant(programRevisions.at(-1))}>Повернути попередню програму</button>}
             {startWeightItems(view).length > 0 && <button type="button" className="tk-action" onClick={() => { setWeightsOpen(true); toTop(); }}>Стартові ваги</button>}
           </div>
           {shareOpen && review.empty.length === 0 && <SharePanel state={{ profile, anchors, coachEdits }} onShare={shareProgram} onClose={() => setShareOpen(false)} />}
@@ -1298,7 +1342,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
             <span className="tk-rir">Запас {week.rb}<small>базові вправи</small></span>
             <span className="tk-rir">Запас {week.ri}<small>ізоляція</small></span>
             <span style={{ fontSize: 13, color: 'var(--steel)' }}>
-              Тиждень {wk + 1} з {weeks.length} — {week.tag} · темп {week.tempo}
+              Тиждень {wk + 1} з {weeks.length} — {week.tag}
               {week.mult !== 1 && ' · обсяг ' + (week.mult < 1 ? '−' : '+') + Math.round(Math.abs(week.mult - 1) * 100) + ' %'}
             </span>
           </div>

@@ -1,6 +1,9 @@
 // Запис тренування по одній вправі: що підставити, що далі, чи все записано.
-import { isHeavy, isLoadable, loadFor, loadStepFor, repsFor, setsFor } from './engine.js';
-import { journalKey } from './appState.js';
+import { applySwapsToPlan, canSwap, isHeavy, isLoadable, loadFor, loadStepFor, repsFor, setsFor } from './engine.js';
+import { applyCoachEdits } from './coachTools.ts';
+import { EX } from './data/exercises.js';
+import { hydrateSwaps, journalKey } from './appState.js';
+import { replacedLogs } from './journalSession.js';
 
 // Ціль підходу словами. Число запасу приходить з плану, тут лише текст.
 export function reserveGoal(target) {
@@ -11,16 +14,24 @@ export function reserveGoal(target) {
 export const isLogged = (set) => Number(set?.reps) > 0;
 export const loggedCount = (log) => (log?.sets || []).filter(isLogged).length;
 
+const stretchFor = (item, load, anchors) => {
+  const next = anchors?.[item.ex.id]?.next;
+  return next?.reps && next.weight === load ? next.reps : null;
+};
+
 export function sessionPrescription({ view, weekIndex, day, anchors }) {
   const week = view.weeks[weekIndex];
   return view.days[day].items.map((item, index) => {
     const heavy = isHeavy(day, index, week, view);
+    const load = isLoadable(item.ex) ? loadFor(item, week, heavy, anchors, view) : null;
     return {
       item, heavy, index, id: item.ex.id,
       sets: setsFor(item, week, view, heavy),
       range: repsFor(item, view.profile.goal, week, heavy, view),
-      load: isLoadable(item.ex) ? loadFor(item, week, heavy, anchors, view) : null,
+      load,
       loadable: isLoadable(item.ex),
+      // Скільки повторів треба, щоб великий крок ваги був посильним.
+      stretch: stretchFor(item, load, anchors),
       timed: item.ex.u === 'time',
       step: loadStepFor(item),
     };
@@ -65,17 +76,68 @@ export function sessionProgress({ view, weekIndex, day, journal }) {
     logged += count;
     if (next < 0 && count < row.sets) next = index;
   });
+  // Підходи замінених вправ уже зроблено, тож вони входять і в план, і в записане.
+  replacedLogs({ items: view.days[day].items, journal, week: weekIndex, day }).forEach(({ log }) => {
+    planned += loggedCount(log);
+    logged += loggedCount(log);
+  });
   return { planned, logged, next, done: !!journal[`session:${weekIndex}:${day}`]?.done };
 }
 
-// Наступна незавершена сесія після останньої завершеної.
-export function nextSession(journal, weeks, days) {
-  let last = -1;
-  for (let i = 0; i < weeks * days; i += 1) {
-    if (journal[`session:${Math.floor(i / days)}:${i % days}`]?.done) last = i;
+const slotDone = (journal, slot, days) => !!journal[`session:${Math.floor(slot / days)}:${slot % days}`]?.done;
+const lastDone = (journal, total, days) => {
+  for (let slot = total - 1; slot >= 0; slot -= 1) if (slotDone(journal, slot, days)) return slot;
+  return -1;
+};
+const place = (slot, days) => ({ week: Math.floor(slot / days), day: slot % days });
+
+// Єдине правило для всього застосунку: наступне тренування йде після останнього завершеного.
+// Пропущене не зникає, його показує missedSessions. Дні без вправ оминаємо.
+export function nextSession(journal, weeks, days, isEmpty = () => false) {
+  for (let slot = lastDone(journal, weeks * days, days) + 1; slot < weeks * days; slot += 1) {
+    if (!isEmpty(slot % days)) return place(slot, days);
   }
-  for (let i = last + 1; i < weeks * days; i += 1) return { week: Math.floor(i / days), day: i % days };
   return { week: weeks - 1, day: days - 1 };
+}
+
+// Незроблені дні того тижня, на якому людина зараз: їх ще є сенс надолужити.
+export function missedSessions(journal, weeks, days, isEmpty = () => false) {
+  const last = lastDone(journal, weeks * days, days), missed = [];
+  for (let slot = last - (last % days); slot < last; slot += 1) {
+    if (!slotDone(journal, slot, days) && !isEmpty(slot % days)) missed.push(place(slot, days));
+  }
+  return missed;
+}
+
+// Програма з замінами, зробленими лише на це тренування. Решта тижнів не змінюється.
+export function sessionView({ view, plan, swaps, coachEdits, journal, week, day }) {
+  const today = journal[`session:${week}:${day}`]?.swaps;
+  if (!today) return view;
+  const latest = hydrateSwaps(Object.fromEntries(Object.entries(today).map(([id, chain]) => [day + ':' + id, chain.at(-1)])), EX);
+  const next = applyCoachEdits(applySwapsToPlan(plan, { ...swaps, ...latest }), coachEdits);
+  const originals = plan.days[day].items;
+  next.days = next.days.map((entry, index) => (index !== day ? entry : {
+    ...entry,
+    items: entry.items.map((item, at) => {
+      const id = originals[at]?.ex.id;
+      if (!today[id]) return item;
+      const usual = view.days[day].items[at].ex;
+      const before = new Set([usual.id, ...today[id]]);
+      before.delete(item.ex.id);
+      const setsBefore = [...before].reduce((sum, old) => sum + loggedCount(journal[journalKey(week, day, old)]), 0);
+      return { ...item, setsBefore, insteadOf: item.ex.id === usual.id ? null : usual.n };
+    }),
+  }));
+  return next;
+}
+
+// Чим можна замінити вправу саме сьогодні: та сама робота, дозволена анкетою, ще не в цьому дні.
+export function swapOptions({ view, plan, day, index }) {
+  const original = plan.days[day].items[index], current = view.days[day].items[index];
+  if (!original || !current || current.ex.id.startsWith('custom-')) return [];
+  const taken = new Set([...plan.days[day].items.filter((item) => item !== original), ...view.days[day].items].map((item) => item.ex.id));
+  return EX.filter((ex) => !taken.has(ex.id) && canSwap(original.ex, ex, plan.profile))
+    .sort((a, b) => Number(b.rg === current.ex.rg) - Number(a.rg === current.ex.rg));
 }
 
 // Останній раз кожної вправи з історії, крім самої сесії.

@@ -4,6 +4,7 @@ import { ExerciseStage } from './ExerciseStage.jsx';
 import { Technique } from './Technique.jsx';
 import ReserveHelp, { ReserveText } from './ReserveHelp.jsx';
 import { isLoadable, progressionSuggestion, restFor, restSec, rirFor, setsFor, tempoFor } from '../engine.js';
+import { keepAwake, prepareSound, restSignal } from '../restSignal.js';
 import { plural, uniLabel } from '../data/labels.js';
 import { fillFromPlan, isLogged, loggedCount, parseNumber, reserveGoal, showNumber, suggestSet, writeSet } from '../sessionFlow.js';
 
@@ -69,22 +70,27 @@ function SetEditor({ row, target, index, start, editing, onSave, onCancel, onCle
   </section>;
 }
 
-function RestTimer({ seconds, start }) {
-  const [until, setUntil] = useState(start ? start + seconds * 1000 : 0);
-  const [now, setNow] = useState(start);
+// Відлік живе в журналі, а не у вправі: перехід до наступної вправи його не зупиняє.
+function RestTimer({ until, seconds, sound, onStart, onStop, onEnd }) {
+  const [now, setNow] = useState(0);
+  const end = useRef(onEnd);
+  useEffect(() => { end.current = onEnd; });
   useEffect(() => {
     if (!until) return undefined;
     const id = setInterval(() => {
       setNow(Date.now());
-      if (Date.now() >= until) { setUntil(0); navigator.vibrate?.(300); }
+      if (Date.now() >= until) { clearInterval(id); restSignal(sound); end.current(); }
     }, 250);
     return () => clearInterval(id);
-  }, [until]);
-  const left = until ? Math.max(0, Math.ceil((until - now) / 1000)) : 0;
-  return <button type="button" className="tw-second" onClick={() => { const at = Date.now(); setNow(at); setUntil(until ? 0 : at + seconds * 1000); }}>
+  }, [until, sound]);
+  const left = until ? Math.max(0, Math.ceil((until - Math.max(now, until - seconds * 1000)) / 1000)) : 0;
+  return <button type="button" className="tw-second" onClick={until ? onStop : onStart}>
     {until ? `Пауза ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}, зупинити` : 'Таймер паузи'}
   </button>;
 }
+
+const readSwitch = (key) => { try { return localStorage.getItem(key) !== 'off'; } catch { return true; } };
+const saveSwitch = (key, value) => { try { localStorage.setItem(key, value ? 'on' : 'off'); } catch { /* лише на цей сеанс */ } };
 
 const Scale = ({ from, to, value, onChange, label }) => <div className="tw-scale" role="group" aria-label={label}>
   {Array.from({ length: to - from + 1 }, (_, i) => i + from).map((number) =>
@@ -92,12 +98,13 @@ const Scale = ({ from, to, value, onChange, label }) => <div className="tw-scale
 </div>;
 export { Scale };
 
-export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, onFinishStep }) {
+export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, onFinishStep, onSwap, optionsFor, upcomingFor }) {
   const [at, setAt] = useState(start);
-  const [autoTimer, setAutoTimer] = useState(() => {
-    try { return localStorage.getItem('tk-auto-rest') !== 'off'; } catch { return true; }
-  });
-  const [timerStart, setTimerStart] = useState(0);
+  const [autoTimer, setAutoTimer] = useState(() => readSwitch('tk-auto-rest'));
+  const [sound, setSound] = useState(() => readSwitch('tk-rest-sound'));
+  const [rest, setRest] = useState({ until: 0, seconds: 0 });
+  const [restOver, setRestOver] = useState(false);
+  const [swapping, setSwapping] = useState(false);
   const [undo, setUndo] = useState(null);
   const [edit, setEdit] = useState(null);
   const [technique, setTechnique] = useState(false);
@@ -109,16 +116,21 @@ export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, 
   const open = Array.from({ length: row.sets }).findIndex((_, index) => !isLogged(sets[index]));
   const current = edit ?? open;
   const last = previous.get(row.id);
-  const hint = progressionSuggestion(log, item, week, plan, heavy);
+  const options = optionsFor?.(at) || [];
   const finished = open < 0;
+  const hint = finished ? progressionSuggestion(log, item, week, plan, heavy, upcomingFor?.(row.id, log)) : '';
+  const seconds = restSec(restFor(item, plan, heavy));
+  const startRest = () => { prepareSound(); setRestOver(false); setRest({ until: Date.now() + seconds * 1000, seconds }); };
+  const stopRest = () => { setRestOver(false); setRest({ until: 0, seconds: 0 }); };
+  useEffect(() => keepAwake(), []);
   const go = (index) => {
-    setTimerStart(0); setUndo(null); setEdit(null); setTechnique(false); setReserve(false);
+    setUndo(null); setEdit(null); setTechnique(false); setReserve(false); setSwapping(false);
     if (index >= rows.length) { onFinishStep(); return; }
     setAt(index);
     requestAnimationFrame(() => { window.scrollTo(0, 0); head.current?.focus({ preventScroll: true }); });
   };
   const save = (value) => {
-    if (autoTimer && edit == null) setTimerStart(Date.now());
+    if (edit == null) { if (autoTimer) startRest(); else setRestOver(false); }
     setUndo({ index: current, sets, done: !!log.done });
     const next = writeSet(sets, current, value, row.sets);
     onLog(row.id, 'sets', next);
@@ -127,7 +139,7 @@ export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, 
     requestAnimationFrame(() => active.current?.scrollIntoView({ block: 'center' }));
   };
   const undoSave = () => {
-    setTimerStart(0);
+    stopRest();
     onLog(row.id, 'sets', undo.sets);
     onLog(row.id, 'done', undo.done);
     setUndo(null);
@@ -152,8 +164,20 @@ export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, 
     {reserve && !row.timed && <div className="tw-reserve-panel" role="note"><ReserveText /></div>}
     <PreviousSets previous={last} item={item} />
     <button type="button" className="tk-mini tk-ex-action" aria-expanded={technique} onClick={() => setTechnique(!technique)}>{technique ? 'Згорнути техніку' : 'Техніка'}</button>
+    {options.length > 0 && !finished && <button type="button" className="tk-mini tk-ex-action" aria-expanded={swapping} onClick={() => setSwapping(!swapping)}>Замінити на сьогодні</button>}
     {technique && <Technique ex={item.ex} />}
+    {swapping && <div className="tw-swap">
+      <p className="tk-hint">Заміна діє лише на це тренування.{loggedCount(log) > 0 ? ' Уже записані підходи залишаться, нова вправа отримає решту.' : ''}</p>
+      <div className="tk-swap">{options.map((ex) => <button type="button" key={ex.id} className="tk-opt" onClick={() => {
+        setSwapping(false); setUndo(null); setEdit(null); setTechnique(false);
+        onSwap(at, ex.id);
+        requestAnimationFrame(() => { window.scrollTo(0, 0); head.current?.focus({ preventScroll: true }); });
+      }}><img src={import.meta.env.BASE_URL + ex.media.src} loading="lazy" width="84" height="56" alt="" />{ex.n}</button>)}</div>
+    </div>}
+    {(item.insteadOf || item.setsBefore > 0) && <p className="tk-hint">{item.insteadOf ? `Сьогодні замість вправи «${item.insteadOf}».` : 'Повернуто вправу з програми.'}{item.setsBefore > 0 ? ` До заміни вже записано ${item.setsBefore} ${plural(item.setsBefore, 'підхід', 'підходи', 'підходів')}.` : ''}</p>}
+    {row.stretch && <p className="tw-tip">Щоб перейти на більшу вагу, зроби по {row.stretch} {plural(row.stretch, 'повтору', 'повтори', 'повторів')} у кожному підході.</p>}
     <div role="status">
+      {restOver && <p className="tw-tip">Пауза скінчилася, час наступного підходу.</p>}
       {undo && <div className="tw-undo">
         Підхід {undo.index + 1} записано
         <button type="button" className="tk-mini" onClick={undoSave}>Скасувати запис</button>
@@ -180,19 +204,24 @@ export function GuidedLog({ rows, logs, previous, plan, week, start = 0, onLog, 
     <label className="tk-check"><input type="checkbox" checked={autoTimer} onChange={event => {
       const enabled = event.target.checked;
       setAutoTimer(enabled);
-      if (!enabled) setTimerStart(0);
-      try { localStorage.setItem('tk-auto-rest', enabled ? 'on' : 'off'); } catch { /* Поточний сеанс */ }
+      if (!enabled) stopRest();
+      saveSwitch('tk-auto-rest', enabled);
     }} />Автоматично запускати паузу після підходу</label>
-    <div className="tw-foot"><RestTimer start={timerStart} key={row.id + ':' + timerStart} seconds={restSec(restFor(item, plan, heavy))} />
+    <label className="tk-check"><input type="checkbox" checked={sound} onChange={(event) => {
+      setSound(event.target.checked);
+      if (event.target.checked) prepareSound();
+      saveSwitch('tk-rest-sound', event.target.checked);
+    }} />Подавати звук, коли пауза скінчиться</label>
+    <div className="tw-foot"><RestTimer until={rest.until} seconds={rest.seconds} sound={sound} onStart={startRest} onStop={stopRest} onEnd={() => { setRest({ until: 0, seconds: 0 }); setRestOver(true); }} />
       <button type="button" className={finished ? 'tk-cta' : 'tw-second'} onClick={() => go(at + 1)}>{at + 1 < rows.length ? 'Наступна вправа' : 'До підсумку'}</button></div>
   </div>;
 }
 
-function ListExercise({ row, index, log, previous, plan, week, onLog }) {
+function ListExercise({ row, index, log, previous, plan, week, onLog, upcomingFor }) {
   const { item, heavy } = row;
   const sets = setsFor(item, week, plan, heavy);
   const count = Math.max(sets, log.sets?.length || 0);
-  const progression = progressionSuggestion(log, item, week, plan, heavy);
+  const progression = progressionSuggestion(log, item, week, plan, heavy, upcomingFor?.(row.id, log));
   const setLog = (at, field, value) => {
     const next = Array.from({ length: count }, (_, i) => ({ ...(log.sets?.[i] || {}) }));
     if (value === '') delete next[at][field]; else next[at][field] = value;
@@ -223,22 +252,23 @@ function ListExercise({ row, index, log, previous, plan, week, onLog }) {
   </article>;
 }
 
-export function ListLog({ rows, logs, previous, plan, week, onLog }) {
+export function ListLog({ rows, logs, previous, plan, week, onLog, upcomingFor }) {
   const done = rows.filter((row) => logs[row.id]?.done).length;
   return <>
     <p className="tk-p">Кнопка «Підставити вагу й повтори» бере числа з плану та минулого тренування. Запас треба вписати самостійно: від нього залежить порада щодо ваги.</p>
     <ReserveHelp />
     <div className="tk-journal-progress"><span><b>{done}/{rows.length}</b> вправ виконано</span><span>Зберігається автоматично</span></div>
-    {rows.map((row, index) => <ListExercise key={row.id} row={row} index={index} log={logs[row.id] || {}} previous={previous.get(row.id)} plan={plan} week={week} onLog={(field, value) => onLog(row.id, field, value)} />)}
+    {rows.map((row, index) => <ListExercise key={row.id} row={row} index={index} log={logs[row.id] || {}} previous={previous.get(row.id)} plan={plan} week={week} upcomingFor={upcomingFor} onLog={(field, value) => onLog(row.id, field, value)} />)}
   </>;
 }
 
-export function SessionSummary({ rows, logs, plan, week, session, progress, reopened, onSession, onFinish }) {
+export function SessionSummary({ rows, logs, plan, week, session, progress, reopened, replaced = [], onSession, onFinish, upcomingFor }) {
   return <section className="tk-card tw-summary" aria-labelledby="summary-title">
     <h2 className="tk-h" id="summary-title">Підсумок тренування</h2>
     <p className={progress.logged < progress.planned ? 'tk-alert' : 'tw-tip'}>{progress.logged < progress.planned
       ? `Записано ${progress.logged} з ${progress.planned} підходів. Можна дописати решту або завершити так, а виправити потім.`
       : `Записано всі підходи: ${progress.logged}.`}</p>
+    {replaced.length > 0 && <p className="tk-hint">Збережено й підходи замінених вправ: {replaced.map(({ name, log }) => `${name}, ${loggedCount(log)}`).join('; ')}.</p>}
     <div className="tk-field"><span className="tk-lbl">Готовність до тренування</span>
       <Scale label="Готовність до тренування" from={1} to={5} value={session.readiness} onChange={(value) => onSession('readiness', value)} />
       <p className="tk-hint">1 — сильна втома, 5 — сил повно</p></div>
@@ -247,7 +277,7 @@ export function SessionSummary({ rows, logs, plan, week, session, progress, reop
       <p className="tk-hint">0 — зовсім легко, 10 — на межі сил</p></div>
     <label className="tk-lbl">Нотатка про тренування<input className="tw-input" type="text" maxLength="1000" value={session.note ?? ''} onChange={(e) => onSession('note', e.target.value)} /></label>
     {progress.logged > 0 && <details className="tw-fold"><summary>Що робити наступного разу</summary><ul className="tw-next">
-      {rows.map((row) => <li key={row.id}><b>{row.item.ex.n}</b><span>{progressionSuggestion(logs[row.id], row.item, week, plan, row.heavy) || 'Поради немає: записано не всі підходи або це вправа на час.'}</span></li>)}
+      {rows.map((row) => <li key={row.id}><b>{row.item.ex.n}</b><span>{progressionSuggestion(logs[row.id], row.item, week, plan, row.heavy, upcomingFor?.(row.id, logs[row.id])) || 'Поради немає: записано не всі підходи або це вправа на час.'}</span></li>)}
     </ul></details>}
     <button type="button" className="tk-cta" onClick={onFinish}>{reopened ? 'Зберегти зміни' : 'Завершити й зберегти тренування'}</button>
   </section>;

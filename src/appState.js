@@ -18,6 +18,15 @@ export function hasSavedWork(state) {
       JSON.stringify(sanitizeProfile(state.profile)) === JSON.stringify(sanitizeProfile(base)));
 }
 
+// Рішення прогресії поруч із робочою вагою. Пошкоджений запис просто відкидаємо:
+// тоді план рахує вагу з максимуму, як раніше.
+function cleanNext(raw) {
+  if (!isObject(raw)) return null;
+  const [weight, low, high, rir, reps] = ['weight', 'low', 'high', 'rir', 'reps'].map((field) => (raw[field] == null ? NaN : Number(raw[field])));
+  if (!(weight > 0 && weight <= 1000 && low > 0 && high >= low && high <= 100 && rir >= 0 && rir <= 10)) return null;
+  return { weight, low, high, rir, ...(reps > 0 && reps <= 100 ? { reps } : {}) };
+}
+
 export function cleanAnchors(value) {
   if (!isObject(value)) return {};
   return Object.fromEntries(Object.entries(value).flatMap(([id, raw]) => {
@@ -28,10 +37,12 @@ export function cleanAnchors(value) {
     if (!isObject(raw)) return [];
     const weight = Number(raw.weight), reps = Number(raw.reps), rir = Number(raw.rir);
     if (!Number.isFinite(weight) || weight <= 0) return [];
+    const next = cleanNext(raw.next);
     return [[id, {
       weight,
       reps: Number.isFinite(reps) && reps > 0 ? reps : 8,
       rir: Number.isFinite(rir) && rir >= 0 ? rir : 2,
+      ...(next ? { next } : {}),
     }]];
   }));
 }
@@ -65,6 +76,14 @@ export function cleanJournal(value) {
     if (Number.isInteger(raw.minutes) && raw.minutes > 0 && raw.minutes <= 360) entry.minutes = raw.minutes;
     if (raw.manualLight === true && /^session:\d+:\d+$/u.test(key)) entry.manualLight = true;
     if (raw.light === true) entry.light = true;
+    // Заміни лише на це тренування: вправа з програми -> що брали замість неї, по черзі.
+    if (isObject(raw.swaps) && /^session:\d+:\d+$/u.test(key)) {
+      const swaps = Object.fromEntries(Object.entries(raw.swaps).slice(0, 20).flatMap(([id, chain]) => {
+        const ids = (Array.isArray(chain) ? chain : []).filter((item) => typeof item === 'string' && item).slice(0, 12).map((item) => item.slice(0, 100));
+        return ids.length ? [[id.slice(0, 100), ids]] : [];
+      }));
+      if (Object.keys(swaps).length) entry.swaps = swaps;
+    }
     return entry.done || Object.keys(entry).length > 1 ? [[key, entry]] : [];
   }));
 }

@@ -405,7 +405,7 @@ export default function Wizard({ p, set, onBuild, previewBuild, personal, ageCon
       </div>
       {step > 0 && !medicalBlock && (!check || check.reason) && <HomeFeasibility result={feasibility} apply={set} />}
       {check && (!feasibility || !check.reason) && <div role="status" className={check.empty ? 'tk-alert' : check.reason ? 'tw-warning' : 'tw-tip'}>
-        <b>{check.reason ? check.title : 'Усі дні заповнені, основні групи м’язів залучені.'}</b>
+        <b>{check.reason ? check.title : check.thin ? 'Усі дні заповнені, але деяким м’язам дістанеться мало роботи.' : 'Усі дні заповнені, основні групи м’язів залучені.'}</b>
         {check.reason && <><div>{check.reason}</div><button type="button" className="tk-mini" onClick={() => goStep(1)}>Змінити розклад або обладнання</button></>}
       </div>}
       <div className="tw-foot">
