@@ -59,12 +59,12 @@ describe('історія тренувань', () => {
     expect(historySummary(history)).toMatchObject({ sessions: 1, averageRpe: 7, averageReadiness: 4, totalSets: 2 });
   });
 
-  it('відкидає пошкоджені записи й обмежує історію двомастами сесіями', () => {
-    const valid = Array.from({ length: 205 }, (_, index) => ({
+  it('відкидає пошкоджені записи й обмежує історію тисячею сесій', () => {
+    const valid = Array.from({ length: 1005 }, (_, index) => ({
       id: String(index),
       completedAt: new Date(2026, 0, index + 1).toISOString(),
       exercises: [],
     }));
-    expect(sanitizeHistory([null, { completedAt: 3 }, ...valid])).toHaveLength(200);
+    expect(sanitizeHistory([null, { completedAt: 3 }, ...valid])).toHaveLength(1000);
   });
 });

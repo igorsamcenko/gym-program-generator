@@ -1,6 +1,7 @@
 import { sanitizeHistory } from './journalAnalytics.ts';
 import { sanitizeClientProfiles, sanitizeCoachEdits } from './coachTools.ts';
 import { DEFAULT_PROFILE, sanitizeProfile } from './engine.js';
+import { cleanProgram } from './savedProgram.js';
 
 export const START_PROFILE = { ...DEFAULT_PROFILE, level: 'beg', sex: 'x' };
 export const APP_STATE_VERSION = 8;
@@ -153,7 +154,10 @@ const withoutLoads = ({ prescriptions, customExercises }) => ({
 });
 
 // ref - випадковий код профілю без імені. За ним звіт клієнта знаходить свій журнал у тренера.
-export function makeSharePayload({ profile, anchors, swaps, coachEdits, ref }, include = SHARE_DEFAULTS) {
+// Готова програма поруч з анкетою. Старі записи її не мають.
+export const programPart = (value) => { const program = cleanProgram(value); return program ? { program } : {}; };
+
+export function makeSharePayload({ profile, anchors, swaps, coachEdits, program, ref }, include = SHARE_DEFAULTS) {
   const options = { ...SHARE_DEFAULTS, ...include };
   const edits = sanitizeCoachEdits(coachEdits);
   return {
@@ -163,6 +167,7 @@ export function makeSharePayload({ profile, anchors, swaps, coachEdits, ref }, i
     swaps: serializeSwaps(swaps),
     coachEdits: options.weights ? edits : withoutLoads(edits),
     built: true,
+    ...programPart(program),
     ...(ref ? { ref } : {}),
   };
 }
@@ -179,12 +184,13 @@ export function shareSummary({ profile, anchors, coachEdits }, include = SHARE_D
   };
 }
 
-export function makeProgramSnapshot({ profile, anchors, swaps, coachEdits }) {
+export function makeProgramSnapshot({ profile, anchors, swaps, coachEdits, program }) {
   return {
     profile: sanitizeProfile(profile),
     anchors: cleanAnchors(anchors),
     swaps: serializeSwaps(swaps),
     coachEdits: sanitizeCoachEdits(coachEdits),
+    ...programPart(program),
   };
 }
 
@@ -223,8 +229,9 @@ export function diffProgramSnapshots(from, to) {
     } else if (prefix) result[prefix] = value;
     return result;
   };
-  const before = flatten(cleanProgramSnapshot(from) || {});
-  const after = flatten(cleanProgramSnapshot(to) || {});
+  const visible = (value) => { const rest = { ...cleanProgramSnapshot(value) }; delete rest.program; return rest; };
+  const before = flatten(visible(from));
+  const after = flatten(visible(to));
   return [...new Set([...Object.keys(before), ...Object.keys(after)])].sort().flatMap((path) =>
     JSON.stringify(before[path]) === JSON.stringify(after[path]) ? [] : [{ path, before: displayValue(before[path]), after: displayValue(after[path]) }]);
 }
@@ -262,9 +269,9 @@ export function cancelPendingAdaptation(value, sourceId) {
   return current?.sourceId && current.sourceId === sourceId ? null : current;
 }
 
-export function makeBackupPayload({ profile, anchors, swaps, coachEdits, journal, history, revisions, clientName, clients, autoAdjust, pendingAdaptation, built }) {
+export function makeBackupPayload({ profile, anchors, swaps, coachEdits, program, journal, history, revisions, clientName, clients, autoAdjust, pendingAdaptation, built }) {
   return {
-    ...makeSharePayload({ profile, anchors, swaps, coachEdits }),
+    ...makeSharePayload({ profile, anchors, swaps, coachEdits, program }),
     journal: cleanJournal(journal),
     history: sanitizeHistory(history),
     revisions: cleanRevisions(revisions),

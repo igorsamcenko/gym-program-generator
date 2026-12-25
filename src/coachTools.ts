@@ -133,7 +133,9 @@ export function sanitizeClientProfiles(value: unknown): ClientProfile[] {
 }
 export function exerciseRecords(history: any[] = []) {
   const records = new Map<string, { name: string; e1rm: number; weight: number; reps: number; confidence: string; at: string }>();
-  history.forEach((session) => (session.exercises || []).forEach((exercise: any) => (exercise.sets || []).forEach((set: any) => {
+  // Для підтягувань і брусів відома лише додаткова вага, тож максимум за нею не порахувати.
+  const added = new Set(['pullup', 'chinup', 'dips', 'weighted_dips']);
+  history.forEach((session) => (session.exercises || []).filter((exercise: any) => !added.has(exercise.exerciseId)).forEach((exercise: any) => (exercise.sets || []).forEach((set: any) => {
     const weight = Number(set.weight), reps = Number(set.reps), rir = Number(set.rir || 0);
     if (!(weight > 0) || !(reps > 0) || reps > 15 || rir > 5) return;
     const e1rm = Math.round(weight * (1 + (reps + rir) / 30) * 10) / 10;

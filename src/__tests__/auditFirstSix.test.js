@@ -9,7 +9,7 @@ import { archiveJournal, programView } from '../clientStore.js';
 
 const { RULES, buildPlan, isHeavy, isLoadable, loadFor, progressionSuggestion, repsFor, rirFor, setsFor } = engine;
 const make = (patch) => buildPlan({ ...START_PROFILE, age: 35, level: 'int', goal: 'hyper', days: 3, place: 'gym', timeCap: 75, rules: RULES, ...patch });
-const START_WEIGHT = { barbell: 80, dumbbell: 20, machine: 50, cable: 50, dipstation: 50 };
+const START_WEIGHT = { barbell: 80, dumbbell: 20, machine: 50, cable: 50, dipstation: 50, pullupbar: 10 };
 
 // Одна вправа одного дня: що записала людина, що їй порадили і що стоятиме в плані.
 function outcome(plan, weekIndex, day, item, index, weight, reps, reserve) {

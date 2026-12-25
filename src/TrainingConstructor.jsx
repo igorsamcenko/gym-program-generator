@@ -8,7 +8,8 @@ import { downloadProgramXlsx, programTextLines } from './exportProgram.js';
 import { anchorsAfterEdit, anchorsFromSession, replacedLogs, sessionExercises, sessionSnapshot, sessionTargets, upcomingLoad } from './journalSession.js';
 import { archiveJournal, hasSessionLogs, mergeBackup, newClientId, openWorkspace, packState, programView, syncClient } from './clientStore.js';
 import { REPORT_PREFIX, applyReport, decodeReport, encodeReport, makeReport } from './clientReport.js';
-import { missedSessions, nextSession, previousSets, recentlyActive, sessionPrescription, sessionProgress, sessionView, startWeightItems, swapOptions } from './sessionFlow.js';
+import { packProgram, restorePlan } from './savedProgram.js';
+import { blockFinished, missedSessions, nextSession, pairMate, previousSets, recentlyActive, sessionPrescription, sessionProgress, sessionView, startWeightItems, swapOptions } from './sessionFlow.js';
 import Wizard, { ageNote } from './components/Questionnaire.jsx';
 import { reviewPlan } from './planReview.js';
 import { POSITIONS } from './data/positions.js';
@@ -38,7 +39,7 @@ import {
   PLACE_LABEL, HOME_EQUIPMENT_LABEL, WEEKDAYS, LEVEL_LABEL, GOAL_LABEL, PROGRAM_STYLE_LABEL,
 } from './data/labels.js';
 import {
-  SEX, FOCUS, CUSTOM_FOCUS, AVOID, GOAL_GUIDANCE, loadFor, loadStepFor, estimated1RM, e1rmConfidence, isLoadable, PROGRESSION, canSwap,
+  SEX, FOCUS, CUSTOM_FOCUS, AVOID, GOAL_GUIDANCE, loadFor, loadStepFor, estimated1RM, e1rmConfidence, isAddedLoad, isLoadable, PROGRESSION, canSwap,
   buildPlan, isHeavy, setsFor, rirFor, repsFor, tempoFor, restFor, targetFor,
   weeklyVolume, sessionMinutes, scheduleWarnings, frequency, techMarks, RULES, MIN_WEEKLY_SETS, warmup, warmupMinutes, applySwapsToPlan,
   sanitizeProfile,
@@ -163,7 +164,7 @@ function CoachTextField({ label, value, placeholder, onCommit, pattern, hint }) 
     }} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }} /></label>;
 }
 
-function ExRow({ item, unavailable, personal, idx, week, plan, heavy, tech, onSwap, onCoachEdit, onRemoveCustom, anchors, onAnchor }) {
+function ExRow({ item, paired, unavailable, personal, idx, week, plan, heavy, tech, onSwap, onCoachEdit, onRemoveCustom, anchors, onAnchor }) {
   const [open, setOpen] = useState(false);
   const [swap, setSwap] = useState(false);
   const [why, setWhy] = useState(false);
@@ -179,7 +180,7 @@ function ExRow({ item, unavailable, personal, idx, week, plan, heavy, tech, onSw
     : rawAnchor ? { weight: rawAnchor, reps: 8, rir: 2 } : {};
   const e1rm = typeof rawAnchor === 'object' && rawAnchor ? estimated1RM(rawAnchor) : null;
   const e1rmQuality = typeof rawAnchor === 'object' && rawAnchor ? e1rmConfidence(rawAnchor) : null;
-  const loadUnit = item.ex.eq === 'dumbbell' ? 'кг на одну гантель' : 'кг';
+  const loadUnit = isAddedLoad(item.ex) ? 'кг додатково' : item.ex.eq === 'dumbbell' ? 'кг на одну гантель' : 'кг';
   const plannedLoad = loadFor(item, week, heavy, anchors, plan);
 
   return (
@@ -189,6 +190,7 @@ function ExRow({ item, unavailable, personal, idx, week, plan, heavy, tech, onSw
         <div className="tk-exname">
           {item.ex.n}
           {heavy && <span className="tk-badge tk-b-heavy">ВАЖКИЙ БЛОК</span>}
+          {paired && <span className="tk-badge tk-b-pair">ПАРА {item.pair}</span>}
           {item.boost && <span className="tk-badge tk-b-prio">ПРІОРИТЕТ</span>}
           {item.ex.manualOnly && <span className="tk-badge tk-b-tech">ЛИШЕ РУЧНА ЗАМІНА</span>}
         </div>
@@ -458,6 +460,9 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   const [plan, setPlan] = useState(null);
   const [wk, setWk] = useState(0);
   const [day, setDay] = useState(0);
+  // Готова програма, поки план ще не відкрито: отримана за посиланням або з копії.
+  const [savedProgram, setSavedProgram] = useState(null);
+  const program = useMemo(() => (plan ? packProgram(plan) : savedProgram), [plan, savedProgram]);
   const [swaps, setSwaps] = useState({});
   const [buildErr, setBuildErr] = useState(null);
   const [toast, setToast] = useState(null);
@@ -482,9 +487,9 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   const linkRef = useRef(false);
   const dropLink = () => { linkRef.current = false; history.replaceState(null, '', location.pathname + location.search); };
   const live = useMemo(() => ({
-    personal, profile, anchors, swaps, journal, history: sessionHistory, coachEdits, revisions: programRevisions,
+    personal, profile, program, anchors, swaps, journal, history: sessionHistory, coachEdits, revisions: programRevisions,
     clientName, coachRef, autoAdjust, pendingAdaptation, built: !!plan, screeningRequired, ageConfirmed,
-  }), [personal, profile, anchors, swaps, journal, sessionHistory, coachEdits, programRevisions, clientName, coachRef, autoAdjust, pendingAdaptation, plan, screeningRequired, ageConfirmed]);
+  }), [personal, profile, program, anchors, swaps, journal, sessionHistory, coachEdits, programRevisions, clientName, coachRef, autoAdjust, pendingAdaptation, plan, screeningRequired, ageConfirmed]);
   // Список завжди містить відкриту людину в її поточному стані.
   const allClients = useMemo(() => syncClient(clients, clientId, live), [clients, clientId, live]);
   const set = (patch) => setProfile((s) => ({ ...s, ...patch }));
@@ -501,7 +506,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     if (!raw || typeof raw !== 'object' || !raw.profile) throw new Error('У записі немає анкети');
     const safe = sanitizeProfile(raw.profile);
     const needsScreening = raw.screeningRequired === true;
-    const restoredPlan = needsScreening || raw.built === false ? null : buildPlan(safe);
+    const restoredPlan = needsScreening || raw.built === false ? null : restorePlan(safe, raw.program);
     const cleanedJournal = cleanJournal(raw.journal);
     const place = restoredPlan ? nextSession(cleanedJournal, restoredPlan.weeks.length, restoredPlan.days.length, emptyDay(restoredPlan)) : { week: 0, day: 0 };
     startedAt.current.clear();
@@ -521,6 +526,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     setScreeningRequired(needsScreening);
     setWizardVersion((current) => current + 1);
     setPlan(restoredPlan);
+    setSavedProgram(raw.program || null);
     setWk(place.week);
     setDay(place.day);
     setBuildErr(null);
@@ -561,7 +567,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   const profileToBuild = () => (keepChanges({ profile }) ? profile : { ...profile, rules: RULES });
   const previewBuild = () => {
     try {
-      const next = buildPlan(profileToBuild());
+      const next = restorePlan(profileToBuild(), beforeEdit?.program || savedProgram);
       const candidate = applyCoachEdits(applySwapsToPlan(next, keepChanges(next) ? swaps : {}), coachEdits);
       const result = reviewPlan(candidate);
       return { ...reviewSummary(result), empty: result.empty.length > 0 };
@@ -569,7 +575,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   };
   const build = () => {
     try {
-      const nextPlan = buildPlan(profileToBuild());
+      const nextPlan = restorePlan(profileToBuild(), beforeEdit?.program || savedProgram);
       const firstBuild = !sessionHistory.length && !Object.keys(anchors).length && !screeningRequired;
       const unchanged = keepChanges(nextPlan);
       let nextJournal = journal;
@@ -594,7 +600,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
         at: revisionAt,
         id: 'revision-' + revisionAt,
         summary: screeningRequired ? 'Отриману програму відкрито після опитування про здоров’я' : 'Створено нову версію програми',
-        snapshot: makeProgramSnapshot({ profile: nextPlan.profile, anchors, swaps: keepSwaps ? swaps : {}, coachEdits }),
+        snapshot: makeProgramSnapshot({ profile: nextPlan.profile, anchors, swaps: keepSwaps ? swaps : {}, coachEdits, program: packProgram(nextPlan) }),
       }].slice(-30));
       setWk(place.week); setDay(place.day); setBuildErr(null); setBeforeEdit(null); setTab('today');
       setWeightsOpen(firstBuild && startWeightItems(nextPlan).length > 0);
@@ -610,10 +616,28 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
       setProfile(prof); setPlan(buildPlan(prof)); setSwaps({}); setPendingAdaptation(null); setBuildErr(null);
     } catch (e) { setBuildErr(e.message || String(e)); }
   };
+  // Новий блок: журнал починається з першого тижня, записане йде в історію, робочі ваги лишаються.
+  const nextBlock = (fresh) => {
+    if (!window.confirm(fresh ? 'Почати новий блок з іншими вправами? Записані тренування залишаться в історії, а попередню програму можна буде повернути.'
+      : 'Почати блок спочатку з тими самими вправами? Записані тренування залишаться в історії, робочі ваги теж.')) return;
+    try {
+      const archived = archiveJournal({ ...live, journal, history: sessionHistory });
+      if (fresh) {
+        saveSnapshotRevision(BEFORE_VARIANT);
+        const prof = { ...profile, seed: (profile.seed || 0) + 1, rules: RULES };
+        const next = buildPlan(prof);
+        setProfile(next.profile); setPlan(next); setSwaps({});
+      } else saveSnapshotRevision('Початок нового блоку з тими самими вправами');
+      startedAt.current.clear();
+      setSessionHistory(archived.history); setJournal(archived.journal); setPendingAdaptation(null);
+      setWk(0); setDay(0); setBuildErr(null); toTop();
+      showToast('Новий блок почато');
+    } catch (e) { setBuildErr(e.message || String(e)); }
+  };
   // Повертає програму, але не чіпає журналу й робочих ваг, набраних після зміни варіанта.
   const undoVariant = (revision) => {
     try {
-      const safe = sanitizeProfile({ ...revision.snapshot.profile, fatigue: profile.fatigue }), restored = buildPlan(safe);
+      const safe = sanitizeProfile({ ...revision.snapshot.profile, fatigue: profile.fatigue }), restored = restorePlan(safe, revision.snapshot.program);
       setProfile(safe); setPlan(restored);
       setSwaps(hydrateSwaps(revision.snapshot.swaps, EX));
       setCoachEdits(sanitizeCoachEdits(revision.snapshot.coachEdits));
@@ -626,7 +650,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   const setFatigue = (v) => {
     try {
       const prof = { ...profile, fatigue: v };
-      setProfile(prof); setPlan(buildPlan(prof)); setBuildErr(null);
+      setProfile(prof); setPlan({ ...plan, profile: { ...plan.profile, fatigue: v } }); setBuildErr(null);
     } catch (e) { setBuildErr(e.message || String(e)); }
   };
 
@@ -634,9 +658,9 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   const openShared = (shared, list) => {
     const ref = typeof shared.ref === 'string' ? shared.ref.slice(0, 100) : '';
     const known = ref && list.find((client) => client.state.coachRef === ref);
-    const incoming = { profile: shared.profile, swaps: shared.swaps, coachEdits: shared.coachEdits, built: true, screeningRequired: true, ageConfirmed: shared.ageConfirmed !== false };
+    const incoming = { profile: shared.profile, swaps: shared.swaps, coachEdits: shared.coachEdits, program: shared.program, built: true, screeningRequired: true, ageConfirmed: shared.ageConfirmed !== false };
     if (!known) return openPerson(list, newClientId(), { ...incoming, anchors: shared.anchors, personal: true, coachRef: ref });
-    const same = JSON.stringify([sanitizeProfile(known.state.profile), known.state.swaps]) === JSON.stringify([sanitizeProfile(shared.profile), shared.swaps || {}]);
+    const same = JSON.stringify([sanitizeProfile(known.state.profile), known.state.swaps, shared.program && known.state.program?.days]) === JSON.stringify([sanitizeProfile(shared.profile), shared.swaps || {}, shared.program?.days]);
     const kept = same ? known.state : { ...known.state, ...archiveJournal(known.state), pendingAdaptation: null };
     return openPerson(list, known.id, { ...kept, ...incoming, anchors: { ...cleanAnchors(shared.anchors), ...cleanAnchors(known.state.anchors) } });
   };
@@ -751,7 +775,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
       id: 'revision-' + at,
       at,
       summary: String(summary || 'Ручні зміни в програмі').trim().slice(0, 240),
-      snapshot: makeProgramSnapshot({ profile, anchors, swaps, coachEdits: nextCoachEdits }),
+      snapshot: makeProgramSnapshot({ profile, anchors, swaps, coachEdits: nextCoachEdits, program }),
     };
     setProgramRevisions((current) => cleanRevisions([...current, revision]));
   };
@@ -785,7 +809,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     setAnchors(cleanAnchors(revision.snapshot.anchors));
     setSwaps(hydrateSwaps(revision.snapshot.swaps, EX));
     setCoachEdits(sanitizeCoachEdits(revision.snapshot.coachEdits));
-    const restored = buildPlan(safe);
+    const restored = restorePlan(safe, revision.snapshot.program);
     setPlan(restored);
     setWk((current) => Math.min(current, restored.weeks.length - 1));
     setDay((current) => Math.min(current, restored.days.length - 1));
@@ -857,7 +881,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
     }
   };
   const shareProgram = async (include) => {
-    const payload = makeSharePayload({ profile, anchors, swaps, coachEdits, ref: personal ? '' : clientId }, include);
+    const payload = makeSharePayload({ profile, anchors, swaps, coachEdits, program, ref: personal ? '' : clientId }, include);
     if (await sendLink(location.href.split('#')[0] + SHARE_PREFIX + encodeSharePayload(payload), 'Моя програма тренувань', 'Відкрий програму тренувань', 'Програму надіслано')) setShareOpen(false);
   };
   const sendReport = async (session, options) => {
@@ -1152,7 +1176,8 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
   const placeLabel = (item) => `тиждень ${item.week + 1}, ${dayLabelFor(item.day)}${view.days[item.day].name}`;
   const upNext = nextSession(journal, weeks.length, view.days.length, emptyDay(view));
   const nextDay = saved && !journal[`session:${upNext.week}:${upNext.day}`]?.done ? placeLabel(upNext) : null;
-  const missed = missedSessions(journal, weeks.length, view.days.length, emptyDay(view)).filter((item) => item.week !== wk || item.day !== day);
+  const finishedBlock = blockFinished(journal, weeks.length, view.days.length, emptyDay(view));
+  const missed = finishedBlock ? [] : missedSessions(journal, weeks.length, view.days.length, emptyDay(view)).filter((item) => item.week !== wk || item.day !== day);
   const reportSession = sessionHistory.find((session) => session.id === reportId);
   const { title: reviewNote, reason: reviewReason } = reviewSummary(review);
 
@@ -1234,6 +1259,12 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           {dayTabs}
           {reviewReason && <div className="tw-warning"><b>{reviewNote}</b><div>{reviewReason}</div><button type="button" className="tk-mini" onClick={() => openTab('program')}>Переглянути перевірку програми</button></div>}
           {saved && <Recap saved={saved} history={sessionHistory} next={nextDay} minutes={sessionLog.minutes} />}
+          {finishedBlock && <section className="tk-card" aria-label="Блок завершено">
+            <h2 className="tk-h">Блок завершено</h2>
+            <p className="tk-p">Усі тижні позаду. Наступний блок знову почнеться з легшого тижня, а робочі ваги продовжаться з останніх записаних.</p>
+            <button type="button" className="tk-cta" onClick={() => nextBlock(false)}>Почати з тими самими вправами</button>
+            <button type="button" className="tw-second" onClick={() => nextBlock(true)}>Оновити вправи</button>
+          </section>}
           {missed.length > 0 && <div className="tw-warning"><b>{missed.length === 1 ? 'Є пропущене тренування' : 'Є пропущені тренування'}</b>
             <div>Його можна надолужити або рухатися далі за планом.</div>
             {missed.map((item) => <button type="button" className="tk-mini" key={item.week + ':' + item.day} onClick={() => { setWk(item.week); setDay(item.day); toTop(); }}>Відкрити: {placeLabel(item)}</button>)}</div>}
@@ -1280,7 +1311,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
             <details className="tw-fold"><summary>Розминка<small>близько {Math.round(warmupMinutes(view, view.days[day]))} хв</small></summary>
               <div className="tk-warm"><ul>{warm.map((item) => <WarmupItem key={item.id} item={item} />)}</ul></div></details>
             <section className="tk-card" aria-label="Вправи дня"><ol className="tw-brief">{rows.map((row) => <li key={row.id}>
-              <span>{row.item.ex.n}</span><span className="tw-values">{row.sets} × <span className="tw-reps">{row.range}</span>{row.load ? <span className="tw-kg">{String(row.load).replace('.', ',')}<small>кг</small></span> : null}</span></li>)}</ol>
+              <span>{row.item.ex.n}{pairMate(rows, row.index) >= 0 && <small> · пара {row.item.pair}</small>}</span><span className="tw-values">{row.sets} × <span className="tw-reps">{row.range}</span>{row.load ? <span className="tw-kg">{String(row.load).replace('.', ',')}<small>кг</small></span> : null}</span></li>)}</ol>
               {!Object.keys(anchors).length && startWeightItems(view).length > 0 && <button type="button" className="tk-mini" onClick={() => { setWeightsOpen(true); toTop(); }}>Вказати стартові ваги</button>}</section>
           </>}
           {view.flags.senior && profile.goal !== 'health' && <section className="tk-card" aria-label="Вправи на рівновагу">
@@ -1361,7 +1392,7 @@ function TrainingConstructorInner({ theme, onThemeToggle }) {
           {adaptationNote}
           {dayAlerts}
           {view.days[day].items.map((it, i) => (
-            <ExRow key={day + ':' + it.ex.id} item={it} personal={personal}
+            <ExRow key={day + ':' + it.ex.id} item={it} paired={!!it.pair && view.days[day].items.filter((other) => other.pair === it.pair).length > 1} personal={personal}
               unavailable={unavailable} idx={i} week={week} plan={sessionPlan}
               heavy={isHeavy(day, i, week, view)} tech={marks.has(i)}
               anchors={anchors} onAnchor={updateAnchor}

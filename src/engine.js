@@ -5,7 +5,7 @@
 import { EX } from './data/exercises.js';
 import { REGION, MUSCLE, EQUIP_SETS, WEEKDAYS, SLOW_RECOVERY, LIMIT_LABEL } from './data/labels.js';
 import {
-  RULES, HEAVY_LOAD, DEFAULT_LOAD_STEP, roundToStep, round2, loadStepFor, GOAL_CONFIG, GOAL_GUIDANCE, normalizeAnchor, estimated1RM, e1rmConfidence, loadFor, isLoadable, REPS, PROGRESSION, nextStep,
+  RULES, HEAVY_LOAD, DEFAULT_LOAD_STEP, roundToStep, round2, loadStepFor, GOAL_CONFIG, GOAL_GUIDANCE, normalizeAnchor, estimated1RM, e1rmConfidence, loadFor, isLoadable, isAddedLoad, REPS, PROGRESSION, nextStep,
   setsFor, rirFor, repsFor, tempoFor, restFor, progressionSuggestion, prescriptionMidpoint,
 } from './prescription.js';
 
@@ -956,11 +956,18 @@ function distributeSets(plan, requiredMinutes) {
     const count = (item, week) => setsFor({ ...item, max: undefined }, week, plan, false);
     all.forEach(({ item }) => { item.max = Math.max(1, count(item, usual)); });
     plan.days.forEach((day, index) => {
-      while (requiredMinutes(day, index) > cap && day.items.some((item) => item.max > 1)) day.items.findLast((item) => item.max > 1).max -= 1;
+      while (requiredMinutes(day, index) > cap) {
+        const spare = day.items.findLast((item) => item.max > 1);
+        if (spare) { spare.max -= 1; continue; }
+        // По одному підходу, а легкий тиждень із повільним темпом усе одно задовгий: зайва остання вправа.
+        const at = day.items.findLastIndex((_, place) => removalPreservesGroups(day, place));
+        if (day.items.length <= 2 || at < 0) break;
+        day.items.splice(at, 1); dropped[index] += 1; rearrange(day);
+      }
     });
     for (let round = 0; round < 2; round += 1) {
       const now = weeklyVolume(plan, peak).byMuscle;
-      all.slice().sort((a, b) => (now[a.item.ex.m] || 0) / goal[a.item.ex.m] - (now[b.item.ex.m] || 0) / goal[b.item.ex.m]).forEach(({ item, day, dayIndex }) => {
+      entries().sort((a, b) => (now[a.item.ex.m] || 0) / goal[a.item.ex.m] - (now[b.item.ex.m] || 0) / goal[b.item.ex.m]).forEach(({ item, day, dayIndex }) => {
         if (count(item, peak) <= item.max) return;
         item.max += 1;
         const after = weeklyVolume(plan, peak).byMuscle;
@@ -1430,7 +1437,7 @@ function isProfileBuildable(profile) {
 export {
   STABLE_VARIANTS, AXIAL_HEAVY, REQUIRES_FOUNDATION, ADVANCED_ONLY, BALANCE, FOCUS, CUSTOM_FOCUS, AVOID, DAY_SLOTS, SPLITS, FULLBODY_SPLITS, BODY_PART_SPLITS, splitForProfile, SEX,
   GROUP_SLOTS, GROUP_WEIGHT, GROUP_CAP, customSlots, dayLabel,
-  PRIORITY_PATTERN, FALLBACK, MACRO, LOADS, HEAVY_LOAD, DEFAULT_LOAD_STEP, roundToStep, loadStepFor, GOAL_CONFIG, GOAL_GUIDANCE, normalizeAnchor, estimated1RM, e1rmConfidence, round2, loadFor, isLoadable, nextStep,
+  PRIORITY_PATTERN, FALLBACK, MACRO, LOADS, HEAVY_LOAD, DEFAULT_LOAD_STEP, roundToStep, loadStepFor, GOAL_CONFIG, GOAL_GUIDANCE, normalizeAnchor, estimated1RM, e1rmConfidence, round2, loadFor, isLoadable, isAddedLoad, nextStep,
   REPS, VOLUME_TARGET, MIN_WEEKLY_SETS, MUSCLE_CAP, PROGRESSION, ageFlags, stableBias,
   focusForPriority, isAvoidedExercise, exercisePreferenceScore, preferExercises, maxDifficultyFor, meetsExperienceGate, HOME_EQUIPMENT, allowedEquipmentFor, isExerciseAllowed, isAutoSelectable,
   slotCount, baseSets, LAST_IN_DAY, orderScore, HEAVY_RANK, markHeavy, canSwap, applySwapsToPlan, buildPlan,

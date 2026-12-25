@@ -4,6 +4,8 @@ import { isHeavy, loadFor, setsFor, repsFor, rirFor, weeklyVolume, frequency, ta
 
 const RESERVE_NOTE = `${RESERVE_FULL} показує, скільки ще повторів із правильною технікою вийшло б до відмови. Запас 2: зупинись за 2 повтори до відмови. Запас 0: працюй до останнього чистого повтору.`;
 
+const pairName = (day, index) => day.items.find((item, at) => at !== index && item.pair && item.pair === day.items[index].pair)?.ex.n;
+
 export function programTextLines({ view, profile }) {
   const weeks = view.weeks;
   const out = [`Тренувальний блок ${weeks.length} тижнів · ${LEVEL_LABEL[profile.level]} · ${profile.age} р. · ${GOAL_LABEL[profile.goal]} · ${profile.days} ${plural(profile.days, 'день', 'дні', 'днів')} на тиждень`, RESERVE_NOTE];
@@ -13,7 +15,7 @@ export function programTextLines({ view, profile }) {
       out.push(`  ${d.name}`);
       d.items.forEach((it, i) => {
         const h = isHeavy(di, i, w, view);
-        out.push(`   ${i + 1}. ${it.ex.n} — ${setsFor(it, w, view, h)} × ${repsFor(it, profile.goal, w, h, view)}${uniLabel(it.ex) ? ' ' + uniLabel(it.ex) : ''}${it.ex.u === 'time' ? '' : ' · запас ' + rirFor(it, w, view)}${h ? ' · ВАЖКИЙ БЛОК' : ''}`);
+        out.push(`   ${i + 1}. ${it.ex.n} — ${setsFor(it, w, view, h)} × ${repsFor(it, profile.goal, w, h, view)}${uniLabel(it.ex) ? ' ' + uniLabel(it.ex) : ''}${it.ex.u === 'time' ? '' : ' · запас ' + rirFor(it, w, view)}${h ? ' · ВАЖКИЙ БЛОК' : ''}${pairName(d, i) ? ` · у парі з вправою «${pairName(d, i)}»` : ''}`);
       });
     });
   });
@@ -45,7 +47,7 @@ export async function downloadProgramXlsx({ view, profile, anchors }) {
   view.days.forEach((d, di) => {
     const rows = [['№', 'Вправа', 'Ділянка м’яза', 'Тип', 'На кожну', ...weeks.map((w, i) => 'Тиждень ' + (i + 1))]];
     d.items.forEach((it, i) => {
-      rows.push([i + 1, it.ex.n, REGION[it.ex.rg], it.ex.t === 'comp' ? 'базова' : 'ізоляція', uniLabel(it.ex) ? (UNI_SIDE[it.ex.p] || 'сторону') : '—',
+      rows.push([i + 1, it.ex.n + (pairName(d, i) ? ` (у парі: ${pairName(d, i)})` : ''), REGION[it.ex.rg], it.ex.t === 'comp' ? 'базова' : 'ізоляція', uniLabel(it.ex) ? (UNI_SIDE[it.ex.p] || 'сторону') : '—',
         ...weeks.map((w) => {
           const h = isHeavy(di, i, w, view);
           const kg = loadFor(it, w, h, anchors, view);

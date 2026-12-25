@@ -1,5 +1,5 @@
 // Запис тренування по одній вправі: що підставити, що далі, чи все записано.
-import { applySwapsToPlan, canSwap, isHeavy, isLoadable, loadFor, loadStepFor, repsFor, setsFor } from './engine.js';
+import { applySwapsToPlan, canSwap, isAddedLoad, isHeavy, isLoadable, loadFor, loadStepFor, repsFor, setsFor } from './engine.js';
 import { applyCoachEdits } from './coachTools.ts';
 import { EX } from './data/exercises.js';
 import { hydrateSwaps, journalKey } from './appState.js';
@@ -9,6 +9,18 @@ import { replacedLogs } from './journalSession.js';
 export function reserveGoal(target) {
   if (target === 0) return 'Працюй до останнього чистого повтору.';
   return `Зупинись за ${target} ${target === 1 ? 'повтор' : target < 5 ? 'повтори' : 'повторів'} до відмови.`;
+}
+
+// Друга вправа пари: поки одна група працює, інша відпочиває.
+export const pairMate = (rows, at) => (rows[at]?.item.pair ? rows.findIndex((row, index) => index !== at && row.item.pair === rows[at].item.pair) : -1);
+
+// Куди перейти після записаного підходу в парі та чи час відпочивати.
+export function pairStep(rows, logs, at) {
+  const mate = pairMate(rows, at);
+  if (mate < 0) return { to: at, rest: true };
+  const mine = loggedCount(logs[rows[at].id]), theirs = loggedCount(logs[rows[mate].id]);
+  if (theirs < mine && theirs < rows[mate].sets) return { to: mate, rest: false };
+  return { to: theirs < rows[mate].sets ? mate : at, rest: true };
 }
 
 export const isLogged = (set) => Number(set?.reps) > 0;
@@ -30,6 +42,7 @@ export function sessionPrescription({ view, weekIndex, day, anchors }) {
       range: repsFor(item, view.profile.goal, week, heavy, view),
       load,
       loadable: isLoadable(item.ex),
+      added: isAddedLoad(item.ex),
       // Скільки повторів треба, щоб великий крок ваги був посильним.
       stretch: stretchFor(item, load, anchors),
       timed: item.ex.u === 'time',
@@ -90,6 +103,13 @@ const lastDone = (journal, total, days) => {
   return -1;
 };
 const place = (slot, days) => ({ week: Math.floor(slot / days), day: slot % days });
+
+// Блок закінчено, коли зроблено останнє тренування останнього тижня.
+export function blockFinished(journal, weeks, days, isEmpty = () => false) {
+  let last = weeks * days - 1;
+  while (last > 0 && isEmpty(last % days)) last -= 1;
+  return slotDone(journal, last, days);
+}
 
 // Єдине правило для всього застосунку: наступне тренування йде після останнього завершеного.
 // Пропущене не зникає, його показує missedSessions. Дні без вправ оминаємо.
@@ -166,7 +186,7 @@ export function recentlyActive(state, now = Date.now(), hours = 3) {
 export function startWeightItems(view) {
   const seen = new Set();
   return view.days.flatMap((day) => day.items).filter(({ ex }) => {
-    if (!isLoadable(ex) || ex.u === 'time' || seen.has(ex.id)) return false;
+    if (!isLoadable(ex) || isAddedLoad(ex) || ex.u === 'time' || seen.has(ex.id)) return false;
     seen.add(ex.id);
     return true;
   });

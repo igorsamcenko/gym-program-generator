@@ -1,6 +1,6 @@
 // Журнал сесії: що записати в історію та які робочі ваги оновити після завершення.
 import { EX } from './data/exercises.js';
-import { isHeavy, loadFor, nextStep, repsFor } from './engine.js';
+import { isAddedLoad, isHeavy, loadFor, nextStep, repsFor } from './engine.js';
 import { journalKey } from './appState.js';
 import { snapshotVolume } from './journalAnalytics.ts';
 
@@ -68,6 +68,16 @@ export function anchorsFromSession(current, exercises, skip = false, targetFor =
     if (Number(exercise.pain) > 0 || skip) return;
     const target = targetFor(exercise.exerciseId);
     const step = target && nextStep(exercise.sets, target);
+    if (step && isAddedLoad(target.item.ex)) {
+      // Без додаткової ваги зберігати нічого: наступного разу знову власна вага.
+      if (!(step.weight > 0)) { delete next[exercise.exerciseId]; return; }
+      const top = exercise.sets.find((set) => Number(set.reps) > 0);
+      next[exercise.exerciseId] = {
+        weight: Number(top.weight) || step.weight, reps: Number(top.reps), rir: Number(top.rir || 0),
+        next: { weight: step.weight, low: step.low, high: step.high, rir: step.rir },
+      };
+      return;
+    }
     // Понад 15 повторів максимум не рахуємо, але вагу для плану знаємо й так.
     const best = bestSet(exercise) || (step && exercise.sets.filter((set) => Number(set.weight) > 0 && Number(set.reps) > 0 && set.rir != null)[0]);
     if (!best) return;
