@@ -2,7 +2,7 @@
 // без анкети, скринінгу та імені.
 import { cleanJournal, decodeBase64Json, encodeSharePayload, journalKey } from './appState.js';
 import { sanitizeHistory } from './journalAnalytics.ts';
-import { anchorsAfterEdit, anchorsFromSession } from './journalSession.js';
+import { anchorsAfterEdit, anchorsFromSession, sessionTargets } from './journalSession.js';
 import { trainingAdaptation } from './trainingAdaptation.ts';
 
 export const REPORT_PREFIX = '#r=';
@@ -70,6 +70,7 @@ export function applyReport(state, report, { view = null, replace = false } = {}
   const conflicts = new Set(reportConflicts(state, report, view).map((session) => session.id));
   const result = { added: 0, updated: 0, unchanged: 0, skipped: 0 };
   let changed = null;
+  const targetsOf = (session) => (sameDay(view, session) ? sessionTargets(view, session.week - 1, session.day - 1) : undefined);
   [...report.sessions].sort(byDate).forEach((session) => {
     const { light, notes = {}, ...snapshot } = session;
     const known = history.find((item) => item.id === session.id);
@@ -99,8 +100,8 @@ export function applyReport(state, report, { view = null, replace = false } = {}
     const later = history.some((item) => Date.parse(item.completedAt) > Date.parse(session.completedAt));
     if (before) {
       const earlier = history.filter((item) => Date.parse(item.completedAt) < Date.parse(session.completedAt));
-      anchors = anchorsAfterEdit(anchors, before, later ? [] : session.exercises, earlier, light);
-    } else if (!later) anchors = anchorsFromSession(anchors, session.exercises, light);
+      anchors = anchorsAfterEdit(anchors, before, later ? [] : session.exercises, earlier, light, targetsOf);
+    } else if (!later) anchors = anchorsFromSession(anchors, session.exercises, light, targetsOf(session));
     if (!later) changed = session;
     result[known ? 'updated' : 'added'] += 1;
   });

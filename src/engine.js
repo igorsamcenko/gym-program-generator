@@ -5,7 +5,7 @@
 import { EX } from './data/exercises.js';
 import { REGION, MUSCLE, EQUIP_SETS, WEEKDAYS, SLOW_RECOVERY, LIMIT_LABEL } from './data/labels.js';
 import {
-  RULES, HEAVY_LOAD, DEFAULT_LOAD_STEP, roundToStep, round2, loadStepFor, GOAL_CONFIG, GOAL_GUIDANCE, normalizeAnchor, estimated1RM, e1rmConfidence, loadFor, isLoadable, REPS, PROGRESSION,
+  RULES, HEAVY_LOAD, DEFAULT_LOAD_STEP, roundToStep, round2, loadStepFor, GOAL_CONFIG, GOAL_GUIDANCE, normalizeAnchor, estimated1RM, e1rmConfidence, loadFor, isLoadable, REPS, PROGRESSION, nextStep,
   setsFor, rirFor, repsFor, tempoFor, restFor, progressionSuggestion, prescriptionMidpoint,
 } from './prescription.js';
 
@@ -148,15 +148,15 @@ const FALLBACK = { v_pull: 'h_pull', h_pull: 'v_pull', quad_iso: 'lunge', ham_is
    ============================================================ */
 const MACRO = {
   beg: [
-    { tag: 'Техніка', mult: 1.0, rb: 3, ri: 3, tempo: '3-0-2', note: 'Перший тиждень програми. Завдання одне: вивчити рухи. Вага навмисно легка.' },
+    { tag: 'Техніка', mult: 1.0, rb: 3, ri: 3, tempo: '3-0-2', note: 'Перший тиждень програми. Завдання одне: вивчити рухи. Якщо техніка псується, бери легшу вагу, ніж у плані.' },
     { tag: 'Додаємо вагу', mult: 1.0, rb: 3, ri: 3, tempo: '3-0-2', note: 'Коли в усіх запланованих підходах виходить верхня межа повторів із запланованим запасом, додай найменший доступний крок ваги.' },
     { tag: 'Додаємо підходи', mult: 1.15, rb: 3, ri: 3, tempo: '3-0-2', note: 'Вага й запас повторів ті самі, додається лише підхід. Так видно, на що саме реагує тіло.' },
-    { tag: 'Додаємо вагу', mult: 1.15, rb: 3, ri: 3, tempo: '3-0-2', note: 'Кількість підходів і запас ті самі, змінюється лише робоча вага. Техніка має лишатися такою самою чистою.' },
+    { tag: 'Додаємо вагу', mult: 1.15, rb: 3, ri: 3, tempo: '3-0-2', note: 'Кількість підходів і запас ті самі. Вага зростає там, де повтори вже дійшли до верхньої межі. Техніка має лишатися такою самою чистою.' },
     { tag: 'Розвантаження за потреби', mult: 0.5, rb: 4, ri: 4, tempo: '3-1-3', deload: true, note: 'Легкий тиждень: підходів удвічі менше, вага приблизно на чверть легша. Якщо сил повно й результати ростуть, його можна пропустити та почати нову програму.' },
   ],
   int: [
-    { tag: 'Плавний вхід', mult: 0.85, rb: 3, ri: 3, tempo: '3-0-2', note: 'Початок програми. Бери приблизно 85 % робочої ваги й відточуй нові рухи.' },
-    { tag: 'Базовий обсяг', mult: 1.0, rb: 3, ri: 2, tempo: '3-0-2', note: 'Повна робоча вага. Відтепер запас різний: у базових вправах 3, в ізоляції 2, бо ізоляція втомлює менше.' },
+    { tag: 'Плавний вхід', mult: 0.85, rb: 3, ri: 3, tempo: '3-0-2', note: 'Початок програми. Вага вже майже робоча, але підходів менше, а в кожному лишай три повтори в запасі. Відточуй нові рухи.' },
+    { tag: 'Базовий обсяг', mult: 1.0, rb: 3, ri: 2, tempo: '3-0-2', note: 'Підходів стає стільки, скільки потрібно для основної роботи. Відтепер запас різний: у базових вправах 3, в ізоляції 2, бо ізоляція втомлює менше.' },
     { tag: 'Додаємо підходи I', mult: 1.15, rb: 3, ri: 2, tempo: '3-0-2', tech: true, note: 'Додаються підходи, запас повторів той самий. Дроп-сети та інші інтенсивні прийоми роби лише в ізоляції й не більше ніж у 2 підходах за тренування.' },
     { tag: 'Додаємо підходи II', mult: 1.3, rb: 3, ri: 2, tempo: '3-0-2', tech: true, note: 'Цього тижня підходів найбільше. Якщо сон або настрій погіршилися вже два тижні поспіль, зупинись тут і переходь до розвантаження.' },
     { tag: 'Менший запас повторів I', mult: 1.15, rb: 2, ri: 1, tempo: '2-1-2', tech: true, note: 'Підходів знову менше. Змінюється лише запас: тепер зупиняйся ближче до відмови.' },
@@ -166,7 +166,7 @@ const MACRO = {
   adv: [
     { tag: 'Плавний вхід', mult: 0.75, rb: 3, ri: 3, tempo: '3-0-2', note: 'Початок програми: підходів менше, а запас більший. Відточуй техніку вправ, які змінилися порівняно з минулою програмою.' },
     { tag: 'Повертаємо обсяг', mult: 0.9, rb: 3, ri: 3, tempo: '3-0-2', note: 'Підходів уже майже як зазвичай, а запас повторів той самий. Наступного тижня почнеться повна робота.' },
-    { tag: 'Базовий обсяг', mult: 1.0, rb: 3, ri: 1, tempo: '3-0-2', note: 'Повна робоча вага. У базових вправах запас більший, ніж в ізоляції: підхід присідань до відмови втомлює в рази сильніше, ніж підхід махів, а користі додає непропорційно мало.' },
+    { tag: 'Базовий обсяг', mult: 1.0, rb: 3, ri: 1, tempo: '3-0-2', note: 'Підходів стає стільки, скільки потрібно для основної роботи. У базових вправах запас більший, ніж в ізоляції: присідання майже до відмови втомлюють помітно сильніше, ніж махи, а для росту м’язів додають небагато.' },
     { tag: 'Обсяг', mult: 1.0, rb: 3, ri: 1, tempo: '3-0-2', tech: true, note: 'За бажанням додай дроп-сети чи інші інтенсивні прийоми, але не більше ніж у двох ізоляційних підходах за тренування.' },
     { tag: 'Важкий блок I', mult: 1.0, rb: 3, ri: 1, tempo: '2-1-X', tech: true, heavy: 'A', note: 'Першу базову вправу дня роби важче: 2 підходи по 3–6 повторів. Це підходить, лише якщо стажу вистачає, техніка стабільна й навантаження переноситься добре. Перевіряти максимум тут не потрібно.' },
     { tag: 'Важкий блок II', mult: 1.0, rb: 2, ri: 1, tempo: '2-1-X', tech: true, heavy: 'A', note: 'Важка вправа та сама. Коли впевнено виконуєш заплановані повтори, додай найменший доступний крок ваги. Перед важкою вправою обовʼязково повноцінно розімнися.' },
@@ -1223,7 +1223,7 @@ function isProfileBuildable(profile) {
 export {
   STABLE_VARIANTS, AXIAL_HEAVY, REQUIRES_FOUNDATION, ADVANCED_ONLY, BALANCE, FOCUS, CUSTOM_FOCUS, AVOID, DAY_SLOTS, SPLITS, FULLBODY_SPLITS, BODY_PART_SPLITS, splitForProfile, SEX,
   GROUP_SLOTS, GROUP_WEIGHT, GROUP_CAP, customSlots, dayLabel,
-  PRIORITY_PATTERN, FALLBACK, MACRO, LOADS, HEAVY_LOAD, DEFAULT_LOAD_STEP, roundToStep, loadStepFor, GOAL_CONFIG, GOAL_GUIDANCE, normalizeAnchor, estimated1RM, e1rmConfidence, round2, loadFor, isLoadable,
+  PRIORITY_PATTERN, FALLBACK, MACRO, LOADS, HEAVY_LOAD, DEFAULT_LOAD_STEP, roundToStep, loadStepFor, GOAL_CONFIG, GOAL_GUIDANCE, normalizeAnchor, estimated1RM, e1rmConfidence, round2, loadFor, isLoadable, nextStep,
   REPS, VOLUME_TARGET, MIN_WEEKLY_SETS, MUSCLE_CAP, PROGRESSION, ageFlags, stableBias,
   focusForPriority, isAvoidedExercise, exercisePreferenceScore, preferExercises, maxDifficultyFor, meetsExperienceGate, HOME_EQUIPMENT, allowedEquipmentFor, isExerciseAllowed, isAutoSelectable,
   slotCount, baseSets, LAST_IN_DAY, orderScore, HEAVY_RANK, markHeavy, canSwap, applySwapsToPlan, buildPlan,

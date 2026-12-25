@@ -62,6 +62,57 @@ export function prescriptionMidpoint(range, fallback) {
   return numbers.length > 1 ? (numbers[0] + numbers[1]) / 2 : numbers[0];
 }
 
+const rangeNumbers = (range) => String(range).match(/\d+/gu)?.map(Number) || [];
+const capacity = (reps, rir) => 1 + (reps + rir) / 30;
+
+// Єдине правило прогресії. За записаними підходами вирішує, з якою вагою працювати далі.
+// Це рішення зберігається разом з орієнтиром: із нього і план бере вагу, і порада - слова.
+//   up - вага зростає на крок; stretch - крок завеликий, спершу більше повторів;
+//   down - вага поки завелика; keep - працюємо з тією самою вагою.
+export function nextStep(sets, { item, week, heavy, plan }) {
+  if (week.deload || week.entry || plan.profile?.fatigue || plan.adaptation?.loadFactor < 1) return null;
+  if (item.ex.u === 'time' || !isLoadable(item.ex) || Number(item.coach?.load) > 0) return null;
+  const [low, high] = rangeNumbers(repsFor(item, plan.profile.goal, week, heavy, plan));
+  if (!high) return null;
+  const rated = (sets || []).filter((set) => Number(set.weight) > 0 && Number(set.reps) > 0 && set.rir != null)
+    .map((set) => ({ weight: Number(set.weight), reps: Number(set.reps), rir: Math.min(5, Number(set.rir)) }));
+  if (!rated.length) return null;
+  const power = (set) => set.weight * capacity(set.reps, set.rir);
+  const best = rated.reduce((top, set) => (power(set) > power(top) ? set : top));
+  const { weight } = best, rir = rirFor(item, week, plan), step = loadStepFor(item);
+  const result = (kind, value, extra) => ({ kind, weight: value, low, high, rir, ...extra });
+  const full = sets.length >= setsFor(item, week, plan, heavy) && rated.length === sets.length
+    && rated.every((set) => set.weight === weight && set.reps >= high && Number(set.rir) >= rir);
+  if (full && !plan.flags.teen) {
+    // Крок доречний, коли з новою вагою вийде хоча б нижня межа повторів із тим самим запасом.
+    const weakest = Math.min(...rated.map((set) => set.reps));
+    const needed = Math.ceil(30 * ((weight + step) / weight * capacity(low, rir) - 1) - rir - 0.05);
+    if (weakest >= needed) return result('up', roundLoad(weight + step));
+    if (needed <= high + 5) return result('stretch', weight, { reps: needed });
+    return result('stuck', weight);
+  }
+  // Один повтор різниці - звичайна похибка в оцінці запасу, через неї вагу не знижуємо.
+  if (best.reps + best.rir < low + rir - 1) {
+    const fits = Math.floor(weight * capacity(best.reps, best.rir) / capacity(low, rir) / step + 1e-9) * step;
+    const lower = Math.min(fits, weight - step);
+    if (lower > 0) return result('down', roundLoad(lower));
+  }
+  return result('keep', weight);
+}
+const roundLoad = (value) => Math.round(value * 1000) / 1000;
+
+// Вага з рішення прогресії. У тому самому діапазоні вона незмінна, а для важкого блоку
+// чи розвантаження перераховується за тією самою формулою, що й максимум.
+function loadFromStep(next, item, week, heavy, plan, step, adaptationFactor) {
+  const [low, high] = rangeNumbers(repsFor(item, plan?.profile?.goal || 'hyper', week, heavy, plan));
+  if (!week.deload && low === next.low && high === next.high) {
+    return adaptationFactor === 1 ? next.weight : roundToStep(next.weight * adaptationFactor, step);
+  }
+  const from = capacity((next.low + next.high) / 2, next.rir);
+  const to = capacity(high ? (low + high) / 2 : low, rirFor(item, week, plan));
+  return roundToStep(next.weight * from / to * (week.deload ? 0.8 : 1) * adaptationFactor, step);
+}
+
 function loadFor(item, week, heavy, anchors, plan) {
   const step = loadStepFor(item);
   const adaptationFactor = plan?.adaptation?.loadFactor || 1;
@@ -72,6 +123,8 @@ function loadFor(item, week, heavy, anchors, plan) {
   const anchor = normalizeAnchor(anchors && anchors[item.ex.id]);
   if (!anchor) return null;
   if (anchor.legacy) return roundToStep(anchor.weight * week.load * (heavy ? HEAVY_LOAD : 1) * adaptationFactor, step);
+  const next = anchors[item.ex.id].next;
+  if (next && !week.entry && item.ex.u !== 'time') return loadFromStep(next, item, week, heavy, plan, step, adaptationFactor);
   const range = repsFor(item, plan?.profile?.goal || 'hyper', week, heavy, plan);
   const targetReps = prescriptionMidpoint(range, 8);
   const targetRir = rirFor(item, week, plan);
@@ -99,7 +152,12 @@ const PROGRESSION = {
 };
 
 
+// Коли вправу замінили посеред тренування, нова отримує лише решту підходів.
 function setsFor(item, week, plan, heavy) {
+  const planned = plannedSets(item, week, plan, heavy);
+  return item.setsBefore > 0 ? Math.max(1, planned - item.setsBefore) : planned;
+}
+function plannedSets(item, week, plan, heavy) {
   const manual = Number(item.coach?.sets);
   if (heavy && !manual) return plan.adaptation?.setFactor < 1 ? Math.max(1, Math.floor(2 * plan.adaptation.setFactor)) : 2;
   const m = plan.flags.teen ? 0.8 : 1;
@@ -144,7 +202,18 @@ function restFor(item, plan, heavy) {
   if (plan.profile.rules === RULES && plan.profile.goal === 'strength' && plan.profile.level === 'beg' && item.ex.t === 'comp') return '2–3 хв';
   return item.ex.t === 'iso' ? config.isoRest : config.compRest;
 }
-function progressionSuggestion(log, item, week, plan, heavy) {
+const kilos = (value) => String(value).replace('.', ',') + ' кг';
+
+// upcoming - коли ця вправа буде наступного разу і яка вага стоятиме в плані.
+function planSentence(upcoming, step) {
+  if (!(upcoming?.load > 0)) return '';
+  const load = kilos(upcoming.load);
+  if (upcoming.deload) return ` Наступне заняття з цією вправою розвантажувальне, тому в плані ${load}${step?.kind === 'up' ? `, а після нього ${kilos(step.weight)}` : ''}.`;
+  if (upcoming.range !== upcoming.current) return ` Наступного разу діапазон інший: ${upcoming.range} повторів, у плані ${load}.`;
+  return ` Наступного разу в плані ${load}.`;
+}
+
+function progressionSuggestion(log, item, week, plan, heavy, upcoming) {
   if (Number(log?.pain) >= 4) return 'Не підвищуй навантаження: записано біль 4 з 10 або сильніший. Перевір техніку й амплітуду та подумай, чи підходить тобі ця вправа.';
   if (!log || !Array.isArray(log.sets) || !log.sets.length) return '';
   if (week.deload || plan.profile.fatigue || plan.adaptation?.loadFactor < 1) return 'Це було полегшене тренування. Не додавай вагу за його результатами, а наступне звичайне тренування порівняй із попереднім звичайним.';
@@ -156,21 +225,28 @@ function progressionSuggestion(log, item, week, plan, heavy) {
     && log.sets.every((set) => Number.isInteger(set.reps) && set.reps > 0 && Number.isInteger(set.rir) && set.rir >= 0 && set.rir <= 10);
   if (!complete) return 'Заповни повтори й запас у кожному підході, і тут з’явиться порада, що робити далі.';
   const plannedRir = rirFor(item, week, plan);
-  if (log.sets.every((set) => Number(set.reps) >= high && Number(set.rir) >= plannedRir)) {
-    if (Number(log.pain) > 0) return 'Поки є біль, не збільшуй навантаження. Спершу перевір, чи рух комфортний і чи підходить амплітуда.';
-    if (plan.flags.teen) return 'Нехай тренер перевірить техніку. Якщо все гаразд, вагу можна збільшити на 5–10 %.';
-    if (item.coach?.fixedLoad) return 'Цю вагу встановив тренер. Якщо хочеш її змінити, спершу порадься з ним.';
+  const step = nextStep(log.sets, { item, week, heavy, plan });
+  const planned = planSentence(upcoming, step);
+  const ready = log.sets.every((set) => Number(set.reps) >= high && Number(set.rir) >= plannedRir);
+  if (ready && Number(log.pain) > 0) return 'Поки є біль, не збільшуй навантаження. Спершу перевір, чи рух комфортний і чи підходить амплітуда.';
+  if (isLoadable(item.ex) && Number(item.coach?.load) > 0) return 'Вагу в цій вправі задає тренер. Якщо хочеш її змінити, порадься з ним.' + planned;
+  if (ready) {
+    if (plan.flags.teen) return 'Нехай тренер перевірить техніку. Якщо все гаразд, вагу можна збільшити на 5–10 %: впиши її на наступному тренуванні.' + planned;
     if (item.ex.eq === 'band') return 'Якщо всі підходи були під контролем, спробуй трохи тугішу резинку й почни знову з нижньої межі повторів.';
     if (!isLoadable(item.ex)) return 'Спробуй трохи складніший варіант вправи або зменш допомогу, але залиш той самий запас повторів.';
-    if (new Set(log.sets.map((set) => set.weight)).size > 1) return 'Вага в підходах була різна. Щоб побачити прогрес, порівнюй повтори й запас з однаковою вагою.';
+    if (new Set(log.sets.map((set) => set.weight)).size > 1) return 'Вага в підходах була різна. Щоб побачити прогрес, порівнюй повтори й запас з однаковою вагою.' + planned;
     if (!(log.sets[0].weight > 0)) return 'Щоб оцінити прогрес, додай у журнал вагу кожного підходу.';
-    if (loadStepFor(item) > log.sets[0].weight * 0.1) return 'Найменший крок ваги більший за 10 % від робочої. Знайди менший крок або ще потренуйся з цією вагою.';
-    return `Якщо техніка стабільна, наступного разу спробуй додати ${loadStepFor(item)} кг${item.ex.eq === 'dumbbell' ? ' на одну гантель' : ''}.`;
+    if (week.entry) return 'Перші тижні вага навмисно легка: спершу закріпи техніку.' + planned;
+    const unit = item.ex.eq === 'dumbbell' ? ' на кожну гантель' : '', size = kilos(loadStepFor(item));
+    if (step?.kind === 'stretch') return `Додавати ${size}${unit} ще зарано: для цієї ваги крок завеликий. Спершу зроби по ${step.reps} повторів у кожному підході з тим самим запасом.` + planned;
+    if (step?.kind === 'stuck') return `Крок у ${size}${unit} для цієї ваги завеликий. Якщо в залі є менші диски, впиши трохи більшу вагу самостійно, і план її запам’ятає.` + planned;
+    return `Усі повтори й запас на місці, час додати ${size}${unit}.` + planned;
   }
+  if (step?.kind === 'down') return 'Вага поки завелика, тому варто зробити крок назад і повернути заплановані повтори із запасом.' + planned;
   if (log.sets.some((set) => Number(set.reps) < low || Number(set.rir) < plannedRir)) {
-    return 'Залиш цю вагу або трохи зменш її, доки в усіх підходах не виходитиме потрібна кількість повторів із запланованим запасом.';
+    return 'Залиш цю вагу, доки в усіх підходах не виходитиме потрібна кількість повторів із запланованим запасом.' + planned;
   }
-  return 'Залиш цю вагу й спробуй зробити більше повторів, не виходячи за верхню межу.';
+  return 'Залиш цю вагу й спробуй зробити більше повторів, не виходячи за верхню межу.' + planned;
 }
 
 export { RULES, HEAVY_LOAD, DEFAULT_LOAD_STEP, roundToStep, round2, loadStepFor, GOAL_CONFIG, GOAL_GUIDANCE, normalizeAnchor, estimated1RM, e1rmConfidence, loadFor, isLoadable, REPS, PROGRESSION, setsFor, rirFor, repsFor, tempoFor, restFor, progressionSuggestion };

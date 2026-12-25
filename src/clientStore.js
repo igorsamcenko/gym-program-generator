@@ -7,7 +7,7 @@ import { EX } from './data/exercises.js';
 import { applySwapsToPlan, buildPlan, isHeavy, sanitizeProfile, setsFor } from './engine.js';
 import { applyCoachEdits, sanitizeClientProfiles, sanitizeCoachEdits } from './coachTools.ts';
 import { completedSetCount, sanitizeHistory } from './journalAnalytics.ts';
-import { sessionExercises, sessionSnapshot } from './journalSession.js';
+import { replacedLogs, sessionExercises, sessionSnapshot } from './journalSession.js';
 import {
   APP_STATE_VERSION, cleanAnchors, cleanJournal, cleanPendingAdaptation, cleanRevisions, hasSavedWork, hydrateSwaps, serializeSwaps,
 } from './appState.js';
@@ -173,7 +173,8 @@ export function archiveJournal(state) {
     const exercises = sessionExercises({ items: day.items, journal, week: wi, day: di });
     const completedSets = completedSetCount(exercises);
     if (!completedSets) return;
-    const times = day.items.map((item) => journal[`${wi}:${di}:${item.ex.id}`]?.updatedAt).filter(Boolean).sort();
+    const replaced = replacedLogs({ items: day.items, journal, week: wi, day: di }).map(({ log }) => log.updatedAt);
+    const times = [...replaced, ...day.items.map((item) => journal[`${wi}:${di}:${item.ex.id}`]?.updatedAt)].filter(Boolean).sort();
     history.push(sessionSnapshot({
       exercises, completedSets, week: wi, day: di, dayName: day.name, goal: view.profile.goal, sessionLog,
       plannedSets: day.items.reduce((sum, item, index) => sum + setsFor(item, week, view, isHeavy(di, index, week, view)), 0),

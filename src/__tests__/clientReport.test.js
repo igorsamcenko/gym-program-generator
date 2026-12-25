@@ -37,7 +37,7 @@ describe('звіт клієнта', () => {
     expect(first.state.history).toHaveLength(1);
     expect(first.state.journal['session:0:0']).toMatchObject({ done: true, sessionId: one.id, readiness: 4 });
     expect(first.state.journal[`0:0:${items[0].ex.id}`]).toMatchObject({ done: true, note: 'Коліно ок', sets: [{ weight: 40, reps: 10, rir: 2 }] });
-    expect(first.state.anchors[items[0].ex.id]).toEqual({ weight: 40, reps: 10, rir: 2 });
+    expect(first.state.anchors[items[0].ex.id]).toEqual({ weight: 40, reps: 10, rir: 2, next: { weight: 40, low: 6, high: 10, rir: 3 } });
     const again = applyReport(first.state, report, { view });
     expect(again).toMatchObject({ added: 0, unchanged: 1 });
     expect(again.state.history).toHaveLength(1);
