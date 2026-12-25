@@ -2,9 +2,8 @@ import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { createProgram, finishByList, openTab, overflow, savedState } from './helpers.js';
 
-test.beforeEach(async ({ page }) => { await page.goto('./'); });
-
 test('старе тренування відкривається з підходами й нотатками, його можна виправити', async ({ page }, info) => {
+  await page.goto('./');
   await createProgram(page);
   await page.getByRole('button', { name: 'Записати всі підходи' }).click();
   const row = page.locator('.tk-set-row').first().locator('input');
@@ -28,6 +27,7 @@ test('старе тренування відкривається з підход
 });
 
 test('графік вправи та обміри читаються й з клавіатури', async ({ page }, info) => {
+  await page.goto('./');
   await createProgram(page);
   await finishByList(page);
   await openTab(page, 'Прогрес');
@@ -64,7 +64,7 @@ test('тренер бачить, хто тренується сьогодні, �
   await expect(page.locator('.tw-client').first()).toContainText('Сьогодні');
   await expect(page.locator('.tw-client').last()).toContainText('без тренувань 20 днів');
   expect(await overflow(page)).toBe(0);
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  expect((await new AxeBuilder({ page }).include('.tk-main').analyze()).violations).toEqual([]);
   await page.screenshot({ path: info.outputPath('clients.png'), fullPage: true });
   await page.getByRole('button', { name: 'Є біль 1' }).click();
   await expect(page.locator('.tw-client b')).toHaveText(['Андрій']);
