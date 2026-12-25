@@ -60,7 +60,7 @@ export function MuscleMap({ plan, week, direct, byMuscle, byRegion = {} }) {
     {mode === 'load' ? <>
       <p>Колір — відносно орієнтира тижня. % — від його нижньої межі. {week.deload ? 'На розвантаженні менший обсяг запланований.' : ''}</p>
       <div className="gm-legend">{legend.map((text, i) => <span key={text}><i className={'gm-' + i}/>{text}</span>)}</div>
-    </> : <p>Помаранчевим показано вибрану групу або ділянку. Натисни на малюнок чи назву м’яза.</p>}
+    </> : <p>Помаранчевим показано видимі частини вибраної групи спереду та ззаду. Натисни на малюнок чи назву м’яза.</p>}
     <div className="gm-layout">
       <div className="gm-map-panel" ref={figureRef}>
         <div className="gm-selection" aria-live="polite"><span className="gm-selection-dot" /><strong>{selectedRegion ? REGION[selectedRegion] : MUSCLE[selected]}</strong><button type="button" onClick={() => document.getElementById('muscle-detail')?.scrollIntoView({ block: 'start' })}>Деталі ↓</button></div>

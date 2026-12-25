@@ -165,3 +165,42 @@ test('анатомія виділяє лише вибрані м’язи, пе�
   await expect(map.locator('.gm-zone.gm-active:not([data-muscle="triceps"])')).toHaveCount(0);
   expect(await overflow(page)).toBe(0);
 });
+
+test('видимі м’язи підсвічуються на обох ракурсах без дублювання обсягу', async ({ page }, info) => {
+  await openTab(page, 'М’язи');
+  const map = page.getByRole('region', { name: 'Карта навантаження' });
+  const cards = map.locator('.gm-keys');
+  await page.getByRole('button', { name: 'Темна тема' }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const shared = ['back', 'delts', 'triceps', 'quads', 'calves', 'core'];
+  for (const group of shared) {
+    const card = cards.getByRole('button', { name: new RegExp('^' + MUSCLE[group] + ' ·') });
+    const amount = await card.locator('b').textContent();
+    await card.click();
+    for (const view of ['front', 'rear']) {
+      const active = map.locator('.gm-zone.gm-active[data-muscle="' + group + '"][data-view="' + view + '"]');
+      expect(await active.count()).toBeGreaterThan(0);
+    }
+    await expect(map.locator('.gm-zone.gm-active:not([data-muscle="' + group + '"])')).toHaveCount(0);
+    await expect(card.locator('b')).toHaveText(amount);
+    await map.locator('.gm-map-panel').screenshot({ path: info.outputPath(group + '.png') });
+  }
+  // The illustration must not invent a surface for muscles that are hidden
+  // on the opposite view.
+  for (const [group, view] of [['chest','rear'], ['biceps','rear'], ['hams','front'], ['glutes','front']]) {
+    await cards.getByRole('button', { name: new RegExp('^' + MUSCLE[group] + ' ·') }).click();
+    await expect(map.locator('.gm-zone.gm-active[data-view="' + view + '"]')).toHaveCount(0);
+  }
+  await cards.getByRole('button', { name: /^Литки ·/ }).click();
+  await map.getByRole('button', { name: /^Литка · камбалоподібний/ }).click();
+  await expect(map.locator('.gm-selection-note')).toHaveCount(0);
+  for (const view of ['front', 'rear']) {
+    await expect(map.locator('.gm-zone.gm-active[data-view="' + view + '"][data-region="calf_soleus"]')).toHaveCount(2);
+  }
+  await expect(map.locator('.gm-zone.gm-active[data-region="calf_gastro"]')).toHaveCount(0);
+  await map.getByRole('button', { name: 'Навантаження', exact: true }).click();
+  const frontCalf = map.locator('[data-view="front"][data-region="calf_gastro"]').first();
+  const rearCalf = map.locator('[data-view="rear"][data-region="calf_gastro"]').first();
+  expect(await frontCalf.evaluate(el => el.style.getPropertyValue('--band'))).toBe(await rearCalf.evaluate(el => el.style.getPropertyValue('--band')));
+  expect(await overflow(page)).toBe(0);
+});
