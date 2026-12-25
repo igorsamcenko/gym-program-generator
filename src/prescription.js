@@ -3,7 +3,11 @@ const HEAVY_LOAD = 1.12; // лише міграція старих числов�
 
 // Версія правил, за якою програма добирає вправи й паузи. Збережені раніше програми
 // її не мають, тож їхні вправи не змінюються посеред циклу після оновлення застосунку.
-const RULES = 2;
+// 2 - звірка з дослідженнями (24.12.2026); 3 - розподіл підходів за часом, порядок базових
+// вправ, вправи в парі, повтори для ваги тіла та еспандера (26.12.2026).
+const RULES = 3;
+const followsRules = (plan, version) => (plan?.profile?.rules || 0) >= version;
+const isFreeLoad = (ex) => ex.eq === 'bodyweight' || ex.eq === 'band';
 
 // Стеля ваги для підлітка-новачка в перші тижні, частка від розрахункового максимуму.
 const ENTRY_LOAD = 0.6;
@@ -165,6 +169,8 @@ function plannedSets(item, week, plan, heavy) {
   let n = manual > 0
     ? Math.max(1, Math.round(manual * (item.coach?.fixedSets ? 1 : week.mult) * m))
     : Math.max(1, Math.round(item.base * week.mult * m * goalFactor));
+  // Стеля підходів, з якою найважчий тиждень ще вкладається у вибраний час.
+  if (item.max > 0 && !(manual > 0)) n = Math.min(n, item.max);
   // запобіжник: обсяг зрізається з ізоляції, база не чіпається
   if (plan.profile.fatigue && item.ex.t === 'iso' && !week.deload) n = Math.max(1, n - 1);
   if (plan.adaptation?.setFactor < 1 && !week.deload) n = Math.max(1, Math.floor(n * plan.adaptation.setFactor));
@@ -173,14 +179,22 @@ function plannedSets(item, week, plan, heavy) {
 function rirFor(item, week, plan) {
   const raw = Number.isFinite(Number(item.coach?.rir)) ? Number(item.coach.rir) : item.ex.t === 'comp' ? week.rb : week.ri;
   const floor = plan.flags.teen || plan.flags.senior || plan.profile.level === 'beg' ? 2 : 0;
+  if (followsRules(plan, 3) && isFreeLoad(item.ex) && !week.deload && !week.entry && !item.coach?.rir) return Math.max(Math.min(raw, 2), floor);
   return Math.max(raw, floor);
 }
 function repsFor(item, goal, week, heavy, plan) {
   if (item.coach?.reps) return item.coach.reps;
   if (heavy && goal !== 'strength') return '3–6';
   if (item.ex.u === 'time') return week.deload ? '20–40 с' : '30–60 с';
+  // Без ваги, яку можна додати, стимул дає лише підхід майже до відмови, тому діапазон ширший.
+  if (followsRules(plan, 3) && isFreeLoad(item.ex) && !week.entry && !(plan.flags.teen && plan.profile.level === 'beg')) {
+    if (plan.flags.senior) return '8–20';
+    return item.ex.t === 'comp' ? '8–25' : '12–25';
+  }
   if (item.ex.t === 'comp' && (week.entry || plan?.flags?.senior || (plan?.flags?.teen && goal === 'strength'))) return '8–12';
   if (goal === 'strength' && item.ex.t === 'comp') {
+    // Випади, зашагування та вправи з гантелями обмежує рівновага й хват, а не сила.
+    if (followsRules(plan, 3) && (item.ex.p === 'lunge' || item.ex.eq === 'dumbbell')) return '6–10';
     if (plan?.profile?.level === 'beg') return '6–8';
     if (plan?.profile?.level === 'int') return '4–6';
   }
@@ -197,9 +211,9 @@ function restFor(item, plan, heavy) {
   if (item.coach?.rest) return item.coach.rest;
   if (heavy) return '3–4 хв';
   const config = GOAL_CONFIG[plan.profile.goal] || GOAL_CONFIG.hyper;
-  if (plan.profile.rules !== RULES && plan.profile.goal === 'fatloss' && item.ex.t === 'iso') return '45–75 с';
+  if (!followsRules(plan, 2) && plan.profile.goal === 'fatloss' && item.ex.t === 'iso') return '45–75 с';
   // Новачкам вистачає коротшої паузи, ніж тренованим.
-  if (plan.profile.rules === RULES && plan.profile.goal === 'strength' && plan.profile.level === 'beg' && item.ex.t === 'comp') return '2–3 хв';
+  if (followsRules(plan, 2) && plan.profile.goal === 'strength' && plan.profile.level === 'beg' && item.ex.t === 'comp') return '2–3 хв';
   return item.ex.t === 'iso' ? config.isoRest : config.compRest;
 }
 const kilos = (value) => String(value).replace('.', ',') + ' кг';

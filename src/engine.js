@@ -30,6 +30,11 @@ const REQUIRES_FOUNDATION = new Set([
   'chinup', 'dips', 'ab_wheel',
 ]);
 const ADVANCED_ONLY = new Set(['weighted_dips']);
+// Обережніший вибір для нових програм: глибоке згинання коліна під вагою, розгинання попереку
+// з обтяженням і обтяжені бруси після 65 років програма не пропонує.
+const CAREFUL = { knee: new Set(['goblet', 'hack_squat']), lowback: new Set(['hyperext']), senior: new Set(['weighted_dips']) };
+const isCarefulChoice = (ex, p) => (p.rules || 0) < 3
+  || !((p.limits || []).some((limit) => CAREFUL[limit]?.has(ex.id)) || (p.age >= 65 && CAREFUL.senior.has(ex.id)));
 // Домашні варіанти кора, для яких у залі є звичніший відповідник (ролик для преса, блок).
 const GYM_HOME_CORE = new Set(['slider_rollout']);
 const LEVEL_RANK = { beg: 0, int: 1, adv: 2 };
@@ -321,6 +326,7 @@ function isExerciseAllowed(ex, p) {
     && candidate.d <= maxDifficultyFor(p)
     && meetsExperienceGate(candidate, p)
     && !isAvoidedExercise(candidate, p)
+    && isCarefulChoice(candidate, p)
     && !(candidate.av || []).some((area) => limits.includes(area));
   if (!basic(ex)) return false;
   if (p.balance === 'support' && (ex.st || 0) >= 2) return false;
@@ -462,7 +468,7 @@ function buildPlan(pRaw) {
     let pool = available.get(pattern) || [];
     if (p.limits.length) {
       const before = pool.length;
-      pool = pool.filter((e) => !(e.av || []).some((a) => p.limits.includes(a)));
+      pool = pool.filter((e) => !(e.av || []).some((a) => p.limits.includes(a)) && isCarefulChoice(e, p));
       if (pool.length < before) why.push('чутлива зона (' + p.limits.map((l) => LIMIT_LABEL[l]).join(', ') + '): програма обрала інший варіант');
     }
     if (p.avoid.length) {
@@ -471,7 +477,7 @@ function buildPlan(pRaw) {
       if (pool.length < before) why.push('враховано твої виключення: небажаних вправ серед варіантів немає');
     }
     const beforeReadiness = pool.length;
-    pool = pool.filter((e) => e.d <= maxDifficultyFor(p) && meetsExperienceGate(e, p));
+    pool = pool.filter((e) => e.d <= maxDifficultyFor(p) && meetsExperienceGate(e, p) && isCarefulChoice(e, p));
     if (pool.length < beforeReadiness) {
       why.push(fl.teen && p.level === 'beg'
         ? 'для підлітка-новачка залишено прості вправи, у яких легко поступово додавати навантаження'
@@ -483,6 +489,8 @@ function buildPlan(pRaw) {
       if (pool.length < before) why.push('потрібна опора: вправу, у якій важко тримати рівновагу, замінено на стійкішу');
     }
     if (!pool.length) { const fb = FALLBACK[pattern]; return fb && depth < 2 ? pick(fb + (wantType ? '!' + wantType : ''), usedDay, depth + 1) : { ex: null, why: [] }; }
+    // Після 65 років на день досить однієї вправи, що сильно навантажує хребет.
+    if (fl.senior && p.rules >= 3 && [...usedDay].some((id) => AXIAL_HEAVY.has(id))) cut((e) => !AXIAL_HEAVY.has(e.id), null);
     if (wantRg) cut((e) => e.rg === wantRg, 'на цьому місці потрібна вправа на ділянку «' + REGION[wantRg] + '»');
     if (wantType) cut((e) => e.t === wantType, null);
     // У залі домашні варіанти з резинкою чи без інвентарю лишаються лише тоді, коли жоден
@@ -541,6 +549,13 @@ function buildPlan(pRaw) {
     const protectedPatterns = new Set(p.priority.flatMap((muscle) => (PRIORITY_PATTERN[muscle] || []).map(slotPattern)));
     ensureWeeklySlot(selectedSlots, defs, 'calves', protectedPatterns);
     ensureWeeklySlot(selectedSlots, defs, 'core', protectedPatterns);
+    // Нова програма починає з повного набору груп, а зайве за часом прибирає вже потім.
+    if (p.rules >= 3) for (const pattern of ['biceps', 'triceps', 'calves', 'core']) {
+      if (selectedSlots.some((slots) => slots.some((slot) => slotPattern(slot) === pattern))) continue;
+      const target = defs.map((def, index) => ({ index, slot: def.full.find((slot) => slotPattern(slot) === pattern) }))
+        .filter(({ slot }) => slot).sort((a, b) => selectedSlots[a.index].length - selectedSlots[b.index].length)[0];
+      if (target) selectedSlots[target.index].push(target.slot);
+    }
   }
 
   const days = defs.map(({ type, name, full, requestedGroups }, dayIndex) => {
@@ -634,6 +649,7 @@ function buildPlan(pRaw) {
       }
     });
     items = tiers.filter(Boolean).flat();
+    if (p.rules >= 3) items = separateCompounds(items);
     items.forEach((it, i) => {
       const w = it.why;
       if (it.boost) w.unshift('це пріоритетна група, тож вправа стоїть ближче до початку, поки сил більше');
@@ -706,7 +722,8 @@ function buildPlan(pRaw) {
     const preparation = warmupMinutes(plan, day);
     return Math.max(...Array.from(peaks.values(), (week) => sessionMinutes(day, week, plan, index, preparation, unitTimes)));
   };
-  if (effectiveTimeCap) {
+  if (p.rules >= 3) distributeSets(plan, requiredMinutes);
+  else if (effectiveTimeCap) {
     plan.days.forEach((d, di) => {
       let guard = 0, trimmed = 0;
       // Resolve short sessions by trimming repeated patterns before dropping
@@ -716,7 +733,7 @@ function buildPlan(pRaw) {
       // Єдину за тиждень вправу на групу не прибираємо, поки можна скоротити щось інше:
       // без неї литки чи прес лишилися б майже без роботи.
       const onlyWork = (item) => {
-        if (p.mode !== 'auto' || p.rules !== RULES) return false;
+        if (p.mode !== 'auto' || !(p.rules >= 2)) return false;
         const all = days.flatMap((other) => other.items);
         const helping = all.reduce((sum, it) => sum + ((it.ex.s || []).includes(item.ex.m) ? it.base * SECONDARY_SET_CREDIT : 0), 0);
         return helping < MIN_WEEKLY_SETS && all.filter((it) => it.ex.m === item.ex.m).length === 1;
@@ -792,7 +809,7 @@ function buildPlan(pRaw) {
       d.missingGroups = missingRequestedGroups(d);
     });
   }
-  normalizePeakVolume(plan, requiredMinutes);
+  if (!(p.rules >= 3)) normalizePeakVolume(plan, requiredMinutes);
   if (effectiveTimeCap) plan.days.forEach((day, dayIndex) => {
     day.capRequiredMinutes = requiredMinutes(day, dayIndex);
     day.overCap = day.capRequiredMinutes > effectiveTimeCap;
@@ -800,6 +817,187 @@ function buildPlan(pRaw) {
   plan.days.forEach((day) => { day.underfilled = day.items.length < 4 && !day.trimmed; });
   plan.underfilledDays = plan.days.flatMap((day, index) => day.underfilled ? [index] : []);
   return plan;
+}
+
+/* ============================================================
+   РОЗПОДІЛ ПІДХОДІВ (правила 3)
+   ============================================================ */
+// Дві базові вправи на ту саму групу поспіль не стоять, якщо в цьому дні є чим їх розділити.
+const clash = (a, b) => a && b && a.ex.t === 'comp' && b.ex.t === 'comp' && a.ex.m === b.ex.m;
+const clashes = (items) => items.reduce((sum, item, index) => sum + (clash(item, items[index + 1]) ? 1 : 0), 0);
+function separateCompounds(source) {
+  let items = source.slice();
+  for (let guard = 0; guard < 12; guard += 1) {
+    const at = items.findIndex((item, index) => clash(item, items[index + 1]));
+    if (at < 0) return items;
+    const now = clashes(items), next = items[at + 1].ex;
+    const options = items.flatMap((item, index) => {
+      if (index === at || index === at + 1) return [];
+      const rest = items.filter((_, i) => i !== index), place = rest.indexOf(items[at + 1]);
+      const moved = [...rest.slice(0, place), item, ...rest.slice(place)];
+      if (clashes(moved) >= now) return [];
+      const { ex } = item;
+      // Краще інша базова; ізоляція м’яза, який допомагатиме в наступній вправі, - крайній варіант.
+      const cost = ex.t === 'comp' ? (index === 0 ? 2.5 : 0)
+        : (next.s || []).includes(ex.m) ? 4 : ex.p === 'core' && AXIAL_HEAVY.has(next.id) ? 3 : LAST_IN_DAY[ex.p] ? 1.5 : 1;
+      return [{ moved, cost: cost + Math.abs(index - at) * 0.05 }];
+    });
+    if (!options.length) return items;
+    items = options.sort((a, b) => a.cost - b.cost)[0].moved;
+  }
+  return items;
+}
+
+// Пари ізоляції: поки одна група працює, інша відпочиває. Базових вправ у парах немає.
+const OPPOSITE = { biceps: 'triceps', triceps: 'biceps', quads: 'hams', hams: 'quads', chest: 'back', back: 'chest', calves: 'core', core: 'calves' };
+function pairIsolation(items) {
+  const lastCompound = items.findLastIndex((item) => item.ex.t === 'comp');
+  const tail = items.slice(lastCompound + 1).map((item) => ({ ...item, pair: undefined })), result = [];
+  let number = 0;
+  const free = (item) => item.ex.t === 'iso' && !item.ex.uni;
+  while (tail.length) {
+    const first = tail.shift();
+    const partners = !free(first) ? [] : tail.filter((item) => free(item) && item.ex.m !== first.ex.m
+      && !(item.ex.s || []).includes(first.ex.m) && !(first.ex.s || []).includes(item.ex.m));
+    const partner = partners.find((item) => OPPOSITE[first.ex.m] === item.ex.m) || partners[0];
+    if (!partner) { result.push(first); continue; }
+    tail.splice(tail.indexOf(partner), 1);
+    number += 1;
+    result.push({ ...first, pair: number }, { ...partner, pair: number });
+  }
+  return [...items.slice(0, lastCompound + 1).map((item) => ({ ...item, pair: undefined })), ...result];
+}
+
+const SET_CEILING = 4;
+/* Спершу кожна вправа отримує мінімум підходів, зайві за часом вправи відпадають, а решту часу
+   ділимо по одному підходу: щоразу тій групі, яка найдалі від свого орієнтира. */
+function distributeSets(plan, requiredMinutes) {
+  const p = plan.profile, cap = plan.effectiveTimeCap;
+  const peak = plan.weeks.reduce((a, b) => (a.mult > b.mult ? a : b));
+  const usual = plan.weeks.find((week) => !week.deload && !week.entry && week.mult >= 1) || peak;
+  const groups = Object.keys(MUSCLE);
+  const bounds = Object.fromEntries(groups.map((group) => [group, targetFor(p.level, group, plan.flags.teen, p.sex, p.goal)]));
+  const goal = Object.fromEntries(groups.map((group) => [group, Math.max(MIN_WEEKLY_SETS, volumeFill(p.level, group, plan.flags.teen, p.goal))]));
+  const wanted = p.mode === 'custom' ? groups.filter((group) => plan.days.some((day) => day.requestedGroups.includes(group))) : groups;
+  const original = plan.days.map((day) => day.items);
+  // Звичайний тиждень залишає кілька хвилин на ті підходи, які додадуться пізніше.
+  const minutes = (day, index) => sessionMinutes(day, usual, plan, index), reserve = 4;
+  const fits = (day, index) => minutes(day, index) <= cap - reserve;
+  const covers = (day, group) => day.items.some((item) => exerciseCoversGroup(item.ex, group));
+
+  const attempt = (paired) => {
+    const dropped = plan.days.map(() => 0);
+    plan.days.forEach((day, index) => {
+      day.items = original[index].map((item) => ({ ...item, why: item.why.slice(), base: 2, max: undefined, pair: undefined }));
+      day.timeCompromised = false;
+      if (paired) day.items = pairIsolation(day.items);
+      markHeavy(day);
+    });
+    const rearrange = (day) => { day.items = separateCompounds(day.items); if (paired) day.items = pairIsolation(day.items); markHeavy(day); };
+    plan.days.forEach((day, index) => {
+      const keep = p.mode === 'auto' ? ['chest', 'back', 'quads', 'hams'].filter((group) => plan.days.filter((other) => covers(other, group)).length <= 2) : [];
+      while (!fits(day, index) && day.items.length > 2) {
+        const volume = weeklyVolume(plan, usual).byMuscle;
+        const rate = (item, i) => {
+          const others = day.items.filter((_, j) => j !== i), { m } = item.ex;
+          if (!removalPreservesGroups(day, i)) return -20;
+          if (keep.some((group) => exerciseCoversGroup(item.ex, group) && !others.some((other) => exerciseCoversGroup(other.ex, group)))) return -10;
+          const alone = plan.days.flatMap((other) => other.items).filter((other) => other.ex.m === m).length === 1;
+          return volume[m] / goal[m] - (alone ? 3 : 0) - (p.priority.includes(m) ? 2 : 0) + (item.ex.t === 'iso' ? 0.1 : 0) + i * 0.01;
+        };
+        const scores = day.items.map(rate), best = scores.indexOf(Math.max(...scores));
+        if (scores[best] <= -10 && day.items.some((item) => item.base > 1)) {
+          const heavy = day.items.findLast((item) => item.ex.t === 'iso' && item.base > 1) || day.items.findLast((item) => item.base > 1);
+          heavy.base -= 1; day.timeCompromised = true;
+          continue;
+        }
+        if (scores[best] <= -10) day.timeCompromised = true;
+        day.items.splice(best, 1); dropped[index] += 1; rearrange(day);
+      }
+      while (!fits(day, index) && day.items.some((item) => item.base > 1)) {
+        day.items.findLast((item) => item.base > 1).base -= 1; day.timeCompromised = true;
+      }
+    });
+    // За шести днів навіть мінімум може вийти за верхню межу: тоді зайвий підхід чи вправу знімаємо.
+    for (let guard = 0; guard < 60; guard += 1) {
+      const top = weeklyVolume(plan, peak).byMuscle, over = groups.find((group) => Math.round(top[group] || 0) > bounds[group][1]);
+      if (!over) break;
+      const spare = plan.days.flatMap((day) => day.items.map((item) => ({ day, item }))).filter(({ item }) => item.ex.m === over);
+      const extra = spare.findLast(({ day, item }) => item.ex.t === 'iso' && day.items.length > 3 && spare.length > 2) || spare.findLast(({ item }) => item.base > 1);
+      if (!extra) break;
+      if (extra.item.ex.t === 'iso' && extra.day.items.length > 3 && spare.length > 2) {
+        extra.day.items.splice(extra.day.items.indexOf(extra.item), 1); rearrange(extra.day);
+      } else extra.item.base -= 1;
+    }
+    const blocked = new Set(), entries = () => plan.days.flatMap((day, dayIndex) => day.items.map((item) => ({ item, day, dayIndex })));
+    const all = entries();
+    for (let guard = 0; guard < 400; guard += 1) {
+      const normal = weeklyVolume(plan, usual).byMuscle;
+      const behind = groups.map((group) => {
+        const lacks = (normal[group] || 0) < MIN_WEEKLY_SETS;
+        const ratio = (normal[group] || 0) / goal[group] / (p.priority.includes(group) ? 1.4 : 1);
+        return { group, ratio: lacks ? ratio - 10 : ratio, open: lacks || Math.round(normal[group] || 0) < goal[group] * (p.priority.includes(group) ? 1.2 : 1) };
+      }).filter(({ group, open }) => open && !blocked.has(group)).sort((a, b) => a.ratio - b.ratio);
+      if (!behind.length) break;
+      const { group } = behind[0];
+      const ceiling = p.priority.includes(group) ? SET_CEILING + 1 : SET_CEILING;
+      const candidate = all.filter(({ item }) => item.ex.m === group && item.base < ceiling && !item.full)
+        .sort((a, b) => a.item.base - b.item.base || a.dayIndex - b.dayIndex)[0];
+      if (!candidate) { blocked.add(group); continue; }
+      candidate.item.base += 1;
+      const after = weeklyVolume(plan, peak).byMuscle;
+      if (groups.some((key) => Math.round(after[key] || 0) > bounds[key][1]) || !fits(candidate.day, candidate.dayIndex)) {
+        candidate.item.base -= 1; candidate.item.full = true;
+      }
+    }
+    all.forEach(({ item }) => { delete item.full; });
+    const volumeMinimum = ensureMinimumDose(plan, (day, index) => minutes(day, index) + reserve, bounds, peak);
+    // Далі підходи додаються лише там, де найважчий тиждень ще вміщується в обраний час.
+    const count = (item, week) => setsFor({ ...item, max: undefined }, week, plan, false);
+    all.forEach(({ item }) => { item.max = Math.max(1, count(item, usual)); });
+    plan.days.forEach((day, index) => {
+      while (requiredMinutes(day, index) > cap && day.items.some((item) => item.max > 1)) day.items.findLast((item) => item.max > 1).max -= 1;
+    });
+    for (let round = 0; round < 2; round += 1) {
+      const now = weeklyVolume(plan, peak).byMuscle;
+      all.slice().sort((a, b) => (now[a.item.ex.m] || 0) / goal[a.item.ex.m] - (now[b.item.ex.m] || 0) / goal[b.item.ex.m]).forEach(({ item, day, dayIndex }) => {
+        if (count(item, peak) <= item.max) return;
+        item.max += 1;
+        const after = weeklyVolume(plan, peak).byMuscle;
+        if (requiredMinutes(day, dayIndex) > cap || groups.some((key) => Math.round(after[key] || 0) > bounds[key][1])) item.max -= 1;
+      });
+    }
+    const top = weeklyVolume(plan, peak).byMuscle, normal = weeklyVolume(plan, usual).byMuscle;
+    const score = wanted.reduce((sum, group) => sum + Math.min(1, (normal[group] || 0) / goal[group]) - ((normal[group] || 0) < MIN_WEEKLY_SETS ? 0.5 : 0), 0);
+    return { score, volumeMinimum, top, days: plan.days.map((day, index) => ({ ...day, dropped: dropped[index] })) };
+  };
+
+  let result = attempt(false);
+  // Пари лише тоді, коли часу справді бракує, і не для тих, кому важлива довша пауза чи опора.
+  if (result.score < wanted.length - 0.3 && !plan.flags.senior && !plan.flags.teen && p.balance === 'steady' && p.goal !== 'health') {
+    const paired = attempt(true);
+    if (paired.score > result.score + 0.25) result = paired;
+  }
+  plan.days = result.days;
+  plan.days.forEach((day, index) => {
+    const peakSets = original[index].length;
+    day.trimmed = day.dropped + (day.items.length < peakSets ? 1 : 0);
+    day.capRequiredMinutes = requiredMinutes(day, index);
+    day.overCap = day.capRequiredMinutes > cap;
+    day.missingGroups = missingRequestedGroups(day);
+    delete day.dropped;
+    day.items.forEach((item) => {
+      if (item.pair) item.why.push('стоїть у парі: поки одна група працює, інша відпочиває, тож за той самий час вдається зробити більше');
+      else delete item.pair;
+    });
+  });
+  plan.volumeMinimum = result.volumeMinimum;
+  plan.volumeTrimmed = {}; plan.volumeAdded = {}; plan.volumeOverCap = {}; plan.volumeBelowFloor = {};
+  groups.forEach((group) => {
+    const [lo, hi] = bounds[group], value = Math.round(result.top[group] || 0);
+    if (value > hi) plan.volumeOverCap[group] = { value, hi };
+    if (value < lo) plan.volumeBelowFloor[group] = { value, lo };
+  });
 }
 
 const isHeavy = (di, idx, week, plan) => {
@@ -977,6 +1175,7 @@ function normalizePeakVolume(plan, requiredMinutes) {
 const restSec = (str) => { const m = str.match(/(\d+)(?:–(\d+))?\s*(хв|с)/); if (!m) return 90; const v = m[2] ? (+m[1] + +m[2]) / 2 : +m[1]; return m[3] === 'хв' ? v * 60 : v; };
 // The generator changes only the set counts during trimming. Cache the cost
 // of one set by exercise and prescription type within this single build.
+const PAIR_CHANGE = 20;
 function sessionMinutes(day, week, plan, di, preparation = warmupMinutes(plan, day), unitTimes) {
   let sec = 0;
   day.items.forEach((it, i) => {
@@ -995,6 +1194,14 @@ function sessionMinutes(day, week, plan, di, preparation = warmupMinutes(plan, d
     const unitTime = (work + rest) * (it.ex.uni ? 2 : 1);
     unitTimes?.set(key, unitTime);
     sec += sets * unitTime;
+  });
+  // У парі пауза спільна: між двома вправами лише перехід.
+  day.items.forEach((it, i) => {
+    const mate = day.items[i + 1];
+    if (!it.pair || mate?.pair !== it.pair) return;
+    const count = (item, at) => setsFor(item, week, plan, isHeavy(di, at, week, plan));
+    const shared = Math.min(restSec(restFor(it, plan, false)), restSec(restFor(mate, plan, false))) - PAIR_CHANGE;
+    sec -= Math.min(count(it, i), count(mate, i + 1)) * Math.max(0, shared);
   });
   return Math.round(sec / 60 + preparation);
 }
@@ -1203,7 +1410,7 @@ function sanitizeProfile(saved) {
     fatigue: typeof saved.fatigue === 'boolean' ? saved.fatigue : false,
     seed: safeInteger(saved.seed, 0, 0, 1000000),
     customDays: [],
-    ...(saved.rules === RULES ? { rules: RULES } : {}),
+    ...([2, RULES].includes(saved.rules) ? { rules: saved.rules } : {}),
   };
   if ((safe.programStyle === 'fullbody' && days > 4) || (safe.programStyle === 'split' && days < 3)) safe.programStyle = 'auto';
   if (safe.weekdays.length !== days) safe.weekdays = DEFAULT_WEEKDAYS[days].slice();
