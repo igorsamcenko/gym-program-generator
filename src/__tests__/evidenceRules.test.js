@@ -114,7 +114,7 @@ describe('правила за звіркою з дослідженнями', () 
 
 describe('програми, створені раніше', () => {
   it('версія правил переживає копію й посилання, а стара програма її не отримує', () => {
-    expect(sanitizeProfile({ rules: RULES }).rules).toBe(RULES);
+    for (let version = 2; version <= RULES; version += 1) expect(sanitizeProfile({ rules: version }).rules).toBe(version);
     expect('rules' in sanitizeProfile({ level: 'int' })).toBe(false);
     expect('rules' in sanitizeProfile({ rules: 99 })).toBe(false);
     expect(makeProgramSnapshot({ profile: { rules: RULES } }).profile.rules).toBe(RULES);

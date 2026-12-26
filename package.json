@@ -13,7 +13,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",
-    "check": "npm run lint && npm run typecheck && npm test && npm run build"
+    "audit:plans": "node scripts/audit-plans.mjs",
+    "check": "npm run lint && npm run typecheck && npm test && npm run audit:plans && npm run build"
   },
   "dependencies": {
     "exceljs": "^4.4.0",
