@@ -69,6 +69,7 @@ test('тренер бачить, хто тренується сьогодні, �
   await page.getByRole('button', { name: 'Є біль 1' }).click();
   await expect(page.locator('.tw-client b')).toHaveText(['Андрій']);
   const reminder = page.getByRole('region', { name: 'Нагадування про резервну копію' });
+  await expect(reminder).toContainText('у розділі «Резервна копія»');
   const download = page.waitForEvent('download');
   await reminder.getByRole('button', { name: 'Зберегти копію зараз' }).click();
   await download;

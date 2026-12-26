@@ -43,7 +43,7 @@ export default function Clients({ clients, onOpen, onNew, onExport, onImport, on
   return <section aria-labelledby="clients-title">
     <h1 className="tw-title" id="clients-title">Клієнти</h1>
     <p className="tw-lead">У списку: {clients.length}. Записи автоматично зберігаються в цьому браузері, без шифрування.</p>
-    <BackupReminder sessions={sessions} onSave={() => onExport()} />
+    <BackupReminder sessions={sessions} onSave={() => onExport()} place="нижче, у розділі «Резервна копія»" />
     <button type="button" className="tk-cta tw-new" onClick={onNew}>Новий клієнт</button>
     {clients.length > 5 && <input type="search" className="tw-input" aria-label="Знайти клієнта" placeholder="Знайти клієнта" value={find} onChange={(e) => setFind(e.target.value)} />}
     {clients.length > 1 && <div className="tw-filters" role="group" aria-label="Кого показати">{FILTERS.map(([key, label]) => (key === 'all' || count(key) > 0) && <button type="button" key={key} className="tk-opt" aria-pressed={filter === key} onClick={() => setFilter(key)}>{label} {count(key)}</button>)}</div>}
