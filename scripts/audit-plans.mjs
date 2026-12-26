@@ -73,3 +73,13 @@ for (const timeCap of [45,75]) for (const kit of kits) for (const scenario of Ob
   });
 }
 console.log(JSON.stringify({ counts, examples, missedBackByKit, emptyByKit }, null, 2));
+
+// Заборони з анкети й ліміт часу порушувати не можна. Решта чисел - відомі випадки без інвентарю:
+// вони не мають зростати, бо інакше хтось отримає порожній день або тиждень без спини.
+const KNOWN = { empty: 216, noBack: 360, incomplete: 360 };
+const TOTALS = ['profiles', 'sessions', 'gym'];
+const broken = Object.entries(counts).filter(([key, value]) => !TOTALS.includes(key) && value > (KNOWN[key] || 0));
+if (broken.length) {
+  console.error('Порушено:', broken.map(([key, value]) => `${key} ${value}`).join(', '));
+  process.exitCode = 1;
+}

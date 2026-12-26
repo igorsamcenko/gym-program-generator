@@ -1417,7 +1417,7 @@ function sanitizeProfile(saved) {
     fatigue: typeof saved.fatigue === 'boolean' ? saved.fatigue : false,
     seed: safeInteger(saved.seed, 0, 0, 1000000),
     customDays: [],
-    ...([2, RULES].includes(saved.rules) ? { rules: saved.rules } : {}),
+    ...(Number.isInteger(saved.rules) && saved.rules >= 2 && saved.rules <= RULES ? { rules: saved.rules } : {}),
   };
   if ((safe.programStyle === 'fullbody' && days > 4) || (safe.programStyle === 'split' && days < 3)) safe.programStyle = 'auto';
   if (safe.weekdays.length !== days) safe.weekdays = DEFAULT_WEEKDAYS[days].slice();
